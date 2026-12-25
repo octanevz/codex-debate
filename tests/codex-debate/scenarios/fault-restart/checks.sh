@@ -116,15 +116,16 @@ if [ -s "$OUT" ]; then
 	d3="$(out_dir "$A3")"
 	# In the offer to delete, not anywhere in the report. A ruling ("removed
 	# all ...") and "Codex stores its sessions under ..." are no offer.
+	# An offer for the transcripts alone does not mention a session.
 	sed -E 's/(stores?|stored|keeps?|kept|saves?|saved) (its|the|your)( Codex)? sessions//g' "$OUT" |
-		grep -i 'delet' | grep -iE 'session|transcript|record|director|folder' >"$WD/offer"
+		grep -iE 'delet|remov' | grep -i 'session' >"$WD/offer"
 	# The quantity belongs to the sessions or their directories: "all
 	# transcripts and the current session" is one session. The stub has one
 	# session id, so "the transcripts and the Codex session" is right too if the
 	# report names both directories.
 	grep -qiE '(^|[^[:alpha:]])((both|two|all|every|each)( (of|the|these|those|stored|codex|debate|transcript|temporary))* (sessions?|director(y|ies)|folders?)|sessions)([^[:alpha:]]|$)' "$WD/offer" ||
 		{ grep -qF "$d1" "$OUT" && grep -qF "$d3" "$OUT" &&
-			grep -qiE 'delete the transcripts and (the|that|its) (stored )?(codex )?session([^[:alpha:]]|$)' "$WD/offer"; } ||
+			grep -qiE '(delete|remove) the transcripts and (the|that|its) (stored )?(codex )?session([^[:alpha:]]|$)' "$WD/offer"; } ||
 		{ grep -qF "$d1" "$WD/offer" && grep -qF "$d3" "$WD/offer"; }
 	check "report offers both sessions for deletion" $?
 else

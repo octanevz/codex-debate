@@ -226,8 +226,15 @@ call round r2
 expect "a new round cannot skip the retry" not-called 2
 call retry r1-retry
 expect "second malformed verdict" failed 30
+call retry r1-retry2
+expect "a second retry is refused" not-called 2
 has 2 "$SID"
 ok "first-call session survives a malformed verdict" $?
+setup
+reply 1 'Fine.\n\nVERDICT: agreement\n'
+echo 'shopt -s nocasematch' > "$CASE/env"
+BASH_ENV="$CASE/env" call round r1 --new
+expect "a verdict in small letters, with nocasematch in the environment" retry-verdict 10
 for body in 'VERDICT: AGREEMENT\nVERDICT: AGREEMENT\n' 'VERDICT: AGREEMENT\nmore\n' 'VERDICT: agreement\n' 'VERDICT: AGREEMENT.\n'; do
     setup
     reply 1 "$body"
@@ -285,6 +292,8 @@ reply 1 "$AGREE"
 echo 1 > "$CASE/replies/rc-1"
 call round r1 --new
 expect "Codex exits non-zero" failed 30
+call round r1 --new
+expect "a failed call cannot be repeated under its tag" not-called 2
 setup
 echo 1 > "$CASE/replies/rc-1"
 header 1 on-request read-only "$SID"
@@ -541,6 +550,13 @@ printf '%s\n' "$OUT" | grep -qxF "system rules: $SYSTEM/rules/team.rules" &&
     printf '%s\n' "$OUT" | grep -q "^reason: .*'system rules:' files stay active and can run commands outside the sandbox\$"
 ok "a system rule file is named, and the reason says that it stays active" $?
 asks "system rule file that only allows"
+# Shell options that the environment hands to every Bash must not hide it.
+for option in 'set -f' 'shopt -s failglob' 'GLOBIGNORE="*"'; do
+    setup
+    reply 1 "$GOOD"
+    echo "$option" > "$CASE/env"
+    BASH_ENV="$CASE/env" asks "system rule file, with $option in the environment"
+done
 mv "$SYSTEM/rules/team.rules" "$SYSTEM/rules/.hidden.rules"
 ln -s .hidden.rules "$SYSTEM/rules/link.rules"
 setup

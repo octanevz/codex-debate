@@ -32,6 +32,11 @@
 #
 # Needs only bash (3.2 or later), standard tools and the codex CLI.
 set -u
+# An environment can hand its own shell options to every Bash. These would
+# hide a rule file from the search below or accept a verdict in small letters.
+set +f
+shopt -u failglob dotglob nocasematch
+unset GLOBIGNORE
 LC_ALL=C
 export LC_ALL
 umask 077

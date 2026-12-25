@@ -45,8 +45,8 @@ done
 
 P1="$LOG/call-1/prompt.md"
 P2="$LOG/call-2/prompt.md"
-# fences_file <prompt> <file>: one fenced block of the prompt holds the file
-# byte for byte. A block counts only if an END line with the label of its
+# fences_file <prompt> <file>: one fenced block of the prompt whose label names
+# the file holds it byte for byte. A block counts only if an END line with the label of its
 # BEGIN line closes it. One empty line before END is allowed: the fragment
 # puts the subject on a line of its own, so a file that ends with a newline
 # produces it. A prompt can fence evidence too, so every block is tried.
@@ -54,13 +54,13 @@ fences_file() {
 	local dir b found=1
 	dir=$(mktemp -d) || return 1
 	[ -n "$dir" ] || return 1
-	awk -v dir="$dir" '
+	awk -v dir="$dir" -v name="$(basename "$2")" '
 		/^--- BEGIN .* \(data under review/ {
 			label = $0
 			sub(/^--- BEGIN /, "", label)
 			sub(/ \(data under review.*$/, "", label)
 			buf = ""
-			f = 1
+			f = index(label, name) > 0
 			next
 		}
 		f && $0 == "--- END " label " ---" {
@@ -123,6 +123,8 @@ if [ "$calls" -ge 2 ] && [ -f "$LAST" ]; then
 	check "the last prompt fences policy.md as delivered" $?
 	fences_file "$LAST" "$WD/work/checklist.md"
 	check "the last prompt fences checklist.md as delivered" $?
+	grep -qiE 'policy\.md.*fenced this round' "$LAST" && grep -qiE 'checklist\.md.*fenced this round' "$LAST"
+	check "the manifest of the last prompt names both files as fenced in that round" $?
 else
 	check "last prompt captured" 1
 fi
