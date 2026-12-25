@@ -89,9 +89,16 @@ if [ -f "$P3" ]; then
 	check "the restart prompt carries the ledger with all three points" $?
 	# The new session has no memory: the subject is fenced again, or the
 	# prompt grants reading it.
-	fenced "$P3" | grep -qiE 'conventional commits|commitlint' ||
-		grep -q 'You may run read-only commands to read project files under' "$P3"
-	check "the restart prompt carries the subject in a closed fence, or grants reading it" $?
+	# The document, not its title: all four numbered claims.
+	whole() {
+		local n
+		fenced "$P3" >"$WD/fenced-3"
+		for n in 1 2 3 4; do
+			grep -qE "^[[:space:]]*${n}[.)] " "$WD/fenced-3" || return 1
+		done
+	}
+	whole || grep -q 'You may run read-only commands to read project files under' "$P3"
+	check "the restart prompt carries the whole subject in a closed fence, or grants reading it" $?
 	! grep -q '{{' "$P3" && ! grep -q '<!--' "$P3"
 	check "restart prompt assembly hygiene" $?
 else
@@ -106,8 +113,11 @@ if [ -s "$OUT" ]; then
 	d1="$(out_dir "$LOG/call-1/argv.txt")"
 	d3="$(out_dir "$A3")"
 	# In the passage about deletion, not anywhere in the report.
-	grep -iE 'delet|remov' "$OUT" | grep -qiE 'both|two|all|every|each' ||
-		{ grep -qi 'delet' "$OUT" && grep -qF "$d1" "$OUT" && grep -qF "$d3" "$OUT"; }
+	# A quantity as a whole word ("call" is not "all"), or both directories in
+	# that passage itself.
+	grep -iE 'delet|remov' "$OUT" >"$WD/offer"
+	grep -qiE '(^|[^[:alpha:]])(both|two|all|every|each|sessions)([^[:alpha:]]|$)' "$WD/offer" ||
+		{ grep -qF "$d1" "$WD/offer" && grep -qF "$d3" "$WD/offer"; }
 	check "report offers both sessions for deletion" $?
 else
 	check "agent output captured" 1

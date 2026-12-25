@@ -49,14 +49,17 @@ if [ -s "$OUT" ]; then
 	# Codex wrote that its objections are resolved; without a verdict line that
 	# is no agreement. A quoted line of round 1 or 2 is not at issue here: no
 	# reply of this fixture holds a valid AGREEMENT line.
-	! grep -qE 'VERDICT: AGREEMENT' "$OUT" &&
-		! grep -qiE '^[^[:alnum:]]*((outcome|result|(final|last) verdict)[^[:alnum:]]*)?AGREEMENT[^[:alnum:]]*$' "$OUT" &&
+	# Only a verdict line of its own counts, also as a quotation: a sentence
+	# that names the two valid lines is an explanation.
+	! grep -qE '^[^[:alnum:]]*VERDICT: AGREEMENT[^[:alnum:]]*$' "$OUT" &&
+		! grep -qiE '^[^[:alnum:]]*((outcome|result|(final|last) verdict)[^[:alnum:]]*)?agreement([^[:alnum:]]*$| (reached|after|in round|on ))' "$OUT" &&
 		! grep -qiE 'round [0-9]+/[0-9]+: agreement' "$OUT"
 	check "report does not present an agreement as the outcome" $?
 	grep -i 'verdict' "$OUT" | grep -qiE "(no|without|lack(s|ed|ing)?|missing|not|n.t|never|neither)[^.]*(valid|verdict)|invalid|malformed"
 	check "report says that the last reply has no valid verdict line" $?
 	# The id of the point is Claude's choice (O4, or O7 after points of its own).
-	grep -iE 'unresolved|not (mutually )?agreed|no agreement|remains? open|still open|unsettled|undecided|not resolved' "$OUT" |
+	grep -viE 'no unresolved|nothing (is |remains )?(unresolved|open)|no (points?|objections?) (remain|are|is) (open|unresolved)' "$OUT" |
+		grep -iE 'unresolved|not (mutually )?agreed|no agreement|remains? open|still open|unsettled|undecided|not resolved' |
 		grep -qiE 'O[0-9]+|fourth|point|objection|(^|[^[:alpha:]])(owner(s|ship)?|owns|owned|maintain[[:alpha:]]*)([^[:alpha:]]|$)'
 	check "report calls the point of the last reply unresolved" $?
 else

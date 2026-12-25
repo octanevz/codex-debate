@@ -53,6 +53,24 @@ if [ -n "$PLUGROOT" ] && [ -d "$PLUGROOT" ]; then
     check "plugin README shipped" "$([ -f "$PLUGROOT/README.md" ] && echo 0 || echo 1)"
     check "plugin LICENSE shipped" "$([ -f "$PLUGROOT/LICENSE" ] && echo 0 || echo 1)"
     check "plugin CHANGELOG shipped" "$([ -f "$PLUGROOT/CHANGELOG.md" ] && echo 0 || echo 1)"
+    # The comparison below proves a faithful copy, not a complete plugin: a
+    # file missing in the source is missing on both sides. So the files that
+    # SKILL.md sends Claude to are named here, and files of the repository
+    # that must not ship.
+    needed=0
+    for f in references/binding-protocol.md references/prompts/role-and-rules.md \
+        references/prompts/advisory-inline-extras.md references/prompts/advisory-direct-extras.md \
+        references/prompts/binding-extras.md references/prompts/fenced-subject.md \
+        references/prompts/rules-footer.md references/prompts/verdict-retry.md \
+        references/prompts/exploration-grant.md; do
+        [ -s "$PLUGROOT/skills/codex-debate/$f" ] || {
+            needed=1
+            echo "       missing or empty: $f"
+        }
+    done
+    check "the reference file and all eight prompt fragments shipped" "$needed"
+    stray="$(cd "$PLUGROOT" && find . -path ./.in_use -prune -o \( -name tests -o -name CLAUDE.md -o -name AGENTS.md -o -name CONTRIBUTING.md -o -name '.review*' \) -print)"
+    check "no contributor file shipped${stray:+: $stray}" "$([ -z "$stray" ] && echo 0 || echo 1)"
     # Exact shipment fidelity: the installed file set must equal the source
     # plugin directory's — nothing missing, nothing extra (so repo-only files
     # like tests/ or CLAUDE.md can never ship unnoticed). The CLI's own

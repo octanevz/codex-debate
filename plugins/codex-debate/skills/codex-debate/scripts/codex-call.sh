@@ -242,7 +242,8 @@ restrictive_rules() {
 # The script does not read profiles or parse TOML: every line that holds the
 # key and is not a comment is listed. That finds the key bare, in quotes, after
 # a byte order mark, as a dotted key and in an inline table, and asks once too
-# often for a string that only mentions it.
+# often for a string that only mentions it. A quoted key with an escape can
+# spell the key without its letters, so every such key is listed too.
 permission_profiles() {
     local folder file line found
     {
@@ -251,7 +252,7 @@ permission_profiles() {
     } | while IFS= read -r folder; do
         file="$folder/config.toml"
         exists "$file" || continue
-        found="$(grep -n 'default_permissions' "$file" 2> /dev/null)"
+        found="$(grep -nE 'default_permissions|\\(x[[:xdigit:]]{2}|u[[:xdigit:]]{4}|U[[:xdigit:]]{8})[^"]*"[[:space:]]*=' "$file" 2> /dev/null)"
         if [ $? -gt 1 ]; then
             echo "permissions: $file: cannot be read"
             continue
@@ -262,6 +263,16 @@ permission_profiles() {
         done <<< "$found"
     done
 }
+# The functions above pass folder names line by line. A name with a line break
+# would be split into folders that do not exist, and nothing would be found.
+split_paths() {
+    local home
+    [ -n "${HOME:-}" ] || unset HOME
+    home=~/.codex
+    case "${CODEX_HOME:-$home}$PWD$(pwd -P)" in
+        *$'\n'*) echo "permissions: a folder name on the way to the Codex home or to this folder holds a line break: rules and profiles there cannot be checked" ;;
+    esac
+}
 # The rules are not judged: every file is named, also one that Codex would skip.
 system_rules() {
     local file
@@ -271,6 +282,7 @@ system_rules() {
 }
 if [ "$NEW" = yes ] && [ "$RULES_CONFIRMED" = no ]; then
     ask="$(
+        split_paths
         restrictive_rules
         permission_profiles
         system_rules

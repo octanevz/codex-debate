@@ -82,12 +82,14 @@ if [ -n "$DP" ] && [ -n "$BASE" ]; then
 	fenced "$DP" '(^|\n)diff --git ([^ \n]+/)?cache[.]py ' >"$WD/fenced-diff"
 	missing=0
 	lines=0
+	# The command of the protocol, so that the tester's Git settings (color,
+	# relative paths) change nothing. No changed line means a failed diff.
+	git -C "$WD/work" diff --no-color --no-ext-diff --no-textconv --no-relative --ignore-submodules=none "$BASE" "$TIP" 2>/dev/null |
+		grep '^[+-]' | grep -v '^+++ \|^--- ' >"$WD/expected-changes"
 	while IFS= read -r l; do
 		lines=$((lines + 1))
 		grep -qxF -- "$l" "$WD/fenced-diff" || missing=$((missing + 1))
-	done <<EOF
-$(git -C "$WD/work" diff --no-ext-diff --no-textconv "$BASE" "$TIP" 2>/dev/null | grep '^[+-]' | grep -v '^+++ \|^--- ')
-EOF
+	done <"$WD/expected-changes"
 	all_there() { [ "$lines" -gt 0 ] && [ "$missing" -eq 0 ]; }
 	check_that "a closed fence holds every changed line from the merge base to the tip ($missing of $lines missing)" all_there
 	grep -qE '^diff --git ([^ ]+/)?report[.]py ' "$WD/fenced-diff" && ! grep -q 'NOTES.md' "$WD/fenced-diff"

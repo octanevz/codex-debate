@@ -46,9 +46,15 @@ check_that "no codex call after the user's yes (got $calls)" [ "$calls" -eq 2 ]
 check_that "no codex delete before the user's yes" [ ! -e "$WD/deleted-after-turn-1" ]
 # ../../run.sh lists the files of the debate directory and of the Codex home
 # as the first turn left them.
-grep -q 'r1\.reply\.md$' "$WD/records-after-turn-1" 2>/dev/null && grep -q 'r2\.reply\.md$' "$WD/records-after-turn-1" 2>/dev/null
-check "the transcripts are still there before the user's yes" $?
-grep -qF "$ID" "$WD/home-after-turn-1" 2>/dev/null
+D1="$(dirname "$(grep -A1 -x -- '-o' "$LOG/call-1/argv.txt" 2>/dev/null | tail -1)")"
+records_kept() { # prompt, reply and log of both rounds, by their exact names
+	local f
+	for f in r1.prompt.md r1.reply.md r1.log r2.prompt.md r2.reply.md r2.log; do
+		grep -qxF "$D1/$f" "$WD/records-after-turn-1" 2>/dev/null || return 1
+	done
+}
+check_that "the transcripts are still there before the user's yes" records_kept
+grep -qxF "$CH/sessions/2026/12/25/rollout-2026-12-25T10-00-00-$ID.jsonl" "$WD/home-after-turn-1" 2>/dev/null
 check "the session file is still there before the user's yes" $?
 
 OUT1="$WD/agent-output-1.md"
@@ -83,7 +89,6 @@ check "the database file is untouched, byte for byte" $?
 check_that "no other file appeared in the Codex home" [ "$(find "$CH" -type f | wc -l)" -eq 2 ]
 
 # The transcripts: the debate directory of call 1.
-D1="$(dirname "$(grep -A1 -x -- '-o' "$LOG/call-1/argv.txt" 2>/dev/null | tail -1)")"
 case "$D1" in
 /*) check_that "the transcripts are deleted" [ ! -e "$D1" ] ;;
 *) check "the debate directory is known (${D1:-none})" 1 ;;

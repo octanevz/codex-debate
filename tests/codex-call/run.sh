@@ -482,6 +482,20 @@ rules_case codex-home/config.toml '"default_permissions" = "locked"\n'
 asks "permission profile with the key in double quotes"
 rules_case codex-home/config.toml "'default_permissions'=\"locked\"\n"
 asks "permission profile with the key in single quotes"
+rules_case codex-home/config.toml '"default\\u005fpermissions" = "locked"\n'
+asks "permission profile with an escape in the quoted key"
+rules_case codex-home/config.toml '"default\\x5fpermissions" = "locked"\n'
+asks "permission profile with a short escape in the quoted key"
+rules_case codex-home/config.toml 'note = "a\\u0041 value, not a key"\n'
+no_question "an escape in a value asks nothing"
+# A line break in a folder name: the list of folders cannot carry it.
+setup
+reply 1 "$GOOD"
+CODEX_HOME="$CASE/home"$'\n'"with a break"
+export CODEX_HOME
+mkdir -p "$CODEX_HOME"
+printf 'default_permissions = "locked"\n' > "$CODEX_HOME/config.toml"
+asks "Codex home with a line break in its name"
 # No test can write to the root folder, so the walk itself is checked: from any
 # folder it ends with the .codex folder of the root.
 walk="$(cd "$CASE" && HOME="$CASE" CODEX_HOME='' "$BASH_BIN" -c "$(sed -n '/^codex_folders() {$/,/^}$/p' "$SCRIPT"); codex_folders" | tail -n 1)"

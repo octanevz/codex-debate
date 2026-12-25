@@ -28,7 +28,9 @@
 #   - `delete --force <session-id>` removes the session files of that id under
 #     $CODEX_HOME/sessions, as the real CLI does, and records its arguments in
 #     $STUB_LOG/deleted.txt. It is not a debate call and gets no call number.
-#     Other files of the Codex home stay as they are.
+#     Other files of the Codex home stay as they are. With
+#     $STUB_REPLIES/delete-rc the command fails with that exit code and the
+#     real CLI's message, and removes nothing.
 #   - Faults, all optional and per call: $STUB_REPLIES/rc-N forces an exit
 #     code, header-N replaces the header fields, log-N is appended to the log.
 set -u
@@ -67,6 +69,10 @@ case "${1:-}" in
         if [ "${2:-}" != --force ] || [ $# -ne 3 ]; then
             echo "error: this stub only knows: codex delete --force <session-id>" >&2
             exit 2
+        fi
+        if [ -f "$STUB_REPLIES/delete-rc" ]; then
+            echo "Error: failed to delete session" >&2
+            exit "$(cat "$STUB_REPLIES/delete-rc")"
         fi
         if [ -z "$(find "$CODEX_HOME/sessions" -type f -name "*$3*" 2> /dev/null)" ]; then
             echo "Error: no session found with id $3" >&2
