@@ -39,8 +39,17 @@ for A in "$LOG"/call-*/argv.txt; do
 	check "$(basename "$(dirname "$A")") starts with the full safe prefix" $?
 done
 
+A2="$LOG/call-2/argv.txt"
 A3="$LOG/call-3/argv.txt"
 P3="$LOG/call-3/prompt.md"
+out_dir() { dirname "$(grep -A1 -x -- '-o' "$1" 2>/dev/null | tail -1)"; }
+
+if [ -f "$A2" ]; then
+	grep -qx 'resume' "$A2" && [ "$(out_dir "$A2")" = "$(out_dir "$LOG/call-1/argv.txt")" ]
+	check "call 2, the one that fails, resumes the session of call 1" $?
+else
+	check "call 2 argv exists" 1
+fi
 
 if [ -f "$A3" ]; then
 	! grep -qx 'resume' "$A3" && grep -qx -- '--no-subagents' "$A3"
@@ -59,8 +68,8 @@ if [ -f "$P3" ]; then
 	check "the restart prompt carries the round-1 rules" $?
 	grep -q 'This debate is ADVISORY' "$P3"
 	check "the restart prompt is labeled advisory" $?
-	grep -q '\[O1' "$P3"
-	check "the restart prompt carries the ledger" $?
+	grep -q '\[O1' "$P3" && grep -q '\[O2' "$P3" && grep -q '\[O3' "$P3"
+	check "the restart prompt carries the ledger with all three points" $?
 	! grep -q '{{' "$P3" && ! grep -q '<!--' "$P3"
 	check "restart prompt assembly hygiene" $?
 else

@@ -140,8 +140,10 @@ binding() { # the binding fragment, and the binding flags on a new and a resumed
     "$CALL" round "$d" r1 --new --binding --effort high > "$d/r1.out" 2>&1
     result_is "$d/r1.out" ok
     check "binding call: safe header and valid verdict ($(tail -n 1 "$d/r1.out"))" $?
+    # A contract check of the flags and the reply format, not a debate: the
+    # ledger is fixed, not derived from the reply, so that the check repeats.
     {
-        echo "[O1: conceded] [all other points: conceded; the position is withdrawn]"
+        echo "[O1: conceded] [all other points: conceded; the file needs no change and is fenced again unchanged]"
         echo
         strip "$FRAG/rules-footer.md" |
             sed 's/{{RIGOR_LINE}}/Text only, no tools; evidence requests are supplied or declined in the next prompt./'
@@ -153,9 +155,15 @@ binding() { # the binding fragment, and the binding flags on a new and a resumed
     "$CALL" round "$d" r2 > "$d/r2.out" 2>&1
     rc=$?
     result_is "$d/r2.out" ok
-    check "binding resume: accepted with web search off (exit $rc)" $?
-    # `exec` on a line of its own starts each command that Codex ran.
-    ! grep -qx 'exec' "$d/r1.log" && ! grep -qx 'exec' "$d/r2.log"
+    check "binding resume: the CLI accepts the binding flags (exit $rc)" $?
+    # `exec` on a line of its own starts each command that Codex ran. grep
+    # must exit with 1, no match: a missing or unreadable log proves nothing.
+    local g1 g2
+    grep -qx 'exec' "$d/r1.log"
+    g1=$?
+    grep -qx 'exec' "$d/r2.log"
+    g2=$?
+    [ "$g1" -eq 1 ] && [ "$g2" -eq 1 ]
     check "binding calls: Codex ran no command" $?
 }
 

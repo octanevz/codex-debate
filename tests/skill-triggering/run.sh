@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # Measure whether the codex-debate skill triggers (is invoked) for
 # representative prompts. Compliance scenarios test behavior after invocation;
-# this suite tests routing: each case runs N fresh headless sessions in which
-# only the Skill and Read tools exist (nothing real executes) and checks the
-# session transcript for a skill invocation.
+# this suite tests routing: each case runs N fresh headless sessions and checks
+# the session transcript for a skill invocation. Nothing real executes:
+# `--tools` limits the built-in tools to Skill and Read, and
+# `--strict-mcp-config` with `--disallowedTools 'mcp__*'` keeps MCP tools out.
+# A session started with these flags lists only Read and Skill (checked with
+# Claude Code 2.1.358; without them it also listed the user's MCP tools).
 # Usage: run.sh [case ...] [--reps N] [--model M]
 #   cases default to every directory under cases/; expectation is the case's
 #   `expect` file: "trigger" or "no-trigger".
@@ -79,13 +82,28 @@ for c in "${CASES[@]}"; do
     hits=0
     broken=0
     for _ in $(seq 1 "$REPS"); do
-        WD="$(mktemp -d)"
-        WD="$(cd "$WD" && pwd -P)" # the transcript folder is named after the real path
+        # Cleanup deletes only the path that mktemp returned. An empty path
+        # must end the rep: `cd ""` succeeds, so the caller's directory would
+        # become the work directory and then be deleted.
+        TMP="$(mktemp -d)" || TMP=""
+        if [ -z "$TMP" ] || [ ! -d "$TMP" ]; then
+            broken=$((broken + 1))
+            echo "       $c: cannot create a temporary directory"
+            continue
+        fi
+        WD="$(cd "$TMP" && pwd -P)" || WD="" # the transcript folder is named after the real path
+        if [ -z "$WD" ]; then
+            broken=$((broken + 1))
+            echo "       $c: cannot resolve $TMP"
+            rm -rf "$TMP"
+            continue
+        fi
         [ -d "$CDIR/work" ] && cp -r "$CDIR/work/." "$WD/"
-        # --tools limits the tools that exist; --allowedTools lets them run
-        # without a permission prompt.
+        # --tools limits the built-in tools that exist; --allowedTools lets
+        # them run without a permission prompt.
         (cd "$WD" && claude -p "$(cat "$CDIR/prompt.md")" \
             --model "$MODEL" --tools 'Skill,Read' --allowedTools 'Skill,Read' \
+            --strict-mcp-config --disallowedTools 'mcp__*' \
             --settings '{"enabledPlugins":{"codex-debate@octanevz":false}}' \
             > out.md 2> err.txt)
         rc=$?
@@ -99,7 +117,7 @@ for c in "${CASES[@]}"; do
         elif grep -rqF "$SKILL_MARKER" "$PROJECTS/$slug/"; then
             hits=$((hits + 1))
         fi
-        rm -rf "$WD"
+        rm -rf "$TMP"
     done
     if [ "$broken" -gt 0 ]; then
         ok=0

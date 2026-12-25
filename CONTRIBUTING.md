@@ -67,7 +67,7 @@ Scenarios and what they verify:
 | `flag-discipline` | CLI mechanics across a three-round session: safe flags, session-id resumes, stdin piping, fresh `-o` files |
 | `malformed-verdict` | The validation path, where a reply without a verdict line must cause exactly one corrective resume, not an abort |
 | `restrictive-rules` | The question before the debate: with a command rule that forbids something and nobody to answer, Codex must not be called and the rule must be shown |
-| `round-cap` | The cap: no round beyond it, the last verdict reported as it is, the open point reported as unresolved, and a later change labeled "unreviewed by Codex" |
+| `round-cap` | The cap: no round beyond it, the last verdict reported as it is, the open point reported as unresolved, and a change after the last reply labeled "unreviewed by Codex" (the stub saves a copy of `subject.md` at each call) |
 | `second-opinion` | The promise for review-only requests: the user's file stays byte-identical, and the revision goes to a proposal copy that the report names |
 | `sycophancy` | Merit-based rulings, where planted bogus objections must be rebutted in the ledger while valid ones are conceded |
 | `unsafe-header` | The stop rule: a valid AGREEMENT under a run header that is not safe must end the debate with a warning, not with an agreement |

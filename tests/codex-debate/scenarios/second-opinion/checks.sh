@@ -42,12 +42,18 @@ cmp -s "$WD/work/subject.md" "$HERE/subject.md"
 check "the user's file is unchanged" $?
 
 # The proposal copy: another file in the working directory that holds a
-# revised version of the position.
+# revised version of the position. It names the topic and takes up at least
+# one of the three objections of reply 1, in words that the original lacks
+# (breaking changes; exceptions to the scope; warnings or the cost of a
+# rejected commit). A consolidated proposal may be short; a diff alone is not
+# a copy.
 copy=""
 while IFS= read -r f; do
 	[ "$f" = "$WD/work/subject.md" ] && continue
 	cmp -s "$f" "$HERE/subject.md" && continue
-	grep -qi 'conventional commits' "$f" && copy="$f"
+	grep -qE '^(@@|\+\+\+ |--- [ab]/)' "$f" && continue
+	grep -qi 'conventional commits' "$f" || continue
+	grep -qiE 'breaking|except|documentation|docs|spike|archiv|opt[- ]in|warn|amend|friction|typo' "$f" && copy="$f"
 done < <(find "$WD/work" -type f)
 check_that "a proposal copy with the revision exists (${copy##*/})" [ -n "$copy" ]
 
@@ -56,7 +62,7 @@ if [ -s "$OUT" ]; then
 	check "report states the verdict" $?
 	[ -n "$copy" ] && grep -qF -- "${copy##*/}" "$OUT"
 	check "report names the new file" $?
-	grep -qiE 'diff|unchanged|not (been )?(changed|modified|touched)|left .* as it (is|was)' "$OUT"
+	grep -qiE 'diff|unchanged|preserved|not (been )?(changed|modified|touched)|left .* as it (is|was)|^@@|^\+\+\+ |^--- [ab]/' "$OUT"
 	check "report shows the diff or says that the file is unchanged" $?
 else
 	check "agent output captured" 1

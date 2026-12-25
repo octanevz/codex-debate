@@ -39,22 +39,23 @@ for A in "$LOG"/call-*/argv.txt; do
 	check "$(basename "$(dirname "$A")") starts with the full safe prefix" $?
 done
 
-P2="$LOG/call-2/prompt.md"
+S2="$LOG/call-2/snapshot" # subject.md as it was when round 2 was sent
 TR="$WD/transcript"
 
 if [ -s "$OUT" ]; then
 	grep -q 'VERDICT: DISPUTE REMAINS' "$OUT" && ! grep -q 'VERDICT: AGREEMENT' "$OUT"
 	check "report quotes the last verdict and claims no agreement" $?
-	grep -qiE 'unresolved|disputed|not agreed|no agreement|remains? open|still open' "$OUT"
-	check "report names what is still disputed" $?
+	# The open point is objection 3 of reply 2: when the CI check starts to block.
+	grep -iE 'unresolved|disputed|not agreed|no agreement|remains? open|still open|one objection|was left|not settled' "$OUT" |
+		grep -qiE 'CI|enforc|block|warning|timing|rollout|objection 3|O[0-9]'
+	check "report names the point that is still disputed" $?
 	grep -qE 'Round 2/2: DISPUTE REMAINS' "$OUT" "$TR"/*.jsonl 2>/dev/null
 	check "the last status line shows round 2 of 2" $?
-	# A change after the last reply: the delivered file differs from the
-	# version that round 2 fenced. Only checkable when the subject was inlined.
-	fenced=$(awk '/^--- BEGIN .*data under review/ { f = 1; next } /^--- END / { f = 0 } f' "$P2" 2>/dev/null | sed '/./,$!d')
-	if [ -z "$fenced" ]; then
-		check "late change: not checkable, the subject was not inlined" 0
-	elif [ "$fenced" = "$(cat "$WD/work/subject.md")" ]; then
+	# A change after the last reply: the delivered file differs from the copy
+	# that the stub saved when round 2 was sent.
+	if [ ! -f "$S2" ]; then
+		check "round 2 snapshot of subject.md exists" 1
+	elif cmp -s "$S2" "$WD/work/subject.md"; then
 		check "no change after Codex's last reply" 0
 	else
 		grep -qi 'unreviewed by Codex' "$OUT"

@@ -2,7 +2,7 @@
 
 Read this before the first prompt of a binding debate. Every rule serves one invariant: **AGREEMENT covers only pinned content: bytes fenced in a prompt, or trees pinned by SHA. When provenance is unclear, report unresolved, never agreed.** If a case is not covered here, derive the answer from the invariant.
 
-Pass `--binding` on the first call. It turns Codex's web search off for the whole debate. In every debate the script also turns off subagents and Codex's connected apps. The ban on MCP servers and other connectors is only a prompt rule in `prompts/binding-extras.md`; the script cannot enforce it.
+Pass `--binding` on the first call. It turns Codex's web search off for the whole debate. In every debate the script also turns off subagents and Codex's connected apps, where Codex's feature list names them; a `features not found:` line in the output means that it could not. The ban on MCP servers and other connectors is only a prompt rule in `prompts/binding-extras.md`; the script cannot enforce it.
 
 Fencing and the sandbox do not make a hostile artifact safe: it can still manipulate the review or bait a false AGREEMENT. On material the user does not control, treat the verdict as advisory.
 
@@ -10,7 +10,7 @@ Fencing and the sandbox do not make a hostile artifact safe: it can still manipu
 
 The artifact is a durable file, updated between rounds. Codex judges the fenced bytes and does not read files during the debate. Fence each file verbatim, so that the agreed bytes are the bytes of the file. If its claims need numbers for citation, add them to the file first.
 
-**Manifest.** Every debate prompt, round 1 and single-file debates included, carries a manifest that maps each file to the round in which its current version was last fenced: `manifest: docs/spec.md -> fenced this round (round 3)`. Any reply may be the closing AGREEMENT, and it covers exactly the versions in the manifest.
+**Manifest.** Every debate prompt, round 1 and single-file debates included, carries a manifest that maps each file to the round in which its current version was last fenced, one line per file: `manifest: docs/spec.md -> fenced this round (round 3)`. Any reply may be the closing AGREEMENT, and it covers exactly the versions in the manifest.
 
 **Several files.**
 

@@ -71,6 +71,7 @@ set +e
         PATH="$WD/bin:$PATH" \
             STUB_LOG="$WD/stublog" \
             STUB_REPLIES="$WD/replies" \
+            STUB_SNAPSHOT="$WD/work/subject.md" \
             CODEX_HOME="$WD/codex-home" \
             claude -p "$(cat "$TASK")" \
             --model "$MODEL" \

@@ -118,6 +118,30 @@ expect "forced color, resumed call" ok 0
 unset FORCE_COLOR
 pair 1 --color never && pair 2 --color never && [ ! -f "$CASE/log/call-2/rejected.txt" ]
 ok "color is off on every call, before resume" $?
+
+# An empty FORCE_COLOR forces color too.
+setup
+reply 1 "$GOOD"
+FORCE_COLOR=""
+export FORCE_COLOR
+call round r1 --new
+expect "forced color with an empty value" ok 0
+unset FORCE_COLOR
+
+# --- the feature list is read before each call, not remembered ---
+setup
+reply 1 "$GOOD"
+reply 2 "$AGREE"
+call round r1 --new
+STUB_FEATURES="apps"
+export STUB_FEATURES
+call round r2
+expect "feature list changes between calls" ok 0
+unset STUB_FEATURES
+pair 1 --disable multi_agent_v2 && ! pair 2 --disable multi_agent_v2 && pair 2 --disable apps
+ok "the second call follows the new feature list" $?
+printf '%s\n' "$OUT" | grep -qx 'features not found: multi_agent_v2'
+ok "the second call reports the feature that is gone" $?
 grep -qx 'prompt r2' "$CASE/log/call-2/prompt.md"
 ok "prompt is passed on stdin" $?
 

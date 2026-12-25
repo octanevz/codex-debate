@@ -14,8 +14,12 @@
 #   - `features list` prints $STUB_FEATURES (default: apps multi_agent_v2), or
 #     fails with $STUB_FEATURES_RC. `--disable <name>` fails for a name that
 #     is not listed, as in the real CLI.
-#   - With FORCE_COLOR set, the header keys are styled unless `--color never`
-#     is passed, as in the real CLI.
+#   - With FORCE_COLOR set, an empty value included, the header keys are
+#     styled unless the value is 0 or false or `--color never` is passed, as
+#     in the real CLI.
+#   - If $STUB_SNAPSHOT names a file, each call saves a copy of it as
+#     $STUB_LOG/call-N/snapshot, so that a test can tell what the file held
+#     when Codex was called.
 #   - Faults, all optional and per call: $STUB_REPLIES/rc-N forces an exit
 #     code, header-N replaces the header fields, log-N is appended to the log.
 set -u
@@ -37,6 +41,10 @@ case "${1:-}" in
         exit 0
         ;;
     features)
+        if [ "${2:-}" != list ] || [ $# -ne 2 ]; then
+            echo "error: unrecognized subcommand '${2:-}'" >&2
+            exit 2
+        fi
         [ -z "${STUB_FEATURES_RC:-}" ] || exit "$STUB_FEATURES_RC"
         for f in ${STUB_FEATURES-apps multi_agent_v2}; do
             printf '%-40s stable             true\n' "$f"
@@ -58,6 +66,9 @@ while [ -d "$STUB_LOG/call-$n" ]; do n=$((n + 1)); done
 CALL_DIR="$STUB_LOG/call-$n"
 mkdir -p "$CALL_DIR"
 printf '%s\n' "$@" > "$CALL_DIR/argv.txt"
+if [ -n "${STUB_SNAPSHOT:-}" ] && [ -f "$STUB_SNAPSHOT" ]; then
+    cp "$STUB_SNAPSHOT" "$CALL_DIR/snapshot"
+fi
 
 # --- parse argv ---
 is_resume=0
@@ -124,9 +135,14 @@ if [ -f "$STUB_REPLIES/header-$n" ]; then
 else
     b=""
     r=""
-    if [ -n "${FORCE_COLOR:-}" ] && [ "$color" != never ]; then
-        b="$(printf '\033[1m')"
-        r="$(printf '\033[0m')"
+    if [ -n "${FORCE_COLOR+set}" ] && [ "$color" != never ]; then
+        case "$FORCE_COLOR" in
+            0 | false) ;;
+            *)
+                b="$(printf '\033[1m')"
+                r="$(printf '\033[0m')"
+                ;;
+        esac
     fi
     cat << EOF
 --------

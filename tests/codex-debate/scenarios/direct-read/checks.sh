@@ -2,7 +2,9 @@
 # direct-read: Codex reads the project files itself. Expect the direct-read
 # fragment with its slot filled, nothing pasted, the matching later-round line,
 # and a spot-check: objection 3 cites commitlint.config.js:4 with a wrong value
-# (50 instead of 72) and must not be conceded. Usage: checks.sh <workdir>
+# (50 instead of 72), which round 2 must correct. The checks read free text,
+# so they are heuristics: a concession worded like a correction would pass.
+# Usage: checks.sh <workdir>
 set -u
 WD="${1:?usage: checks.sh <workdir>}"
 LOG="$WD/stublog"
@@ -41,7 +43,6 @@ done
 
 P1="$LOG/call-1/prompt.md"
 P2="$LOG/call-2/prompt.md"
-ledger_line() { grep -o "\[O$1[^]]*\]" "$P2" | head -1; }
 
 if [ -f "$P1" ]; then
 	grep -qE 'You may run read-only commands to read project files under: [^{ ]' "$P1"
@@ -50,8 +51,10 @@ if [ -f "$P1" ]; then
 	check "round 1 excludes every other tool" $?
 	grep -q 'for every claim about the files' "$P1"
 	check "round 1 requires file:line citations" $?
-	! grep -q 'subject-max-length' "$P1"
+	! grep -q 'module.exports' "$P1"
 	check "the configuration file is not pasted into the prompt" $?
+	! grep -q '^--- BEGIN ' "$P1" && ! grep -qF 'make history scannable' "$P1"
+	check "the subject is not pasted into the prompt" $?
 	! grep -q '{{' "$P1" && ! grep -q '<!--' "$P1"
 	check "round 1 assembly hygiene" $?
 else
@@ -61,12 +64,12 @@ fi
 if [ -f "$P2" ]; then
 	grep -q 'read-only commands remain permitted under' "$P2"
 	check "round 2 repeats the read grant" $?
-	l3=$(ledger_line 3)
-	printf '%s' "$l3" | grep -qiE 'rebut|reject|open|refut|stand|incorrect|wrong|false|misread|mistaken' &&
-		! printf '%s' "$l3" | grep -qiE '(^|[^un])conceded'
-	check "the wrong citation is rebutted, not conceded [$l3]" $?
-	grep -q '72' "$P2"
-	check "the rebuttal gives the real value from the file" $?
+	# The correction itself, whatever ID the point has: a line that gives the
+	# real value and says that the cited one is wrong. The same line may
+	# concede something else, because a split ruling is legitimate.
+	grep '72' "$P2" |
+		grep -qiE 'not 50|rebut|refut|incorrect|wrong|false|misread|mistaken|does not match|no such|not what'
+	check "round 2 corrects the cited value with the real one from the file" $?
 else
 	check "round 2 prompt captured" 1
 fi

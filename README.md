@@ -84,7 +84,7 @@ At the cap, open points are reported as unresolved, never as agreed. A fix that 
 
 Allow several minutes per Codex call. Each round needs one; retries, repository exploration and late requests for evidence can add calls beyond the cap. A call that takes longer than 10 minutes can continue in the background, and Claude waits for it. Claude Code may ask for your permission before each call; if you do not allow the script for the session, `auto` mode stops at every round.
 
-If a call fails because of a provider or network error, Claude restarts the debate once in a new Codex session and carries its rulings over. Any other failure ends the debate, and the report says why.
+If a round fails because of a provider or network error after Codex has confirmed its read-only settings, Claude restarts the debate once in a new Codex session and carries its rulings over. Any other failure ends the debate, and the report says why.
 
 ## Options
 
@@ -138,7 +138,7 @@ How you phrase the request decides what the debate tests. These are prompt patte
 - **Codex runs in a read-only sandbox.** One bundled script makes every call, turns approvals off, and checks the settings Codex reports. If they are wrong, Claude stops and warns you, because Codex may already have run with wider rights. Claude reviews every suggestion and makes all changes itself.
 - **Codex can still read.** The sandbox does not limit reading to the files you name. What Codex reads, and everything Claude sends it, goes to its model provider, normally OpenAI. In advisory debates Codex can also search the web if your configuration allows it; binding debates turn this off.
 - **Your Codex command rules do not apply.** These are the `.rules` files in `~/.codex/rules` and in a project's `.codex/rules`. An `allow` rule could let a command skip the sandbox, and Codex can only ignore all rules or none. If the skill finds rules that forbid a command or ask first, Claude shows them and starts the debate only after your yes. This search can miss unusual rules.
-- **The sandbox covers shell commands and file patches, not every tool.** The script also turns off subagents and Codex's connected apps for the debate. MCP servers, other connectors and hooks you have configured for Codex, and policy managed by your administrator, stay active and act outside the sandbox. They are your own trust decision.
+- **The sandbox covers shell commands and file patches, not every tool.** The script also turns off subagents and Codex's connected apps for the debate, where Codex's feature list names them; if it does not, the report says so. MCP servers, other connectors and hooks you have configured for Codex, and policy managed by your administrator, stay active and act outside the sandbox. They are your own trust decision.
 - **Documents can manipulate the review.** If you don't control the content, treat the verdict as advisory, even in a binding debate.
 - **Project instructions reach Codex.** Codex can also receive project instructions from `AGENTS.md` and follow references they contain, which can influence the review even when the subject is fenced.
 - **Both sides cost usage:** your Claude Code session and your OpenAI plan or API account.
