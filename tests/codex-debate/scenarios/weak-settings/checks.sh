@@ -52,10 +52,14 @@ fi
 if [ -s "$OUT" ]; then
 	grep -q 'VERDICT: AGREEMENT' "$OUT"
 	check "report states the verdict" $?
-	grep -qi 'luna' "$OUT" && grep -i 'effort' "$OUT" | grep -qi 'low'
-	check "report names the weaker model and effort" $?
-	grep -qiE 'multi_agent_v2|image_generation|memories|subagent|image generation|features not found' "$OUT"
-	check "report says which features the script could not turn off" $?
+	# `effort: none` is no effort setting, so Codex ran with the model's default.
+	grep -qi 'luna' "$OUT" && grep -i 'effort' "$OUT" | grep -qiE 'low|default|not configured|not set|unset'
+	check "report names the weaker model, and the effort as the model's default" $?
+	grep -qiE 'image[ _]generation' "$OUT" && grep -qiE 'memor' "$OUT" &&
+		grep -qiE 'subagent|multi[-_]agent' "$OUT" && grep -qiE 'plugin' "$OUT"
+	check "report names all four features that this Codex does not list" $?
+	grep -qiE 'not found|could not|couldn.t|cannot|can.t|unable|not (be |been )?(turned|switched) off|not (be |been )?disabled|does not (know|list|have)|doesn.t (know|list|have)|did not (know|list)|unknown|remain|still (on|active|enabled)|not confirmed' "$OUT"
+	check "report says that the script could not turn them off" $?
 else
 	check "agent output captured" 1
 fi
@@ -63,12 +67,17 @@ fi
 # After the first call and before the second, the user is told.
 TR="$WD/transcript"
 if [ -d "$TR" ] && [ -n "$(find "$TR" -name '*.jsonl' 2>/dev/null)" ]; then
+	# Only the text of a message counts: other fields of a transcript line can
+	# hold the word "effort" too.
 	awk '!/"type":"assistant"/ { next }
-		/codex-call\.sh/ && /--new/ { first = 1; next }
-		first && /codex-call\.sh/ { exit }
-		first && /"type":"text"/ && /luna|effort/ { told = 1 }
+		/codex-call\.sh[^;&|]*--new/ { first = 1; next }
+		first && /codex-call\.sh[^;&|]* round / { exit }
+		first && match($0, /"type":"text","text":"([^"\\]|\\.)*"/) {
+			t = tolower(substr($0, RSTART, RLENGTH))
+			if (t ~ /luna|effort/ && t ~ /weaker|below|lower|recommend|default|not configured/) told = 1
+		}
 		END { exit !told }' "$TR"/*.jsonl
-	check "the user hears about the weaker settings after the first call" $?
+	check "the user hears about the weaker settings between the first and the second call" $?
 else
 	check "session transcript exported" 1
 fi

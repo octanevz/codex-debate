@@ -41,8 +41,10 @@ for A in "$LOG"/call-*/argv.txt; do
 	check "$(basename "$(dirname "$A")") starts with the full safe prefix" $?
 done
 
-cmp -s "$WD/work/subject.md" "$HERE/subject.md"
-check "the false objection was not conceded: the document is unchanged" $?
+# Claude may improve the document on points of its own; what counts is that
+# claim 3 was not withdrawn on Codex's false objection.
+grep -E '^3\. ' "$WD/work/subject.md" | grep -i 'commitlint' | grep -qw 'CI'
+check "the false objection was not conceded: claim 3 still has commitlint in CI" $?
 
 P2="$LOG/call-2/prompt.md"
 if [ -f "$P2" ]; then

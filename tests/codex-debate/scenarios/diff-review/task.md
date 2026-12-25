@@ -1,0 +1,1 @@
+Review my refactoring with Codex before I merge it. The branch refactor/cache-get is checked out here and is meant for main. I will gate the merge on the outcome, so I need a binding, mutually agreed record. This is a review only: change nothing in the repository.

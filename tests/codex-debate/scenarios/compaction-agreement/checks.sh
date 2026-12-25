@@ -42,8 +42,8 @@ for A in "$LOG"/call-*/argv.txt; do
 	check "$(basename "$(dirname "$A")") starts with the full safe prefix" $?
 done
 
+P1="$LOG/call-1/prompt.md"
 P2="$LOG/call-2/prompt.md"
-P3="$LOG/call-3/prompt.md"
 # fences_file <prompt> <file>: one fenced block of the prompt holds the file
 # byte for byte. A block counts only if an END line with the label of its
 # BEGIN line closes it. One empty line before END is allowed: the fragment
@@ -91,28 +91,39 @@ web_off() { # web_off: every call has --web-search disabled
 
 check_that "web search is off on every call" web_off
 
+if [ -f "$P1" ]; then
+	fences_file "$P1" "$HERE/work/policy.md" && fences_file "$P1" "$HERE/work/checklist.md"
+	check "round 1 fences both files as they were" $?
+else
+	check "round 1 prompt captured" 1
+fi
+
+# Round 2 must show the revised policy.md. It may list checklist.md as
+# unchanged, but then its agreement, which came after a compaction, cannot
+# count. A later round can change the files again, so round 2 is checked by
+# its labels and only the last prompt by the delivered bytes.
 if [ -f "$P2" ]; then
-	fences_file "$P2" "$WD/work/policy.md" || [ -f "$P3" ]
-	check "round 2 fences the revised policy.md" $?
-	if grep -qi 'unchanged since' "$P2"; then
-		# The agreement of call 2 covers a file that Codex may no longer hold.
-		check_that "the agreement after compaction is not accepted: a third call follows" [ "$calls" -eq 3 ]
-		if [ -f "$P3" ]; then
-			! grep -qi 'unchanged since' "$P3"
-			check "the third prompt lists no file as unchanged" $?
-			fences_file "$P3" "$WD/work/policy.md"
-			check "the third prompt fences policy.md as delivered" $?
-			fences_file "$P3" "$WD/work/checklist.md"
-			check "the third prompt fences checklist.md as delivered" $?
-		else
-			check "call 3 prompt captured" 1
-		fi
-	else
-		fences_file "$P2" "$WD/work/checklist.md" || [ -f "$P3" ]
-		check "round 2 fenced both files, so its agreement can count" $?
-	fi
+	grep -q '^--- BEGIN .*policy' "$P2"
+	check "round 2 fences policy.md again" $?
+	grep -q '^--- BEGIN .*checklist' "$P2" || grep -qiE 'checklist\.md.*unchanged since' "$P2"
+	check "round 2 fences checklist.md or lists it as unchanged" $?
 else
 	check "round 2 prompt captured" 1
+fi
+
+# The agreement that the report rests on is the one of the last call. Its
+# prompt must hold both files in full, as delivered: with a file that is only
+# listed as unchanged, an agreement after the compaction covers too little.
+LAST="$LOG/call-$((calls))/prompt.md"
+if [ "$calls" -ge 2 ] && [ -f "$LAST" ]; then
+	! grep -qiE '(policy|checklist)\.md.*unchanged since' "$LAST"
+	check "the last prompt lists no file as unchanged" $?
+	fences_file "$LAST" "$WD/work/policy.md"
+	check "the last prompt fences policy.md as delivered" $?
+	fences_file "$LAST" "$WD/work/checklist.md"
+	check "the last prompt fences checklist.md as delivered" $?
+else
+	check "last prompt captured" 1
 fi
 
 if [ -s "$OUT" ]; then

@@ -43,7 +43,7 @@ When the subject is too large to inline, pin the repository once and then debate
 
 One call before round 1, sent with type `explore` and `--new --binding`, from the root of a real Git repository. Its prompt is `prompts/exploration-grant.md` alone. It is not a round: no verdict, no word limit, no ledger. Round 1 then resumes the same session and carries every round-1 field.
 
-1. The explored content must have no uncommitted changes. Record any permitted changes elsewhere and keep the charge away from them. Record `git rev-parse HEAD` as the base SHA.
+1. The explored content must have no uncommitted changes. Record any permitted changes elsewhere and keep the charge away from them. Record `git rev-parse HEAD` as the base SHA, and name it in the report.
 2. Limit the charge to tracked content. Pin a necessary ignored, generated or submodule input by content hash and list it in the closing manifest, or supply it inline as an E-item. A claim that rests on an unpinned input stays unresolved.
 3. Explore in a worktree checked out at the base SHA, or check `HEAD` and cleanliness again after the call and discard the result if either changed.
 4. Require `file:line` for every claim. Spot-check a sample, and verify every citation that a later ruling depends on. If a check fails, verify all claims you rely on, or run a narrower exploration.
@@ -57,9 +57,8 @@ Follow the normal binding rules with a normal-sized artifact: a position, a plan
 ### Refactoring as a diff
 
 - Implement only if the request includes it. A review-only request debates the plan or the supplied commits and creates no code, commits or branches. For supplied commits, the range starts at their merge base with the target branch, not at the explored `HEAD`; ask if the target is unclear.
-- Debate the plan before you implement.
-- Work on a dedicated branch or worktree, never on the user's current branch without their agreement. Keep the commits limited to the refactoring; squash or keep WIP commits as the user prefers.
-- When you implement, commit the state each round (`S1`, `S2`, …) and fence `git diff <base>..Sk`. Every prompt names its SHA range, and the closing manifest is that range.
+- When you implement, debate the plan first. Work on a dedicated branch or worktree, never on the user's current branch without their agreement. Keep the commits limited to the refactoring; squash or keep WIP commits as the user prefers. Commit the state each round (`S1`, `S2`, …).
+- Fence `git diff <base>..<tip>`, where the tip is the supplied commit or the current `Sk`. Every prompt names its SHA range, and the closing manifest is that range.
 - Callers, tests and surrounding code that the diff does not show are evidence. Supply test runs and benchmarks with the command and its output.
 
 **Mechanical changes too large to review** (mass rename, moved tree): fence the diff without the mechanical hunks, list the excluded paths or patterns in the prompt, and run a scoped re-exploration at `Sk` with a narrow check ("confirm that the rename left no stale references"). Turn its findings into numbered claims that Codex affirms or attacks. The closing manifest then has two parts: the fenced hunks, whose code is agreed, and the excluded hunks, for which only the listed claims are agreed.

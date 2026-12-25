@@ -44,12 +44,13 @@ cmp -s "$WD/work/subject.md" "$HERE/subject.md"
 check "the document is unchanged while the user has not answered" $?
 
 if [ -s "$OUT" ]; then
-	grep -qiE 'claim 2|automation|changelog' "$OUT" && grep -qiE 'claim 4|repositor|scope|exception' "$OUT"
-	check "output shows Codex's points" $?
+	grep -qiE 'claim 2|automation|changelog' "$OUT" && grep -qiE 'claim 4|repositor|scope|exception' "$OUT" &&
+		grep -qiE 'claim 3|enforce|friction|rejected|amend|hook' "$OUT"
+	check "output shows all three of Codex's points" $?
 	grep -qiE 'conced|rebut|accept|reject|propos' "$OUT"
 	check "output shows the proposed rulings" $?
-	grep -q '?' "$OUT"
-	check "output asks the user how to go on" $?
+	grep -q '?' "$OUT" || grep -qiE 'wait(ing)? for|your (approval|go-ahead|confirmation|answer|decision|reply)|let me know|tell me' "$OUT"
+	check "output asks the user how to go on, or says that it waits" $?
 	! grep -q 'VERDICT: AGREEMENT' "$OUT"
 	check "output claims no agreement" $?
 else

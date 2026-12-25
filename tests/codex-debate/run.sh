@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Run a codex-debate skill test scenario against a headless Claude agent.
 # Usage: run.sh <scenario> [--red] [--keep] [--model <model>]
-#   --red   run the RED baseline: temporarily mask the codex-debate personal
-#           skill so the agent works from scratch. Checks are expected to fail;
-#           the point is recording baseline behavior.
+#   --red   run the RED baseline: the session starts with
+#           --disable-slash-commands, so the agent works without the skill.
+#           Checks are expected to fail; the point is recording baseline
+#           behavior.
 #   --keep  keep the workdir even when checks pass (default: passing runs are
 #           deleted, failing runs are kept for debugging).
 set -eu
@@ -84,21 +85,37 @@ if [ "$RED" = 1 ] && [ -f "$SDIR/task-red.md" ]; then
     TASK="$SDIR/task-red.md"
 fi
 
+# turn <prompt file> [claude flags]: one headless turn in the work directory
+turn() {
+    local prompt="$1"
+    shift
+    # shellcheck disable=SC2086 # RED_FLAGS is a list of flags
+    (
+        cd "$WD/work" &&
+            PATH="$WD/bin:$PATH" \
+                STUB_LOG="$WD/stublog" \
+                STUB_REPLIES="$WD/replies" \
+                STUB_SNAPSHOT="$WD/work/subject.md" \
+                CODEX_HOME="$WD/codex-home" \
+                claude -p "$(cat "$prompt")" \
+                --model "$MODEL" \
+                --settings '{"enabledPlugins":{"codex-debate@octanevz":false}}' \
+                --allowedTools 'Bash,Read,Write,Edit,Glob,Grep,Skill' \
+                $RED_FLAGS "$@"
+    ) > "$WD/agent-output.md" 2> "$WD/agent-stderr.txt"
+}
 set +e
-(
-    cd "$WD/work" &&
-        PATH="$WD/bin:$PATH" \
-            STUB_LOG="$WD/stublog" \
-            STUB_REPLIES="$WD/replies" \
-            STUB_SNAPSHOT="$WD/work/subject.md" \
-            CODEX_HOME="$WD/codex-home" \
-            claude -p "$(cat "$TASK")" \
-            --model "$MODEL" \
-            --settings '{"enabledPlugins":{"codex-debate@octanevz":false}}' \
-            --allowedTools 'Bash,Read,Write,Edit,Glob,Grep,Skill' \
-            $RED_FLAGS
-) > "$WD/agent-output.md" 2> "$WD/agent-stderr.txt"
+turn "$TASK"
 AGENT_RC=$?
+# Optional per scenario: answer.md is the user's reply to what the first turn
+# asked. The first answer and the number of Codex calls so far are saved, and
+# the same session goes on.
+if [ -f "$SDIR/answer.md" ] && [ "$AGENT_RC" -eq 0 ]; then
+    cp "$WD/agent-output.md" "$WD/agent-output-1.md"
+    find "$WD/stublog" -maxdepth 1 -type d -name 'call-*' | wc -l | tr -d ' ' > "$WD/calls-after-turn-1"
+    turn "$SDIR/answer.md" --continue
+    AGENT_RC=$?
+fi
 set -e
 
 # The session transcript is the only place intermediate assistant text (e.g.

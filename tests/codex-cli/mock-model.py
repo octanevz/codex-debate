@@ -1,6 +1,8 @@
 """Local stand-in for the model behind the real Codex CLI. Usage: mock-model.py <dir>
-Writes its port to <dir>/port. The first request of each prompt makes Codex run
-<dir>/attempt.js; the request that carries the result gets a verdict."""
+Writes its port to <dir>/port and every request to <dir>/requests.jsonl. The
+first request of each prompt makes Codex run <dir>/attempt.js. The request that
+carries the result gets a verdict, and the result goes to <dir>/result-<n>, one
+line per part: a header, then one line for each step of attempt.js."""
 import http.server, json, os, sys
 
 DIR = sys.argv[1]
@@ -12,12 +14,21 @@ def event(kind, **data):
 
 
 class Model(http.server.BaseHTTPRequestHandler):
+    results = 0
+
     def log_message(self, *args):
         pass
 
     def do_POST(self):
         request = json.loads(self.rfile.read(int(self.headers["content-length"])))
+        with open(f"{DIR}/requests.jsonl", "a") as log:
+            log.write(json.dumps(request) + "\n")
         last = request["input"][-1]
+        if last.get("type") == "custom_tool_call_output":
+            Model.results += 1
+            with open(f"{DIR}/result-{Model.results}", "w") as result:
+                for part in last["output"]:
+                    result.write(" ".join(part.get("text", "").split()) + "\n")
         if last.get("role") == "user" and os.path.exists(f"{DIR}/attempt.js"):
             item = {"type": "custom_tool_call", "id": "c", "call_id": f"c{len(request['input'])}",
                     "namespace": "functions", "name": "exec", "input": open(f"{DIR}/attempt.js").read()}

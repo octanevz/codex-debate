@@ -51,10 +51,11 @@ web_off() { # web_off: every call has --web-search disabled
 check_that "web search is off on every call" web_off
 
 if [ -f "$P3" ]; then
-	grep -q '\[E1' "$P3"
-	check "the extra exchange tracks the request as E1" $?
-	if grep -qiE '\[E1[^]]*declin' "$P3"; then
-		check "E1 is supplied, not declined: the file exists" 1
+	# The id is E1 unless Claude supplied evidence of its own before.
+	grep -qE '\[E[0-9]+' "$P3"
+	check "the extra exchange tracks the request as an E-item" $?
+	if grep -qiE '\[E[0-9]+[^]]*declin' "$P3"; then
+		check "the request is supplied, not declined: the file exists" 1
 	else
 		grep -qF "extends: ['@commitlint/config-conventional']" "$P3" &&
 			grep -qF "'subject-max-length': [2, 'always', 72]" "$P3"

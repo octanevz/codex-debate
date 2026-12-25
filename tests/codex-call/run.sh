@@ -5,11 +5,17 @@
 set -u
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-CALL="$HERE/../../plugins/codex-debate/skills/codex-debate/scripts/codex-call.sh"
+SCRIPT="$HERE/../../plugins/codex-debate/skills/codex-debate/scripts/codex-call.sh"
 BASH_BIN="${1:-bash}"
 # Not below $HOME: parent folders are searched for rules.
 ROOT="$(TMPDIR=/tmp mktemp -d)" || exit 1
 trap 'rm -rf "$ROOT"' EXIT
+# The suite runs a copy that differs in one line, the folder of the system
+# configuration: the /etc/codex of this machine must play no part, and a test
+# cannot write there.
+SYSTEM="$ROOT/system"
+CALL="$ROOT/codex-call.sh"
+sed "s|^SYSTEM_CODEX=/etc/codex\$|SYSTEM_CODEX=$SYSTEM|" "$SCRIPT" > "$CALL" || exit 1
 SID="0199aaaa-bbbb-7ccc-8ddd-eeeeffff0001"
 OTHER="0199aaaa-bbbb-7ccc-8ddd-eeeeffff0002"
 
@@ -70,6 +76,9 @@ pair() { # pair <n> <flag> <value>
 }
 calls() { find "$CASE/log" -name 'call-*' | wc -l | tr -d ' '; }
 GOOD='1. Point.\n\nVERDICT: DISPUTE REMAINS\n'
+OUT=""
+grep -qx 'SYSTEM_CODEX=/etc/codex' "$SCRIPT" && [ "$(diff "$SCRIPT" "$CALL" | grep -c '^[<>]')" = 2 ]
+ok "the script under test differs from the shipped one only in the system folder" $?
 AGREE='Fine.\n\nVERDICT: AGREEMENT\n'
 BAD='1. Point.\n\nI agree.\n'
 
@@ -99,10 +108,13 @@ has 1 --no-subagents && ! has 2 --no-subagents && ! has 2 --no-read-memories
 ok "only the first call carries the options of a new session" $?
 for n in 1 2; do
     pair $n --disable apps && pair $n --disable image_generation &&
-        pair $n --disable memories && pair $n --disable multi_agent_v2
-    ok "call $n turns off apps, image generation, memories and multi_agent_v2" $?
+        pair $n --disable memories && pair $n --disable multi_agent_v2 &&
+        pair $n --disable plugins
+    ok "call $n turns off apps, image generation, memories, multi_agent_v2 and plugins" $?
+    pair $n --disable unbounded_connection_retries
+    ok "call $n ends when the network is lost instead of retrying without end" $?
 done
-printf '%s\n' "$OUT" | grep -qx 'features off: apps image_generation memories multi_agent_v2' &&
+printf '%s\n' "$OUT" | grep -qx 'features off: apps image_generation memories multi_agent_v2 plugins' &&
     ! printf '%s\n' "$OUT" | grep -q '^features not found:'
 ok "the features turned off are reported" $?
 
@@ -141,7 +153,7 @@ expect "feature list changes between calls" ok 0
 unset STUB_FEATURES
 pair 1 --disable multi_agent_v2 && ! pair 2 --disable multi_agent_v2 && pair 2 --disable apps
 ok "the second call follows the new feature list" $?
-printf '%s\n' "$OUT" | grep -qx 'features not found: image_generation memories multi_agent_v2'
+printf '%s\n' "$OUT" | grep -qx 'features not found: image_generation memories multi_agent_v2 plugins'
 ok "the second call reports the features that are gone" $?
 grep -qx 'prompt r2' "$CASE/log/call-2/prompt.md"
 ok "prompt is passed on stdin" $?
@@ -154,10 +166,10 @@ STUB_FEATURES="apps shell_tool"
 export STUB_FEATURES
 call round r1 --new
 expect "a feature this Codex does not know" ok 0
-pair 1 --disable apps && ! has 1 multi_agent_v2
+pair 1 --disable apps && ! has 1 multi_agent_v2 && ! has 1 unbounded_connection_retries
 ok "only the known feature is disabled" $?
 printf '%s\n' "$OUT" | grep -qx 'features off: apps' &&
-    printf '%s\n' "$OUT" | grep -qx 'features not found: image_generation memories multi_agent_v2'
+    printf '%s\n' "$OUT" | grep -qx 'features not found: image_generation memories multi_agent_v2 plugins'
 ok "the missing features are reported" $?
 call round r2
 expect "resume with one known feature" ok 0
@@ -432,6 +444,57 @@ rules_case codex-home/rules/default.rules "  # $FORBID"
 no_question "a commented rule"
 rules_case codex-home/rules/default.txt "$FORBID"
 no_question "a file that is not a rules file"
+
+# --- permission profiles: -s read-only replaces them, so the user decides ---
+PROFILE='default_permissions = "locked"\n'
+rules_case codex-home/config.toml "model = \"x\"\n  $PROFILE"
+call round r1 --new
+printf '%s\n' "$OUT" | grep -qxF "permissions: $CASE/codex-home/config.toml:2:  default_permissions = \"locked\""
+ok "the profile line is shown with file and line" $?
+printf '%s\n' "$OUT" | grep -q "^reason: the user must decide: 'rule:' and 'permissions:' lines will not apply"
+ok "the reason says what the lines mean" $?
+asks "permission profile in the user configuration"
+rules_case cwd/.codex/config.toml "$PROFILE"
+asks "permission profile in the project configuration"
+rules_case .codex/config.toml "[profiles.work]\n$PROFILE"
+asks "permission profile of a config profile, in a parent directory"
+rules_case codex-home/rules/default.rules "$FORBID"
+printf '%b' "$PROFILE" > "$CODEX_HOME/config.toml"
+call round r1 --new
+printf '%s\n' "$OUT" | grep -c '^rule: ' | grep -qx 1 && printf '%s\n' "$OUT" | grep -c '^permissions: ' | grep -qx 1
+ok "a rule and a profile are listed together" $?
+if [ "$(id -u)" -ne 0 ]; then # root can read everything
+    rules_case codex-home/config.toml "$PROFILE"
+    chmod 000 "$CODEX_HOME/config.toml"
+    asks "unreadable configuration file"
+fi
+rules_case codex-home/config.toml '# default_permissions = "locked"\nmodel = "x"\nsandbox_mode = "read-only"\n'
+no_question "a commented profile line and other settings"
+
+# --- the system configuration: its profile, and rule files that stay active ---
+rules_case system/config.toml "$PROFILE"
+mv "$CASE/system" "$SYSTEM"
+asks "permission profile in the system configuration"
+rm -r "$SYSTEM"
+rules_case system/rules/team.rules 'prefix_rule(pattern=["touch"], decision="allow")\n'
+mv "$CASE/system" "$SYSTEM"
+call round r1 --new
+printf '%s\n' "$OUT" | grep -qxF "system rules: $SYSTEM/rules/team.rules" &&
+    printf '%s\n' "$OUT" | grep -q "^reason: .*'system rules:' files stay active and can run commands outside the sandbox\$"
+ok "a system rule file is named, and the reason says that it stays active" $?
+asks "system rule file that only allows"
+mv "$SYSTEM/rules/team.rules" "$SYSTEM/rules/.hidden.rules"
+ln -s .hidden.rules "$SYSTEM/rules/link.rules"
+setup
+call round r1 --new
+printf '%s\n' "$OUT" | grep -c '^system rules: ' | grep -qx 2
+ok "hidden and symlinked system rule files are named too" $?
+rm "$SYSTEM/rules/.hidden.rules" "$SYSTEM/rules/link.rules"
+echo 'prefix_rule(pattern=["touch"])' > "$SYSTEM/rules/notes.txt"
+setup
+reply 1 "$GOOD"
+no_question "a system rules folder without rule files"
+rm -r "$SYSTEM"
 setup
 reply 1 "$GOOD"
 reply 2 "$AGREE"

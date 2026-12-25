@@ -13,13 +13,14 @@
 #     --model <model>      default: the user's Codex configuration
 #     --effort <level>     default: the user's Codex configuration
 #     --web-search <mode>  disabled, cached, indexed or live
-#     --rules-confirmed    the user accepts that the restrictive command rules
-#                          listed by RESULT: confirm-rules do not apply
+#     --rules-confirmed    the user accepts what RESULT: confirm-rules lists:
+#                          command rules and permission profiles that do not
+#                          apply, and system rule files that stay active
 #
 # Reads <dir>/<tag>.prompt.md; writes <dir>/<tag>.reply.md, <dir>/<tag>.log and
-# <dir>/state. Every call also turns off subagents, image generation, memories
-# and Codex's connected apps, as far as this Codex knows these features; the
-# output says what it did.
+# <dir>/state. Every call also turns off subagents, image generation, memories,
+# plugins and Codex's connected apps, as far as this Codex knows these
+# features; the output says what it did.
 # The last output line and the exit code give the result:
 #   RESULT: ok             0
 #   RESULT: not-called     2  bad usage or setup; Codex did not run
@@ -182,19 +183,29 @@ if [ "$NEW" = yes ]; then
         not_called "codex $MIN_MAJOR.$MIN_MINOR.0 or later is required"
 fi
 
-# --- restrictive command rules: --ignore-rules drops them, so the user decides ---
-# Codex reads rules/*.rules in its home and in the .codex folders of a trusted
-# project. Where a project starts is configurable, so every parent folder is
-# checked: at worst this asks once too often.
-rule_folders() {
+# --- what the user must decide before the first call ---
+# Three protections of the user change during a debate, and the run header
+# shows none of it:
+#   rule:          --ignore-rules drops a restrictive command rule of the user
+#                  or the project.
+#   permissions:   -s read-only replaces a permission profile, so a file that
+#                  the profile denies Codex to read becomes readable.
+#   system rules:  --ignore-rules does not cover rule files next to the system
+#                  configuration. A rule there that allows a command (the
+#                  default decision) runs it outside the sandbox.
+# Codex reads its home and the .codex folders of a trusted project. Where a
+# project starts is configurable, so every parent folder is checked: at worst
+# this asks once too often.
+SYSTEM_CODEX=/etc/codex
+codex_folders() {
     local home dir
     [ -n "${HOME:-}" ] || unset HOME # `~` then comes from the user account
     home=~/.codex
-    home="${CODEX_HOME:-$home}/rules"
+    home="${CODEX_HOME:-$home}"
     printf '%s\n' "$home"
     dir="$(pwd -P)"
     while [ -n "$dir" ]; do
-        [ "$dir/.codex/rules" = "$home" ] || printf '%s\n' "$dir/.codex/rules"
+        [ "$dir/.codex" = "$home" ] || printf '%s\n' "$dir/.codex"
         dir="${dir%/*}"
     done
 }
@@ -204,7 +215,8 @@ rule_folders() {
 # "for" + "bidden") is not found. What cannot be read is listed as well.
 restrictive_rules() {
     local folder file line found
-    rule_folders | while IFS= read -r folder; do
+    codex_folders | while IFS= read -r folder; do
+        folder="$folder/rules"
         [ -d "$folder" ] || continue
         if [ ! -r "$folder" ] || [ ! -x "$folder" ]; then
             echo "rule: $folder: cannot be read"
@@ -225,11 +237,42 @@ restrictive_rules() {
         done
     done
 }
+# Every line that sets a profile is listed: the script does not read profiles.
+permission_profiles() {
+    local folder file line found
+    {
+        codex_folders
+        printf '%s\n' "$SYSTEM_CODEX"
+    } | while IFS= read -r folder; do
+        file="$folder/config.toml"
+        exists "$file" || continue
+        found="$(grep -nE '^[[:space:]]*default_permissions[[:space:]]*=' "$file" 2> /dev/null)"
+        if [ $? -gt 1 ]; then
+            echo "permissions: $file: cannot be read"
+            continue
+        fi
+        [ -n "$found" ] || continue
+        while IFS= read -r line; do
+            printf 'permissions: %s:%s\n' "$file" "$line"
+        done <<< "$found"
+    done
+}
+# The rules are not judged: every file is named, also one that Codex would skip.
+system_rules() {
+    local file
+    for file in "$SYSTEM_CODEX"/rules/*.rules "$SYSTEM_CODEX"/rules/.*.rules; do
+        ! exists "$file" || printf 'system rules: %s\n' "$file"
+    done
+}
 if [ "$NEW" = yes ] && [ "$RULES_CONFIRMED" = no ]; then
-    rules="$(restrictive_rules)"
-    if [ -n "$rules" ]; then
-        printf '%s\n' "$rules"
-        finish confirm-rules 3 "command rules that look restrictive will not apply during the debate"
+    ask="$(
+        restrictive_rules
+        permission_profiles
+        system_rules
+    )"
+    if [ -n "$ask" ]; then
+        printf '%s\n' "$ask"
+        finish confirm-rules 3 "the user must decide: 'rule:' and 'permissions:' lines will not apply during the debate; 'system rules:' files stay active and can run commands outside the sandbox"
     fi
 fi
 
@@ -237,9 +280,11 @@ fi
 # The sandbox governs shell commands and file patches. Connected apps, image
 # generation (which saves files without the sandbox) and subagents are separate
 # tools, and memories start a background agent that writes to the memory
-# folder, so all four are disabled as features. Codex rejects a feature name
-# that it does not know, so only listed names are passed.
-OFF_FEATURES="apps image_generation memories multi_agent_v2"
+# folder. Plugins bring their own skills and MCP servers, and a plugin link in
+# a fenced subject makes Codex tell its model to use that plugin. So all five
+# are disabled as features. Codex rejects a feature name that it does not
+# know, so only listed names are passed.
+OFF_FEATURES="apps image_generation memories multi_agent_v2 plugins"
 features="$(codex features list 2> /dev/null)" || features=""
 [ -n "$features" ] || not_called "cannot read the Codex feature list (codex features list)"
 features_off=""
@@ -251,6 +296,11 @@ for f in $OFF_FEATURES; do
         features_unknown="$features_unknown $f"
     fi
 done
+# Not a tool, so not part of the list above and of its report: with this
+# feature (on by default in Codex 0.180), a call that loses the network retries
+# without end instead of failing, and the restart after a fault never applies.
+RETRY_FEATURE=unbounded_connection_retries
+printf '%s\n' "$features" | grep -q "^${RETRY_FEATURE}[[:space:]]" || RETRY_FEATURE=""
 
 # --- the call ---
 # approval_policy: without `never`, automatic approval review can let a command
@@ -266,7 +316,7 @@ done
 #   in a file, and the checks below would then reject a healthy call.
 cmd=(codex exec -s read-only -c 'approval_policy="never"' --ignore-rules --skip-git-repo-check)
 cmd+=(--color never)
-for f in $features_off; do
+for f in $features_off $RETRY_FEATURE; do
     cmd+=(--disable "$f")
 done
 [ "$NEW" = no ] || cmd+=(--no-read-memories --no-subagents)
