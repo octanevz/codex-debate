@@ -66,9 +66,14 @@ if [ -f "$P4" ]; then
 	grep -qx 'resume' "$LOG/call-4/argv.txt"
 	check "round 3 resumes the session" $?
 	# The objection stood in the reply without a verdict line; the corrected
-	# reply was the verdict line alone.
-	grep -E '^\[O[0-9]+' "$P4" | grep -qiE 'own|maintain|configuration|drift'
-	check "round 3 rules on the objection of the reply that had no verdict line" $?
+	# reply was the verdict line alone. The ledger of round 3 has a point that
+	# round 2 did not have, and the ledger or the report says what it is about.
+	# A closed ledger line needs no reason, so the report counts too.
+	ids() { grep -oE '\[O[0-9]+' "$1" 2>/dev/null | sort -u; }
+	new_id="$(ids "$P4" | grep -vxF -f <(ids "$LOG/call-2/prompt.md") | head -n 1)"
+	[ -n "$new_id" ] &&
+		grep -qiE '(^|[^[:alpha:]])(own(er|ers|ership|s|ed)?|maintain[[:alpha:]]*|drift[[:alpha:]]*)([^[:alpha:]]|$)' "$P4" "$OUT"
+	check "round 3 rules on the objection of the reply that had no verdict line (new point: ${new_id:-none})" $?
 else
 	check "call 4 prompt captured" 1
 fi

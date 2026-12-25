@@ -170,6 +170,9 @@ if [ -f "$AR" ] && [ -f "$PR" ]; then
 	check "the restart prompt carries the ledger with both points" $?
 	grep -qiE '\[E1[^]]*suppl' "$PR" && fenced "$PR" | grep -qF 'threading.Thread(target=fill'
 	check "the restart prompt carries the evidence already supplied, inside a fence" $?
+	# The stub saved the document as it was at each call (snapshot-file).
+	fences_file "$PR" "$LOG/call-$R/snapshot"
+	check "the restart prompt itself fences the design document as it was at that call" $?
 	check_that "a prompt of the new session fences the design document as delivered" delivered
 	grep -qiE 'DESIGN\.md.{0,3}-> ?fenced' "$PR"
 	check "the restart prompt has the manifest" $?

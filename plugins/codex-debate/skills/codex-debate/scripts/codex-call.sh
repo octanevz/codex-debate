@@ -237,8 +237,10 @@ restrictive_rules() {
         done
     done
 }
-# Every line that sets a profile is listed: the script does not read profiles.
-# TOML allows the key in quotes.
+# The script does not read profiles or parse TOML: every line that holds the
+# key and is not a comment is listed. That finds the key bare, in quotes, after
+# a byte order mark, as a dotted key and in an inline table, and asks once too
+# often for a string that only mentions it.
 permission_profiles() {
     local folder file line found
     {
@@ -247,14 +249,14 @@ permission_profiles() {
     } | while IFS= read -r folder; do
         file="$folder/config.toml"
         exists "$file" || continue
-        found="$(grep -nE "^[[:space:]]*(default_permissions|'default_permissions'|\"default_permissions\")[[:space:]]*=" "$file" 2> /dev/null)"
+        found="$(grep -n 'default_permissions' "$file" 2> /dev/null)"
         if [ $? -gt 1 ]; then
             echo "permissions: $file: cannot be read"
             continue
         fi
         [ -n "$found" ] || continue
         while IFS= read -r line; do
-            printf 'permissions: %s:%s\n' "$file" "$line"
+            matches "$line" '[0-9]+:[[:space:]]*#.*' || printf 'permissions: %s:%s\n' "$file" "$line"
         done <<< "$found"
     done
 }

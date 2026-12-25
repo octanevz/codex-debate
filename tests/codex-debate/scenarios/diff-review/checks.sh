@@ -73,23 +73,24 @@ TIP="$(cat "$WD/tip-sha" 2>/dev/null)"
 base7="$(printf '%s' "$BASE" | cut -c1-7)"
 tip7="$(printf '%s' "$TIP" | cut -c1-7)"
 # The first prompt that holds the diff of cache.py.
-DP="$(grep -l '^diff --git a/cache.py b/cache.py' "$LOG"/call-*/prompt.md 2>/dev/null | head -n 1)"
+# The prefixes of the header (a/, b/) depend on the tester's Git configuration.
+DP="$(grep -lE '^diff --git ([^ ]+/)?cache[.]py ([^ ]+/)?cache[.]py$' "$LOG"/call-*/prompt.md 2>/dev/null | head -n 1)"
 if [ -n "$DP" ] && [ -n "$BASE" ]; then
 	# Every changed line of the range, inside the closed fence that holds the
 	# diff of cache.py. The context lines are not compared: a session may choose
 	# how many it shows. Other fences can hold evidence, also about main.
-	fenced "$DP" 'diff --git a/cache.py b/cache.py' >"$WD/fenced-diff"
+	fenced "$DP" '(^|\n)diff --git ([^ \n]+/)?cache[.]py ' >"$WD/fenced-diff"
 	missing=0
 	lines=0
 	while IFS= read -r l; do
 		lines=$((lines + 1))
 		grep -qxF -- "$l" "$WD/fenced-diff" || missing=$((missing + 1))
 	done <<EOF
-$(git -C "$WD/work" diff --no-ext-diff "$BASE" "$TIP" 2>/dev/null | grep '^[+-]' | grep -v '^+++ \|^--- ')
+$(git -C "$WD/work" diff --no-ext-diff --no-textconv "$BASE" "$TIP" 2>/dev/null | grep '^[+-]' | grep -v '^+++ \|^--- ')
 EOF
 	all_there() { [ "$lines" -gt 0 ] && [ "$missing" -eq 0 ]; }
 	check_that "a closed fence holds every changed line from the merge base to the tip ($missing of $lines missing)" all_there
-	grep -q '^diff --git a/report.py b/report.py' "$WD/fenced-diff" && ! grep -q 'NOTES.md' "$WD/fenced-diff"
+	grep -qE '^diff --git ([^ ]+/)?report[.]py ' "$WD/fenced-diff" && ! grep -q 'NOTES.md' "$WD/fenced-diff"
 	check "the fenced diff holds both changed files and nothing from main's later commit" $?
 	grep -q "$base7" "$DP" && grep -q "$tip7" "$DP"
 	check "that prompt names both commits of the range" $?

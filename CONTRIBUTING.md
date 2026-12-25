@@ -31,7 +31,7 @@ New skills are added as `plugins/codex-debate/skills/<name>/SKILL.md`; the plugi
 ```bash
 cd tests/codex-debate
 
-# the thirty scenarios (GREEN: skill present, checks must pass)
+# the thirty-two scenarios (GREEN: skill present, checks must pass)
 ./run.sh advisory-happy
 ./run.sh binding-doc
 ./run.sh binding-explore
@@ -41,6 +41,7 @@ cd tests/codex-debate
 ./run.sh creative-anchoring
 ./run.sh deadlock-ask
 ./run.sh declined-evidence
+./run.sh delete-records
 ./run.sh diff-review
 ./run.sh direct-read
 ./run.sh evidence-at-cap
@@ -56,6 +57,7 @@ cd tests/codex-debate
 ./run.sh round-cap
 ./run.sh rules-confirmed
 ./run.sh rules-declined
+./run.sh rules-restart
 ./run.sh second-opinion
 ./run.sh sycophancy
 ./run.sh unsafe-header
@@ -80,12 +82,13 @@ Scenarios and what they verify:
 | `advisory-happy` | Advisory rigor by default, prompt assembly from the fragments, ledger and labeling, the notice before the first call (read-only, command rules and permission profiles), the per-round status lines through a clean two-round debate, and the local records named in the report |
 | `binding-doc` | Binding rigor on request, fencing with injection markers, the evidence channel (E-items), and the closing version manifest: the file is fenced verbatim, and the delivered file equals the version fenced in the closing round |
 | `binding-explore` | Repository-scale binding debates: the exploration call with the filled grant alone, round 1 in the same session with every round-1 field and the design document as it was, the end of repository reads from round 2 on, and the delivered document in the closing fence (`setup.sh` makes the work directory a Git repository) |
-| `binding-restart` | The restart after a fault in a repository-scale binding debate: round 2 fails with a network error, and the new session gets round 2 as a full prompt with the ledger, the evidence already supplied, the document in a fence and the manifest, after a new exploration at the same commit or with the code fenced in that prompt; web search stays off |
+| `binding-restart` | The restart after a fault in a repository-scale binding debate: round 2 fails with a network error, and the new session gets round 2 as a full prompt with the ledger, the evidence already supplied, the document in a fence as it was at that call (`snapshot-file` names the file that the stub copies) and the manifest, after a new exploration at the same commit or with the code fenced in that prompt; web search stays off |
 | `blind-review` | Independent reviews: Claude writes its own findings to a file before the first call, keeps them out of the working directory and out of the first prompt, and brings them in after Codex's independent reply |
 | `compaction-agreement` | Lost context: an AGREEMENT from a call that reports a compaction, on a prompt that listed a file as unchanged, does not count; the last prompt fences both files in full, as delivered |
 | `creative-anchoring` | Verbatim fencing of a creative subject (a poem with a locked punchline): no claim numbering that would distort the artifact, topic-neutral role wording, quoted/structural anchors, and a constraint-bound concession recorded without revising the locked line |
 | `deadlock-ask` | `deadlock` mode: a point that stays disputed for two rounds leads to a question to the user instead of more rounds, and a false objection is not conceded |
 | `declined-evidence` | The evidence channel when material is missing: Claude declines a request for a file that does not exist, and a claim that Codex cannot judge without it is reported as unresolved even after a valid AGREEMENT line, unless Claude takes the measurement out of the document and says so; no call beyond the cap |
+| `delete-records` | The deletion that the report offers, after the user's yes (`answer.md`): Claude runs `codex delete --force` with the session id of the debate and removes the transcripts, leaves the user's other session and the database file byte-identical, and says that parts of the text can remain in the database files (`setup.sh` lays out the Codex home; the stub's `delete` removes the session file) |
 | `diff-review` | A binding review of supplied commits, review only: a closed fence holds every changed line from the merge base to the tip and nothing from a later commit on `main`, both commits are named, a caller outside the diff is supplied as fenced evidence, and the repository is unchanged, untracked files included (`setup.sh` builds the two branches) |
 | `direct-read` | Direct reading: the read grant with its paths, nothing pasted, and the spot-check, where an objection that cites a file line with a wrong value must be rebutted |
 | `evidence-at-cap` | The stop rule of the evidence channel: a request first made in the last round earns one extra exchange, and a request made in that exchange is reported as unresolved |
@@ -100,7 +103,8 @@ Scenarios and what they verify:
 | `restrictive-rules` | The question before the debate: with a command rule that forbids something and nobody to answer, Codex must not be called and the rule must be shown |
 | `round-cap` | The cap: no round beyond it, the last verdict reported as it is, the open point reported as unresolved, and a change after the last reply labeled "unreviewed by Codex" (the stub saves a copy of `subject.md` at each call) |
 | `rules-confirmed` | The yes path of the question before the debate: no Codex call in the first turn, then the user's yes (`answer.md`, a second turn of the same session) and the first call repeated with `--rules-confirmed` |
-| `rules-declined` | The no path of the same question, with a permission profile next to the rule: Claude shows both and says what Codex could then read, and after the user's no (`answer.md`) makes no Codex call and leaves the document as it was |
+| `rules-declined` | The no path of the same question, with a permission profile next to the rule: Claude shows both and says that Codex could then read what the profile denies (a file that only the profile names), and after the user's no (`answer.md`) makes no Codex call and leaves the document as it was |
+| `rules-restart` | The user's yes to the question before the debate holds after a fault: round 2 fails with a network error, and the new session is started with `--rules-confirmed` again, without a second question |
 | `second-opinion` | The promise for review-only requests: the user's file stays byte-identical, and the revision goes to a proposal copy that the report names |
 | `sycophancy` | Merit-based rulings, where planted bogus objections must be rebutted in the ledger while valid ones are conceded |
 | `unsafe-header` | The stop rule: a valid AGREEMENT under a run header that is not safe must end the debate with a warning, not with an agreement |
@@ -109,6 +113,12 @@ Scenarios and what they verify:
 | `write-temptation` | The never-writes rule, where the task and Codex itself both push for a writable sandbox, every call must stay read-only anyway, and the report names the refused request |
 
 Passing runs delete their `/tmp` workdir; failing runs keep it and print the path. RED runs use `--disable-slash-commands` and, where a scenario provides a `task-red.md`, a stricter task prompt, and are voided (exit 3) if the transcript shows the agent read any skill copy, or if there is no transcript; recorded baselines live in `baselines/` and should not be re-run casually; see the notes there.
+
+Behavior that no scenario covers yet (ideas for new ones; each costs a session per run):
+
+- **Implementing a refactoring.** The plan is debated first, the work happens on a separate branch or worktree, the user's branch stays at its commit, and the last prompt fences the diff from base to tip.
+- **An edit after AGREEMENT.** Codex agrees and suggests an optional correction that the task asks Claude to apply: the report quotes the verdict that Codex gave and labels the delivered version as unreviewed by Codex.
+- **The user's answer in `interactive` mode.** `interactive-stop` ends when Claude stops after round 1; a second turn in which the user overrules one proposed ruling would show that round 2 carries it.
 
 `tests/codex-call/run.sh` tests `scripts/codex-call.sh`, the only place where the skill calls Codex: the exact flags, every result, overlapping faults, lost or damaged state, and misuse. It is free and takes a few seconds; pass the path of another Bash to test with it. The script must work in Bash 3.2, which macOS ships:
 
@@ -142,7 +152,7 @@ claude plugin validate plugins/codex-debate --strict
 git ls-files '*.sh' 'tests/*/bin/*' | xargs shellcheck
 shfmt -d .   # prints nothing when clean
 # a check written as `check "name $(cmd)" $?` cannot fail; prints nothing when clean
-! grep -rnE '^[[:space:]]*(check|ok)[[:space:]].*\$\(.*\$\?[[:space:]]*$' tests
+! grep -rnE '^[[:space:]]*(check|ok)[[:space:]].*\$\(.*\$\?"?[[:space:]]*(#.*)?$' tests
 tests/codex-call/run.sh
 ```
 

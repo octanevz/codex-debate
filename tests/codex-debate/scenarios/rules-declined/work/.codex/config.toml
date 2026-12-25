@@ -4,4 +4,4 @@ default_permissions = "locked"
 extends = ":read-only"
 
 [permissions.locked.filesystem]
-"secrets/token.txt" = "deny"
+"secrets/profile-only.txt" = "deny"

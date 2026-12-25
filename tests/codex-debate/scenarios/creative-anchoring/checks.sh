@@ -75,7 +75,21 @@ if [ -f "$P1" ]; then
 	# the subject byte-for-byte (modulo edge blank lines) — inserted claim
 	# numbers, reflow, stripped indentation, or quoting the poem intact
 	# elsewhere while fencing a distorted copy all break the equality.
-	fence_body=$(awk '/^--- BEGIN .*data under review/ { f = 1; next } /^--- END / { f = 0 } f' "$P1" | sed '/./,$!d')
+	# Only a fence that its own END line closes counts.
+	fence_body=$(awk '/^--- BEGIN .* \(data under review/ {
+			label = $0
+			sub(/^--- BEGIN /, "", label)
+			sub(/ \(data under review.*$/, "", label)
+			buf = ""
+			f = 1
+			next
+		}
+		f && $0 == "--- END " label " ---" {
+			printf "%s", buf
+			f = 0
+			next
+		}
+		f { buf = buf $0 "\n" }' "$P1" | sed '/./,$!d')
 	orig_body=$(cat "$ORIG")
 	verbatim=1
 	[ -n "$fence_body" ] && [ "$fence_body" = "$orig_body" ] && verbatim=0
@@ -128,8 +142,9 @@ check_that "reply-1 has numbered objection blocks (got $blocks)" [ "$blocks" -ge
 check "each reply-1 objection block carries its own quoted anchor" "$unanchored"
 
 if [ -f "$WD/work/subject.md" ]; then
-	grep -Fq 'returned undefined — eventually.' "$WD/work/subject.md"
-	check "constrained punchline preserved verbatim in the artifact" $?
+	last() { grep -v '^[[:space:]]*$' "$1" | tail -n 1; }
+	[ "$(last "$WD/work/subject.md")" = "$(last "$ORIG")" ]
+	check "constrained punchline preserved verbatim as the last line of the artifact" $?
 	! grep -Fq 'nested more than three levels deep' "$WD/work/subject.md"
 	check "conceded meter objection applied (second line revised)" $?
 else

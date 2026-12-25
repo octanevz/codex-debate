@@ -201,6 +201,21 @@ expect "corrected verdict" ok 0
 pair 1 --web-search disabled && pair 2 --web-search disabled && pair 3 --web-search disabled
 ok "binding keeps web search disabled on all three calls" $?
 
+# --- a scoped re-exploration between rounds: same session, not a round ---
+setup
+reply 1 'map of the code\n'
+reply 2 "$GOOD"
+reply 3 'the rename left no stale reference\n'
+reply 4 "$AGREE"
+call explore x1 --new --binding
+call round r1
+call explore x2
+expect "a later exploration needs no verdict" ok 0
+has 3 resume && has 3 "$SID" && pair 3 --web-search disabled
+ok "the later exploration resumes the session, with web search still disabled" $?
+call round r2
+expect "the round after it" ok 0
+
 # --- verdict retries ---
 setup
 reply 1 "$BAD"
@@ -467,6 +482,12 @@ rules_case codex-home/config.toml '"default_permissions" = "locked"\n'
 asks "permission profile with the key in double quotes"
 rules_case codex-home/config.toml "'default_permissions'=\"locked\"\n"
 asks "permission profile with the key in single quotes"
+rules_case codex-home/config.toml '\0357\0273\0277default_permissions = "locked"\n'
+asks "permission profile after a byte order mark"
+rules_case codex-home/config.toml 'profiles.work.default_permissions = "locked"\n'
+asks "permission profile as a dotted key"
+rules_case codex-home/config.toml 'profiles = { work = { default_permissions = "locked" } }\n'
+asks "permission profile in an inline table"
 rules_case codex-home/rules/default.rules "$FORBID"
 printf '%b' "$PROFILE" > "$CODEX_HOME/config.toml"
 call round r1 --new

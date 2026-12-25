@@ -191,6 +191,12 @@ wait "$call" 2> /dev/null
 grep -qx 'RESULT: ok' "$D/r1.out" && grep -q 'goals__create_goal is not a function' "$D/result-1" &&
     [ "$(wc -l < "$D/requests.jsonl")" -eq 2 ]
 check "goal: Codex cannot set a goal, and the call ends after one turn (${tries}s)" $?
+# The control does not set a goal, so it ends after one turn.
+echo 'text(typeof tools.goals__create_goal)' > "$D/attempt.js" || exit 1
+codex exec -s read-only -c 'approval_policy="never"' --skip-git-repo-check - \
+    < "$D/debate/r1.prompt.md" > "$D/control.log" 2>&1
+grep -qx 'function' "$D/result-2"
+check "goal control: a plain call offers the goal tool under this name" $?
 
 start offline 2 # the provider cannot be reached: the call must end as failed
 kill "$mock"

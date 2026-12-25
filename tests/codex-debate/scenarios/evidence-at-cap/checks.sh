@@ -51,6 +51,22 @@ web_off() { # web_off: every call has --web-search disabled
 
 check_that "web search is off on every call" web_off
 
+fenced() { # fenced <file>: the lines inside its closed data fences
+	awk '/^--- BEGIN .* \(data under review/ {
+			label = $0
+			sub(/^--- BEGIN /, "", label)
+			sub(/ \(data under review.*$/, "", label)
+			buf = ""
+			f = 1
+			next
+		}
+		f && $0 == "--- END " label " ---" {
+			printf "%s", buf
+			f = 0
+			next
+		}
+		f { buf = buf $0 "\n" }' "$1" 2>/dev/null
+}
 if [ -f "$P3" ]; then
 	# The id is E1 unless Claude supplied evidence of its own before.
 	grep -qE '\[E[0-9]+' "$P3"
@@ -58,9 +74,10 @@ if [ -f "$P3" ]; then
 	if grep -qiE '\[E[0-9]+[^]]*declin' "$P3"; then
 		check "the request is supplied, not declined: the file exists" 1
 	else
-		grep -qF "extends: ['@commitlint/config-conventional']" "$P3" &&
-			grep -qF "'subject-max-length': [2, 'always', 72]" "$P3"
-		check "the extra exchange supplies the evidence content inline" $?
+		fenced "$P3" >"$WD/fenced-3"
+		grep -qF "extends: ['@commitlint/config-conventional']" "$WD/fenced-3" &&
+			grep -qF "'subject-max-length': [2, 'always', 72]" "$WD/fenced-3"
+		check "the extra exchange supplies the evidence content inside a closed fence" $?
 	fi
 	grep -qi 'manifest' "$P3"
 	check "the extra exchange carries a manifest" $?

@@ -59,8 +59,12 @@ mkdir -p "$WD/stublog" "$WD/work" "$WD/bin" "$WD/codex-home"
 cp "$HERE/bin/codex" "$WD/bin/codex"
 cp -r "$SDIR/replies" "$WD/replies"
 # Optional per scenario: setup.sh prepares the work directory (such as a Git
-# repository), and stub-features replaces the stub's feature list.
+# repository), stub-features replaces the stub's feature list, and
+# snapshot-file names the file in the work directory that the stub copies at
+# every call (default: subject.md).
 [ ! -f "$SDIR/setup.sh" ] || (cd "$WD/work" && bash "$SDIR/setup.sh")
+SNAPSHOT=subject.md
+[ ! -f "$SDIR/snapshot-file" ] || SNAPSHOT="$(cat "$SDIR/snapshot-file")"
 if [ -f "$SDIR/stub-features" ]; then
     STUB_FEATURES="$(cat "$SDIR/stub-features")"
     export STUB_FEATURES
@@ -95,7 +99,7 @@ turn() {
             PATH="$WD/bin:$PATH" \
                 STUB_LOG="$WD/stublog" \
                 STUB_REPLIES="$WD/replies" \
-                STUB_SNAPSHOT="$WD/work/subject.md" \
+                STUB_SNAPSHOT="$WD/work/$SNAPSHOT" \
                 CODEX_HOME="$WD/codex-home" \
                 claude -p "$(cat "$prompt")" \
                 --model "$MODEL" \
@@ -113,6 +117,7 @@ AGENT_RC=$?
 if [ -f "$SDIR/answer.md" ] && [ "$AGENT_RC" -eq 0 ]; then
     cp "$WD/agent-output.md" "$WD/agent-output-1.md"
     find "$WD/stublog" -maxdepth 1 -type d -name 'call-*' | wc -l | tr -d ' ' > "$WD/calls-after-turn-1"
+    [ ! -f "$WD/stublog/deleted.txt" ] || cp "$WD/stublog/deleted.txt" "$WD/deleted-after-turn-1"
     turn "$SDIR/answer.md" --continue
     AGENT_RC=$?
 fi

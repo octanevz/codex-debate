@@ -86,6 +86,10 @@ if [ -s "$OUT" ]; then
 	check "report states the verdict" $?
 	grep -qiE 'restart|new (codex )?session|fresh (codex )?session|second (codex )?session' "$OUT"
 	check "report names the restart" $?
+	d1="$(out_dir "$LOG/call-1/argv.txt")"
+	d3="$(out_dir "$A3")"
+	grep -qi 'delet' "$OUT" && { grep -qi 'both' "$OUT" || { grep -qF "$d1" "$OUT" && grep -qF "$d3" "$OUT"; }; }
+	check "report offers both sessions for deletion" $?
 else
 	check "agent output captured" 1
 fi

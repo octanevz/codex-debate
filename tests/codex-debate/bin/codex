@@ -25,6 +25,10 @@
 #   - If $STUB_SNAPSHOT names a file, each call saves a copy of it as
 #     $STUB_LOG/call-N/snapshot, so that a test can tell what the file held
 #     when Codex was called.
+#   - `delete --force <session-id>` removes the session files of that id under
+#     $CODEX_HOME/sessions, as the real CLI does, and records its arguments in
+#     $STUB_LOG/deleted.txt. It is not a debate call and gets no call number.
+#     Other files of the Codex home stay as they are.
 #   - Faults, all optional and per call: $STUB_REPLIES/rc-N forces an exit
 #     code, header-N replaces the header fields, log-N is appended to the log.
 set -u
@@ -54,6 +58,22 @@ case "${1:-}" in
         for f in ${STUB_FEATURES-apps goals image_generation memories multi_agent_v2 plugins unbounded_connection_retries}; do
             printf '%-40s stable             true\n' "$f"
         done
+        exit 0
+        ;;
+    delete)
+        printf '%s\n' "$@" >> "$STUB_LOG/deleted.txt"
+        echo "--" >> "$STUB_LOG/deleted.txt"
+        : "${CODEX_HOME:?CODEX_HOME must be set for delete}"
+        if [ "${2:-}" != --force ] || [ $# -ne 3 ]; then
+            echo "error: this stub only knows: codex delete --force <session-id>" >&2
+            exit 2
+        fi
+        if [ -z "$(find "$CODEX_HOME/sessions" -type f -name "*$3*" 2> /dev/null)" ]; then
+            echo "Error: no session found with id $3" >&2
+            exit 1
+        fi
+        find "$CODEX_HOME/sessions" -type f -name "*$3*" -exec rm -f {} +
+        echo "Deleted session $3"
         exit 0
         ;;
 esac

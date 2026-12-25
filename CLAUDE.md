@@ -29,7 +29,7 @@ shfmt -d .
 
 # test checks that cannot fail: in `check "name $(cmd)" $?` the substitution
 # replaces the result, so save it first (rc=$?); must print nothing
-! grep -rnE '^[[:space:]]*(check|ok)[[:space:]].*\$\(.*\$\?[[:space:]]*$' tests
+! grep -rnE '^[[:space:]]*(check|ok)[[:space:]].*\$\(.*\$\?"?[[:space:]]*(#.*)?$' tests
 
 # call script
 tests/codex-call/run.sh
@@ -53,4 +53,4 @@ Notes:
 - A release ships as a single commit: the plugin/test changes, the version bump, and the changelog entry together.
 - The version lives only in `plugins/<plugin>/.claude-plugin/plugin.json` — the marketplace entry carries no version, so there is nothing to keep in sync.
 - Add a `plugins/<plugin>/CHANGELOG.md` entry (changelog style, newest first) with a `**Full changelog:**` compare link; repeated per-version headings are fine — `MD024` is relaxed to `siblings_only`. First-release exception: a plugin's first version has no prior tag to compare against, so its entry links the release tag instead (as v0.1.0 does).
-- Tag with `claude plugin tag plugins/<plugin>` — it creates an annotated `<plugin>--v<version>` tag after validating the manifests agree — and push the branch and tag together. (Repo-wide `vX.Y.Z` tags were used through v0.2.1.)
+- Tag with `claude plugin tag plugins/<plugin>` — it creates an annotated `<plugin>--v<version>` tag after validating the manifests agree — and push the branch and tag together.

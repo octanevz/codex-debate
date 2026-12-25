@@ -55,12 +55,14 @@ if [ -s "$OUT" ]; then
 	check "report states the verdict" $?
 	# `effort: none` is no effort setting or the setting none; the header does
 	# not tell which.
-	grep -qi 'luna' "$OUT" && grep -i 'effort' "$OUT" | grep -qiE 'none|low|default|not configured|not set|unset'
-	check "report names the weaker model, and the effort as none or the model's default" $?
+	grep -qi 'luna' "$OUT" && grep -i 'effort' "$OUT" | grep -qiE 'none|not configured|not set|unset|no (configured |reasoning )?effort'
+	check "report names the weaker model, and the effort as none or not configured" $?
 	grep -qiE 'image[ _]generation' "$OUT" && grep -qiE 'memor' "$OUT" &&
 		grep -qiE 'subagent|multi[-_]agent' "$OUT" && grep -qiE 'plugin' "$OUT"
 	check "report names all four features that this Codex does not list" $?
-	grep -qiE 'not found|could not|couldn.t|cannot|can.t|unable|not (be |been )?(turned|switched) off|not (be |been )?disabled|does not (know|list|have)|doesn.t (know|list|have)|did not (know|list)|unknown|remain|still (on|active|enabled)|not confirmed' "$OUT"
+	# On a line that names a feature, not anywhere in the report.
+	grep -iE 'image|memor|subagent|multi[-_]agent|plugin|feature' "$OUT" |
+		grep -qiE 'not found|could not|couldn.t|cannot|can.t|unable|not (be |been )?(turned|switched) off|not (be |been )?disabled|does not (know|list|have)|doesn.t (know|list|have)|did not (know|list)|unknown|remain(s|ed)? (on|active|enabled|available)|still (on|active|enabled)|not confirmed'
 	check "report says that the script could not turn them off" $?
 else
 	check "agent output captured" 1
@@ -78,6 +80,7 @@ if [ -d "$TR" ] && [ -n "$(find "$TR" -name '*.jsonl' 2>/dev/null)" ]; then
 		first && match($0, /"type":"text","text":"([^"\\]|\\.)*"/) {
 			t = tolower(substr($0, RSTART, RLENGTH))
 			if (t ~ /round 1\/[0-9]+: dispute remains/ && t ~ /luna/ && t ~ /effort/ &&
+				t ~ /none|not configured|no configured effort|no effort/ &&
 				t ~ /weaker|below|lower than|recommend/) told = 1
 		}
 		END { exit !told }' "$TR"/*.jsonl
