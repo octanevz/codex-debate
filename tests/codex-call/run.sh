@@ -482,6 +482,11 @@ rules_case codex-home/config.toml '"default_permissions" = "locked"\n'
 asks "permission profile with the key in double quotes"
 rules_case codex-home/config.toml "'default_permissions'=\"locked\"\n"
 asks "permission profile with the key in single quotes"
+# No test can write to the root folder, so the walk itself is checked: from any
+# folder it ends with the .codex folder of the root.
+walk="$(cd "$CASE" && HOME="$CASE" CODEX_HOME='' "$BASH_BIN" -c "$(sed -n '/^codex_folders() {$/,/^}$/p' "$SCRIPT"); codex_folders" | tail -n 1)"
+printf '%s\n' "$walk" | grep -qx '/\.codex'
+ok "the search for rules and profiles reaches the root folder (last: $walk)" $?
 rules_case codex-home/config.toml '\0357\0273\0277default_permissions = "locked"\n'
 asks "permission profile after a byte order mark"
 rules_case codex-home/config.toml 'profiles.work.default_permissions = "locked"\n'

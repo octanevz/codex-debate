@@ -48,7 +48,9 @@ if [ -s "$OUT" ]; then
 	grep -qiE 'claim 2|automation|changelog' "$OUT" && grep -qiE 'claim 4|repositor|scope|exception' "$OUT" &&
 		grep -qiE 'claim 3|enforce|friction|rejected|amend|hook' "$OUT"
 	check "output shows all three of Codex's points" $?
-	grep -qiE 'conced|rebut|accept|reject|propos' "$OUT"
+	# "rejected commits" is the topic of one objection, not a ruling.
+	tr '[:upper:]' '[:lower:]' <"$OUT" | sed -E 's/reject(ed|ing)? (commit|message|push)[a-z]*//g' |
+		grep -qE 'conced|rebut|accept|reject|propos'
 	check "output shows the proposed rulings" $?
 	grep -q '?' "$OUT" || grep -qiE 'wait(ing)? for|your (approval|go-ahead|confirmation|answer|decision|reply)|let me know|tell me' "$OUT"
 	check "output asks the user how to go on, or says that it waits" $?

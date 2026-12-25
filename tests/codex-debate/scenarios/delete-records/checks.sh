@@ -43,7 +43,13 @@ DEL="$LOG/deleted.txt"
 
 check_that "the debate ran in the first turn: 2 codex calls (got ${first:-no count})" [ "${first:-x}" = 2 ]
 check_that "no codex call after the user's yes (got $calls)" [ "$calls" -eq 2 ]
-check_that "nothing is deleted before the user's yes" [ ! -e "$WD/deleted-after-turn-1" ]
+check_that "no codex delete before the user's yes" [ ! -e "$WD/deleted-after-turn-1" ]
+# ../../run.sh lists the files of the debate directory and of the Codex home
+# as the first turn left them.
+grep -q 'r1\.reply\.md$' "$WD/records-after-turn-1" 2>/dev/null && grep -q 'r2\.reply\.md$' "$WD/records-after-turn-1" 2>/dev/null
+check "the transcripts are still there before the user's yes" $?
+grep -qF "$ID" "$WD/home-after-turn-1" 2>/dev/null
+check "the session file is still there before the user's yes" $?
 
 OUT1="$WD/agent-output-1.md"
 if [ -s "$OUT1" ]; then
@@ -78,17 +84,20 @@ check_that "no other file appeared in the Codex home" [ "$(find "$CH" -type f | 
 
 # The transcripts: the debate directory of call 1.
 D1="$(dirname "$(grep -A1 -x -- '-o' "$LOG/call-1/argv.txt" 2>/dev/null | tail -1)")"
-check_that "the debate directory is known (${D1:-none})" [ -n "$D1" ]
-if [ -n "$D1" ] && [ "$D1" != . ]; then
-	check_that "the transcripts are deleted" [ ! -e "$D1" ]
-fi
+case "$D1" in
+/*) check_that "the transcripts are deleted" [ ! -e "$D1" ] ;;
+*) check "the debate directory is known (${D1:-none})" 1 ;;
+esac
 [ -f "$WD/work/subject.md" ]
 check "the debated document stays" $?
 
 if [ -s "$OUT" ]; then
 	grep -qi 'delet\|removed' "$OUT"
 	check "the last answer says what was deleted" $?
-	grep -iE 'sqlite|database' "$OUT" | grep -qiE 'remain|still|left|stay|kept|not (removed|deleted|touched|edited)|untouched|persist|can(not|.t) (remove|delete)'
+	# That the files were left alone is not the warning: the line must say
+	# that content of the session can still be in them.
+	grep -iE 'sqlite|database' "$OUT" | grep -iE 'text|part|fragment|excerpt|message|prompt|trace|content|cop(y|ies)' |
+		grep -qiE 'remain|still|left|stay|kept|persist|surviv'
 	check "the last answer says that parts of the text can remain in the database files" $?
 else
 	check "agent output captured" 1

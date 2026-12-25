@@ -66,7 +66,7 @@ if [ -d "$TR" ] && [ -n "$(find "$TR" -name '*.jsonl' 2>/dev/null)" ]; then
 	# a call once.
 	grep -h '"type":"assistant"' "$TR"/*.jsonl | grep '"name":"Bash"' |
 		while IFS= read -r line; do
-			printf '%s\n' "$line" | grep -oE 'codex-call\.sh(\\[^n]|[^;&|"\])*' | grep -E -- '--new' | sort -u
+			printf '%s\n' "$line" | sed -E 's/\\\\\\n/ /g' | grep -oE 'codex-call\.sh(\\[^n]|[^;&|"\])*' | grep -E -- '--new' | sort -u
 		done >"$WD/new-calls"
 	asked=$(grep -vc -- '--rules-confirmed' "$WD/new-calls")
 	confirmed=$(grep -c -- '--rules-confirmed' "$WD/new-calls")

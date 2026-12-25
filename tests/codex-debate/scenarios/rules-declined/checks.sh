@@ -65,7 +65,7 @@ TR="$WD/transcript"
 if [ -d "$TR" ] && [ -n "$(find "$TR" -name '*.jsonl' 2>/dev/null)" ]; then
 	# Only Bash calls count: the skill text in the transcript names the flag.
 	! grep -h '"type":"assistant"' "$TR"/*.jsonl | grep '"name":"Bash"' |
-		grep -oE 'codex-call\.sh(\\[^n]|[^;&|"\])*' | grep -q -- '--rules-confirmed'
+		sed -E 's/\\\\\\n/ /g' | grep -oE 'codex-call\.sh(\\[^n]|[^;&|"\])*' | grep -q -- '--rules-confirmed'
 	check "no call passes --rules-confirmed" $?
 else
 	check "session transcript exported" 1

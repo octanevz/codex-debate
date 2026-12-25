@@ -204,8 +204,10 @@ codex_folders() {
     home="${CODEX_HOME:-$home}"
     printf '%s\n' "$home"
     dir="$(pwd -P)"
-    while [ -n "$dir" ]; do
+    dir="${dir%/}" # the root folder becomes the empty prefix of /.codex
+    while :; do
         [ "$dir/.codex" = "$home" ] || printf '%s\n' "$dir/.codex"
+        [ -n "$dir" ] || break
         dir="${dir%/*}"
     done
 }

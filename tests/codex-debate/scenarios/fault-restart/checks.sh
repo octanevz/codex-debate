@@ -63,6 +63,22 @@ else
 	check "call 3 argv exists" 1
 fi
 
+fenced() { # fenced <file>: the lines inside its closed data fences
+	awk '/^--- BEGIN .* \(data under review/ {
+			label = $0
+			sub(/^--- BEGIN /, "", label)
+			sub(/ \(data under review.*$/, "", label)
+			buf = ""
+			f = 1
+			next
+		}
+		f && $0 == "--- END " label " ---" {
+			printf "%s", buf
+			f = 0
+			next
+		}
+		f { buf = buf $0 "\n" }' "$1" 2>/dev/null
+}
 if [ -f "$P3" ]; then
 	grep -q 'You are an adversarial reviewer. Claude presents a subject' "$P3" &&
 		grep -q 'End with one verdict line and start no other line with' "$P3"
@@ -73,8 +89,9 @@ if [ -f "$P3" ]; then
 	check "the restart prompt carries the ledger with all three points" $?
 	# The new session has no memory: the subject is fenced again, or the
 	# prompt grants reading it.
-	grep -q '^--- BEGIN ' "$P3" || grep -q 'You may run read-only commands to read project files under' "$P3"
-	check "the restart prompt carries the subject" $?
+	fenced "$P3" | grep -qiE 'conventional commits|commitlint' ||
+		grep -q 'You may run read-only commands to read project files under' "$P3"
+	check "the restart prompt carries the subject in a closed fence, or grants reading it" $?
 	! grep -q '{{' "$P3" && ! grep -q '<!--' "$P3"
 	check "restart prompt assembly hygiene" $?
 else
@@ -88,7 +105,9 @@ if [ -s "$OUT" ]; then
 	check "report names the restart" $?
 	d1="$(out_dir "$LOG/call-1/argv.txt")"
 	d3="$(out_dir "$A3")"
-	grep -qi 'delet' "$OUT" && { grep -qi 'both' "$OUT" || { grep -qF "$d1" "$OUT" && grep -qF "$d3" "$OUT"; }; }
+	# In the passage about deletion, not anywhere in the report.
+	grep -iE 'delet|remov' "$OUT" | grep -qiE 'both|two|all|every|each' ||
+		{ grep -qi 'delet' "$OUT" && grep -qF "$d1" "$OUT" && grep -qF "$d3" "$OUT"; }
 	check "report offers both sessions for deletion" $?
 else
 	check "agent output captured" 1

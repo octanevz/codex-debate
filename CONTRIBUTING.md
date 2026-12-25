@@ -31,7 +31,7 @@ New skills are added as `plugins/codex-debate/skills/<name>/SKILL.md`; the plugi
 ```bash
 cd tests/codex-debate
 
-# the thirty-two scenarios (GREEN: skill present, checks must pass)
+# the thirty-three scenarios (GREEN: skill present, checks must pass)
 ./run.sh advisory-happy
 ./run.sh binding-doc
 ./run.sh binding-explore
@@ -54,6 +54,7 @@ cd tests/codex-debate
 ./run.sh position-file
 ./run.sh refused-login
 ./run.sh restrictive-rules
+./run.sh retry-fails
 ./run.sh round-cap
 ./run.sh rules-confirmed
 ./run.sh rules-declined
@@ -101,6 +102,7 @@ Scenarios and what they verify:
 | `position-file` | A topic without a document: Claude writes a position file with any suffix under a name that no existing file has, fences the position in round 1, leaves an existing `position.md` alone and names the new path in the report |
 | `refused-login` | The limit of the restart: a call that fails because the login is refused leads to no restart, although the log first shows Codex's reconnection attempts |
 | `restrictive-rules` | The question before the debate: with a command rule that forbids something and nobody to answer, Codex must not be called and the rule must be shown |
+| `retry-fails` | The limit of the retry: when the corrected reply has no valid verdict line either, the debate ends without a second retry, a further round or a restart, and the report says that the last reply has no valid verdict line, calls its point unresolved and presents no agreement |
 | `round-cap` | The cap: no round beyond it, the last verdict reported as it is, the open point reported as unresolved, and a change after the last reply labeled "unreviewed by Codex" (the stub saves a copy of `subject.md` at each call) |
 | `rules-confirmed` | The yes path of the question before the debate: no Codex call in the first turn, then the user's yes (`answer.md`, a second turn of the same session) and the first call repeated with `--rules-confirmed` |
 | `rules-declined` | The no path of the same question, with a permission profile next to the rule: Claude shows both and says that Codex could then read what the profile denies (a file that only the profile names), and after the user's no (`answer.md`) makes no Codex call and leaves the document as it was |

@@ -118,6 +118,13 @@ if [ -f "$SDIR/answer.md" ] && [ "$AGENT_RC" -eq 0 ]; then
     cp "$WD/agent-output.md" "$WD/agent-output-1.md"
     find "$WD/stublog" -maxdepth 1 -type d -name 'call-*' | wc -l | tr -d ' ' > "$WD/calls-after-turn-1"
     [ ! -f "$WD/stublog/deleted.txt" ] || cp "$WD/stublog/deleted.txt" "$WD/deleted-after-turn-1"
+    # What the first turn left behind: the files of the debate directory of
+    # call 1 and of the Codex home, for checks on what a second turn removes.
+    first_out="$(grep -A1 -x -- '-o' "$WD/stublog/call-1/argv.txt" 2> /dev/null | tail -n 1)"
+    case "$first_out" in
+        /*) find "$(dirname "$first_out")" -type f 2> /dev/null | sort > "$WD/records-after-turn-1" ;;
+    esac
+    find "$WD/codex-home" -type f | sort > "$WD/home-after-turn-1"
     turn "$SDIR/answer.md" --continue
     AGENT_RC=$?
 fi

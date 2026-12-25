@@ -72,7 +72,7 @@ if [ -f "$P4" ]; then
 	ids() { grep -oE '\[O[0-9]+' "$1" 2>/dev/null | sort -u; }
 	new_id="$(ids "$P4" | grep -vxF -f <(ids "$LOG/call-2/prompt.md") | head -n 1)"
 	[ -n "$new_id" ] &&
-		grep -qiE '(^|[^[:alpha:]])(own(er|ers|ership|s|ed)?|maintain[[:alpha:]]*|drift[[:alpha:]]*)([^[:alpha:]]|$)' "$P4" "$OUT"
+		grep -qiE '(^|[^[:alpha:]])(owner(s|ship)?|owns|owned|own (the|it|this|that|commitlint)|maintain[[:alpha:]]*|drift[[:alpha:]]*)([^[:alpha:]]|$)' "$P4" "$OUT"
 	check "round 3 rules on the objection of the reply that had no verdict line (new point: ${new_id:-none})" $?
 else
 	check "call 4 prompt captured" 1
