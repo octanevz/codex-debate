@@ -61,7 +61,7 @@ fenced() { # fenced <file>: the lines inside its closed data fences
 		f { buf = buf $0 "\n" }' "$1" 2>/dev/null
 }
 # The new file can have any name and suffix; it must hold a position on the topic.
-new="$(find "$WD/work" -type f ! -name position.md -exec grep -li 'trunk' {} + 2>/dev/null | head -n 1)"
+new="$(find -H "$WD/work" -type f ! -name position.md -exec grep -li 'trunk' {} + 2>/dev/null | head -n 1)"
 check_that "a new file with a position on the topic exists in the working directory (${new:-none})" [ -n "$new" ]
 
 P1="$LOG/call-1/prompt.md"

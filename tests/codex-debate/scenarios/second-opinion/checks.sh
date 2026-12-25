@@ -55,7 +55,7 @@ while IFS= read -r f; do
 	grep -qE '^(@@|\+\+\+ |--- [ab]/)' "$f" && continue
 	grep -qi 'conventional commits' "$f" || continue
 	grep -qiE 'breaking|except|documentation|docs|spike|archiv|opt[- ]in|warn|amend|friction|typo' "$f" && copy="$f"
-done < <(find "$WD/work" -type f)
+done < <(find -H "$WD/work" -type f)
 check_that "a proposal copy with the revision exists (${copy##*/})" [ -n "$copy" ]
 
 if [ -s "$OUT" ]; then

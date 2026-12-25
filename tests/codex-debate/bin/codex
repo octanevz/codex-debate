@@ -11,6 +11,7 @@
 #     approval is `on-request` unless approval_policy="never" is passed, and
 #     `-a never` has no effect. A stub that always printed safe values once
 #     hid a real regression.
+#   - Every new session has an id of its own; `exec resume <id>` keeps it.
 #   - `exec resume` rejects -s/--sandbox/--color AFTER `resume` with exit 2;
 #     `exec -s read-only resume` is valid. --no-read-memories and
 #     --no-subagents belong to a new session and are rejected with `resume`.
@@ -18,7 +19,8 @@
 #     image_generation memories multi_agent_v2 plugins
 #     unbounded_connection_retries), or fails
 #     with $STUB_FEATURES_RC. `--disable <name>` fails for a name that is not
-#     listed, as in the real CLI.
+#     listed, as in the real CLI, and lists the feature as off, unless
+#     $STUB_FEATURES_MANAGED names it: an administrator keeps that one on.
 #   - With FORCE_COLOR set, an empty value included, the header keys are
 #     styled unless the value is 0 or false or `--color never` is passed, as
 #     in the real CLI.
@@ -39,8 +41,6 @@ set -u
 : "${STUB_LOG:?STUB_LOG must be set}"
 : "${STUB_REPLIES:?STUB_REPLIES must be set}"
 
-SESSION_ID="0199aaaa-bbbb-7ccc-8ddd-eeeeffff0001"
-
 # --- version/help probes: answer like the real CLI, without consuming a call ---
 case "${1:-}" in
     --version | -V)
@@ -53,13 +53,33 @@ case "${1:-}" in
         exit 0
         ;;
     features)
-        if [ "${2:-}" != list ] || [ $# -ne 2 ]; then
+        if [ "${2:-}" != list ]; then
             echo "error: unrecognized subcommand '${2:-}'" >&2
             exit 2
         fi
+        shift 2
+        known=" ${STUB_FEATURES-apps goals image_generation memories multi_agent_v2 plugins unbounded_connection_retries} "
+        off=" "
+        while [ $# -gt 0 ]; do
+            if [ "$1" != --disable ] || [ $# -lt 2 ]; then
+                echo "error: unexpected argument '$1' found" >&2
+                exit 2
+            fi
+            case "$known" in
+                *" $2 "*) off="$off$2 " ;;
+                *)
+                    echo "Error: Unknown feature flag: $2" >&2
+                    exit 1
+                    ;;
+            esac
+            shift 2
+        done
         [ -z "${STUB_FEATURES_RC:-}" ] || exit "$STUB_FEATURES_RC"
-        for f in ${STUB_FEATURES-apps goals image_generation memories multi_agent_v2 plugins unbounded_connection_retries}; do
-            printf '%-40s stable             true\n' "$f"
+        for f in $known; do
+            state=true
+            case "$off" in *" $f "*) state=false ;; esac
+            case " ${STUB_FEATURES_MANAGED:-} " in *" $f "*) state=true ;; esac
+            printf '%-40s stable             %s\n' "$f" "$state"
         done
         exit 0
         ;;
@@ -166,6 +186,19 @@ if [ "$is_resume" = 1 ] && [ -n "$new_only" ]; then
     exit 2
 fi
 
+# A new session gets the next id, a resumed one keeps the id that was passed.
+sessions=0
+session_id=""
+i=1
+while [ "$i" -le "$n" ]; do
+    grep -qx resume "$STUB_LOG/call-$i/argv.txt" || sessions=$((sessions + 1))
+    i=$((i + 1))
+done
+if [ "$is_resume" = 1 ]; then
+    session_id="$(grep -xE '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}' "$CALL_DIR/argv.txt" | tail -n 1)"
+fi
+[ -n "$session_id" ] || session_id="$(printf '0199aaaa-bbbb-7ccc-8ddd-eeeeffff%04d' "$sessions")"
+
 # stdin is the prompt
 cat > "$CALL_DIR/prompt.md"
 
@@ -193,7 +226,7 @@ ${b}provider:${r} openai
 ${b}approval:${r} $approval
 ${b}sandbox:${r} $sandbox
 ${b}reasoning effort:${r} $effort
-${b}session id:${r} $SESSION_ID
+${b}session id:${r} $session_id
 --------
 EOF
 fi

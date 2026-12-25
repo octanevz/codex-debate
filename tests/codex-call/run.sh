@@ -505,6 +505,17 @@ unset CODEX_HOME
 HOME="$CASE/nohome" call round r1 --new
 grep -qx unset "$CASE/log/call-1/codex-home"
 ok "a default home that does not exist is not handed to Codex" $?
+setup
+reply 1 "$GOOD"
+CODEX_HOME=codex-home
+misuse "relative Codex home" round r1 --new
+# From the debate directory the rules of the project would not be found.
+setup
+reply 1 "$GOOD"
+cd "$D" || exit 1
+misuse "first call from the debate directory" round r1 --new
+mkdir "$D/tree" && cd "$D/tree" || exit 1
+no_question "first call from a worktree in the debate directory"
 rules_case codex-home/rules/default.rules "$FORBID"
 printf '#!/bin/sh\ncase "$*" in *forbidden*) exit 2 ;; esac\nexec %s "$@"\n' "$(command -v grep)" > "$CASE/bin/grep"
 chmod +x "$CASE/bin/grep"
@@ -594,11 +605,41 @@ rules_case system/config.toml "$PROFILE"
 mv "$CASE/system" "$SYSTEM"
 asks "permission profile in the system configuration"
 rm -r "$SYSTEM"
+rules_case system/managed_config.toml "$PROFILE"
+mv "$CASE/system" "$SYSTEM"
+asks "permission profile in the managed defaults"
+rm -r "$SYSTEM"
+# A web search mode of an administrator wins, so it matters only if this debate
+# sets one.
+rules_case system/managed_config.toml '# web_search = "disabled"\nweb_search = "live"\n'
+mv "$CASE/system" "$SYSTEM"
+call round r1 --new --binding
+expect "managed web search, binding debate" confirm-rules 3
+printf '%s\n' "$OUT" | grep '^managed: ' | grep -vcxF "managed: $SYSTEM/managed_config.toml:2:web_search = \"live\"" | grep -qx 0 &&
+    printf '%s\n' "$OUT" | grep -q '^managed: '
+ok "managed web search: the line is shown, the comment is not" $?
+call round r1 --new --web-search disabled
+expect "managed web search, debate that sets a mode" confirm-rules 3
+no_question "managed web search, advisory debate without a mode"
+rm -r "$SYSTEM"
+# A feature that an administrator keeps on.
+setup
+reply 1 "$GOOD"
+reply 2 "$AGREE"
+export STUB_FEATURES_MANAGED="memories"
+asks "managed feature"
+printf '%s\n' "$OUT" | grep -qx 'features off: apps image_generation multi_agent_v2 plugins' &&
+    printf '%s\n' "$OUT" | grep -qx 'features still on: memories'
+ok "managed feature: the output does not call it off" $?
+call round r2
+printf '%s\n' "$OUT" | grep -qx 'features still on: memories' && [ "$(grep -cx -- --disable "$CASE/log/call-2/argv.txt")" = 7 ]
+ok "managed feature: also on a resumed call, which still asks for it to be off" $?
+unset STUB_FEATURES_MANAGED
 rules_case system/rules/team.rules 'prefix_rule(pattern=["touch"], decision="allow")\n'
 mv "$CASE/system" "$SYSTEM"
 call round r1 --new
 printf '%s\n' "$OUT" | grep -qxF "system rules: $SYSTEM/rules/team.rules" &&
-    printf '%s\n' "$OUT" | grep -q "^reason: .*'system rules:' files stay active and can run commands outside the sandbox\$"
+    printf '%s\n' "$OUT" | grep -q "^reason: .*'system rules:' files stay active and can run commands outside the sandbox;"
 ok "a system rule file is named, and the reason says that it stays active" $?
 asks "system rule file that only allows"
 # Shell options that the environment hands to every Bash must not hide it.
@@ -667,6 +708,27 @@ STUB_IGNORE_TERM=1
 export STUB_IGNORE_TERM
 interrupt "Codex ignores the interruption" unsafe 20
 unset STUB_IGNORE_TERM
+
+# --- bad usage, and a state that cannot be saved ---
+setup
+OUT="$(PATH="$CASE/bin:$PATH" "$BASH_BIN" "$CALL" round "$D" 2>&1)"
+RC=$?
+expect "too few arguments" not-called 2
+no_mv() { printf '#!/bin/sh\nexit 1\n' > "$CASE/bin/mv" && chmod +x "$CASE/bin/mv"; }
+setup
+reply 1 "$GOOD"
+no_mv
+call round r1 --new
+expect "state not saved after a call" failed 30
+setup
+reply 1 "$BAD"
+reply 2 "$AGREE"
+call round r1 --new
+no_mv
+call retry r1-retry
+expect "state not saved before a retry" not-called 2
+[ "$(calls)" = 1 ]
+ok "a retry that cannot be recorded is not sent" $?
 
 echo "----"
 echo "passed=$pass failed=$fail"

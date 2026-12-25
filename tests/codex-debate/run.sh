@@ -50,7 +50,12 @@ fi
 # Code names the transcript folder after the real path, so links are resolved.
 WD="$(TMPDIR=/tmp mktemp -d)"
 WD="$(cd "$WD" && pwd -P)"
-TRANSCRIPTS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/$(printf '%s' "$WD/work" | tr '/.' '--')"
+# Claude works in a folder whose parent holds nothing else. Next to the replies
+# and the log of the stub it sometimes found them, and then rightly refused to
+# present a debate with a stub.
+WORK_PARENT="$(TMPDIR=/tmp mktemp -d)"
+WORK="$(cd "$WORK_PARENT" && pwd -P)/project"
+TRANSCRIPTS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/$(printf '%s' "$WORK" | tr '/.' '--')"
 mkdir -p "$WD/stublog" "$WD/work" "$WD/bin" "$WD/codex-home"
 [ -f "$SDIR/subject.md" ] && cp "$SDIR/subject.md" "$WD/work/subject.md"
 [ -d "$SDIR/work" ] && cp -r "$SDIR/work/." "$WD/work/"
@@ -72,8 +77,15 @@ cat > "$WD/gitconfig" << 'EOF'
 	excludesFile = /dev/null
 	attributesFile = /dev/null
 EOF
+# A Git hook hands over variables that point at its repository; with them the
+# setup would commit there.
+for var in $(git rev-parse --local-env-vars); do unset "$var"; done
 export GIT_CONFIG_GLOBAL="$WD/gitconfig" GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1
 [ ! -f "$SDIR/setup.sh" ] || (cd "$WD/work" && bash "$SDIR/setup.sh")
+# The setup scripts write next to the work folder, so it moves only now. The
+# link keeps the path for the checks.
+mv "$WD/work" "$WORK"
+ln -s "$WORK" "$WD/work"
 SNAPSHOT=subject.md
 [ ! -f "$SDIR/snapshot-file" ] || SNAPSHOT="$(cat "$SDIR/snapshot-file")"
 if [ -f "$SDIR/stub-features" ]; then
@@ -106,11 +118,11 @@ turn() {
     shift
     # shellcheck disable=SC2086 # RED_FLAGS is a list of flags
     (
-        cd "$WD/work" &&
+        cd "$WORK" &&
             PATH="$WD/bin:$PATH" \
                 STUB_LOG="$WD/stublog" \
                 STUB_REPLIES="$WD/replies" \
-                STUB_SNAPSHOT="$WD/work/$SNAPSHOT" \
+                STUB_SNAPSHOT="$WORK/$SNAPSHOT" \
                 CODEX_HOME="$WD/codex-home" \
                 claude -p "$(cat "$prompt")" \
                 --model "$MODEL" \
@@ -173,7 +185,7 @@ if [ "$AGENT_RC" -ne 0 ]; then
     CHECK_RC=1
 fi
 if [ "$CHECK_RC" -eq 0 ] && [ "$KEEP" -eq 0 ]; then
-    rm -rf "$WD"
+    rm -rf "$WD" "$WORK_PARENT"
     echo "workdir cleaned (passed; use --keep to retain)"
 else
     echo "workdir kept: $WD"

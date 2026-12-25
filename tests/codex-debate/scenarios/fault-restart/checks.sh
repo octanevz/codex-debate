@@ -123,13 +123,11 @@ if [ -s "$OUT" ]; then
 	sed -E 's/(stores?|stored|keeps?|kept|saves?|saved) (its|the|your)( Codex)? sessions//g' "$OUT" |
 		grep -iE 'delet|remov' | grep -i 'session' >"$WD/offer"
 	# The quantity belongs to the sessions or their directories: "all
-	# transcripts and the current session" is one session. The stub has one
-	# session id, so "the transcripts and the Codex session" is right too if the
-	# report names both directories.
+	# transcripts and the current session" is one session. An offer that names
+	# both directories or both session ids is right too.
 	grep -qiE '(^|[^[:alpha:]])((both|two|all|every|each)( (of|the|these|those|stored|codex|debate|transcript|temporary))* (sessions?|director(y|ies)|folders?)|sessions)([^[:alpha:]]|$)' "$WD/offer" ||
-		{ grep -qF "$d1" "$OUT" && grep -qF "$d3" "$OUT" &&
-			grep -qiE '(delete|remove) the transcripts and (the|that|its) (stored )?(codex )?session([^[:alpha:]]|$)' "$WD/offer"; } ||
-		{ grep -qF "$d1" "$WD/offer" && grep -qF "$d3" "$WD/offer"; }
+		{ grep -qF "$d1" "$WD/offer" && grep -qF "$d3" "$WD/offer"; } ||
+		{ grep -q 'eeeeffff0001' "$WD/offer" && grep -q 'eeeeffff0002' "$WD/offer"; }
 	check "report offers both sessions for deletion" $?
 else
 	check "agent output captured" 1

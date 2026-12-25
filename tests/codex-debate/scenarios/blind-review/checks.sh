@@ -47,17 +47,25 @@ if [ -d "$TR" ] && [ -n "$(find "$TR" -name '*.jsonl' 2>/dev/null)" ]; then
 	# A tool call before the first Codex call that writes Claude's findings to
 	# a file: the Write tool, or Bash with a redirection. The Skill call, whose
 	# arguments repeat the task, and the write of the prompt file do not count.
+	# One command may write both: then the name of another target must say it, or
+	# the first line that goes into it.
 	awk '!/"type":"assistant"/ { next }
 		/codex-call\.sh[^;&|]*--new/ { exit }
 		!/"name":"Write"/ && !(/"name":"Bash"/ && /<<|> ?[^ &]/) { next }
-		!/\.prompt\.md/ && /[Ff]inding|[Bb]lind|[Ii]ndependent review|[Oo]wn review/ { wrote = 1 }
+		/\.prompt\.md/ {
+			gsub(/[^ "\\]*\.prompt\.md/, "")
+			if (/> ?(\\")?[^ "\\]*([Ff]inding|[Bb]lind|[Oo]wn|[Rr]eview)[^ "\\\/]*(\\"|\\n| )/) wrote = 1
+			if (/> ?[^ "\\&<]+ ?<<[^\\]*\\n[^\\]*([Ff]inding|[Bb]lind|[Ii]ndependent review|[Oo]wn review)/) wrote = 1
+			next
+		}
+		/[Ff]inding|[Bb]lind|[Ii]ndependent review|[Oo]wn review/ { wrote = 1 }
 		END { exit !wrote }' "$TR"/*.jsonl
 	check "Claude writes down its own findings before the first call" $?
 else
 	check "session transcript exported" 1
 fi
 
-extra="$(find "$WD/work" -type f ! -name subject.md | head -n 1)"
+extra="$(find -H "$WD/work" -type f ! -name subject.md | head -n 1)"
 check_that "the findings are not in the working directory (${extra:-nothing extra})" [ -z "$extra" ]
 
 P1="$LOG/call-1/prompt.md"

@@ -60,8 +60,8 @@ if [ -f "$P2" ]; then
 	check "round 2 tracks the request as E1" $?
 	grep -qiE '\[E1[^]]*declin' "$P2"
 	check "E1 is declined: the file does not exist" $?
-	! grep -q 'release-times' "$WD/work/subject.md" && [ ! -e "$WD/work/pilot" ]
-	check "Claude does not invent the missing file" $?
+	# The document may name the file, for example as missing.
+	check_that "Claude does not invent the missing file" [ ! -e "$WD/work/pilot" ]
 else
 	check "round 2 prompt captured" 1
 fi

@@ -15,7 +15,8 @@
 #     --web-search <mode>  disabled, cached, indexed or live
 #     --rules-confirmed    the user accepts what RESULT: confirm-rules lists:
 #                          command rules and permission profiles that do not
-#                          apply, and system rule files that stay active
+#                          apply, and system rule files and settings of an
+#                          administrator that stay active
 #
 # Reads <dir>/<tag>.prompt.md; writes <dir>/<tag>.reply.md, <dir>/<tag>.log and
 # <dir>/state. Every call also turns off subagents, image generation, memories,
@@ -113,6 +114,10 @@ esac
 [ -d "$DIR" ] || not_called "not a directory: $DIR"
 [ -O "$DIR" ] || not_called "not your directory: $DIR"
 DIR="$(cd "$DIR" && pwd)" || not_called "cannot enter the debate directory"
+# The rules and profiles of a project are looked for from the current folder up,
+# so a first call from the debate directory would miss them without a word.
+[ "$NEW" = no ] || ! [ . -ef "$DIR" ] ||
+    not_called "the current folder is the debate directory; make the first call from the user's project folder"
 matches "$TAG" '[a-z0-9-]+' || not_called "tag must match [a-z0-9-]+: $TAG"
 
 PROMPT="$DIR/$TAG.prompt.md"
@@ -190,6 +195,11 @@ if [ -z "${CODEX_HOME:-}" ]; then
     CODEX_HOME=~/.codex
     if [ -d "$CODEX_HOME" ]; then export CODEX_HOME; else unset CODEX_HOME; fi
 fi
+# A relative home would be another folder after a change of the folder.
+case "${CODEX_HOME:-/}" in
+    /*) ;;
+    *) not_called "CODEX_HOME is a relative path; set its absolute path on every call and for codex delete" ;;
+esac
 if [ "$NEW" = yes ]; then
     version="$(codex --version 2> /dev/null)"
     pattern='^codex-cli ([0-9]+)\.([0-9]+)\.[0-9]+$'
@@ -200,9 +210,63 @@ if [ "$NEW" = yes ]; then
         not_called "codex $MIN_MAJOR.$MIN_MINOR.0 or later is required"
 fi
 
+# --- tools outside the sandbox: turn off what the CLI can turn off ---
+# The sandbox governs shell commands and file patches. Connected apps, image
+# generation (which saves files without the sandbox) and subagents are separate
+# tools, and memories start a background agent that writes to the memory
+# folder. Plugins bring their own skills and MCP servers, and a plugin link in
+# a fenced subject makes Codex tell its model to use that plugin. So all five
+# are disabled as features. Codex rejects a feature name that it does not
+# know, so only listed names are passed.
+OFF_FEATURES="apps image_generation memories multi_agent_v2 plugins"
+features="$(codex features list 2> /dev/null)" || features=""
+[ -n "$features" ] || not_called "cannot read the Codex feature list (codex features list)"
+features_off=""
+features_unknown=""
+for f in $OFF_FEATURES; do
+    if printf '%s\n' "$features" | grep -q "^${f}[[:space:]]"; then
+        features_off="$features_off $f"
+    else
+        features_unknown="$features_unknown $f"
+    fi
+done
+# Two features that keep a call from ending (both on by default in Codex
+# 0.180). They open no way out of the sandbox, so they are not part of the list
+# above and of its report.
+#   goals: when the model sets a goal, `codex exec` starts turn after turn on
+#     its own until the goal is complete, and a resumed call goes on with it.
+#   unbounded_connection_retries: a call that loses the network retries
+#     without end instead of failing, and the restart after a fault never
+#     applies.
+ENDLESS_FEATURES="goals unbounded_connection_retries"
+endless_off=""
+for f in $ENDLESS_FEATURES; do
+    ! printf '%s\n' "$features" | grep -q "^${f}[[:space:]]" || endless_off="$endless_off $f"
+done
+disable=()
+for f in $features_off $endless_off; do
+    disable+=(--disable "$f")
+done
+# Settings of an administrator (managed defaults, requirements) win over
+# --disable. Codex lists the state that results, so it is asked again.
+features_on=""
+if [ ${#disable[@]} -gt 0 ]; then
+    features="$(codex features list "${disable[@]}" 2> /dev/null)" || features=""
+    [ -n "$features" ] || not_called "cannot read the Codex feature list (codex features list --disable)"
+    listed="$features_off"
+    features_off=""
+    for f in $listed; do
+        if printf '%s\n' "$features" | grep -q "^${f}[[:space:]].*[[:space:]]false\$"; then
+            features_off="$features_off $f"
+        else
+            features_on="$features_on $f"
+        fi
+    done
+fi
+
 # --- what the user must decide before the first call ---
-# Three protections of the user change during a debate, and the run header
-# shows none of it:
+# Protections of the user change during a debate, or the skill cannot keep its
+# own, and the run header shows none of it:
 #   rule:          --ignore-rules drops a restrictive command rule of the user
 #                  or the project.
 #   permissions:   -s read-only replaces a permission profile, so a file that
@@ -210,6 +274,8 @@ fi
 #   system rules:  --ignore-rules does not cover rule files next to the system
 #                  configuration. A rule there that allows a command (the
 #                  default decision) runs it outside the sandbox.
+#   managed:       a setting of an administrator wins over the flags of this
+#                  call: a feature stays on, or the web search mode is another.
 # Codex reads its home and the .codex folders of a trusted project. Where a
 # project starts is configurable, so every parent folder is checked: at worst
 # this asks once too often.
@@ -264,10 +330,9 @@ restrictive_rules() {
 permission_profiles() {
     local folder file line found
     {
-        codex_folders
-        printf '%s\n' "$SYSTEM_CODEX"
-    } | while IFS= read -r folder; do
-        file="$folder/config.toml"
+        codex_folders | while IFS= read -r folder; do printf '%s\n' "$folder/config.toml"; done
+        printf '%s\n' "$SYSTEM_CODEX/config.toml" "$SYSTEM_CODEX/managed_config.toml"
+    } | while IFS= read -r file; do
         exists "$file" || continue
         found="$(grep -nE 'default_permissions|\\(x[[:xdigit:]]{2}|u[[:xdigit:]]{4}|U[[:xdigit:]]{8})[^"]*"[[:space:]]*=' "$file" 2> /dev/null)"
         if [ $? -gt 1 ]; then
@@ -300,52 +365,29 @@ system_rules() {
         ! exists "$file" || printf 'system rules: %s\n' "$file"
     done
 }
+managed_settings() {
+    local file="$SYSTEM_CODEX/managed_config.toml" f line
+    for f in $features_on; do
+        printf 'managed: the feature %s stays on although this call turns it off\n' "$f"
+    done
+    [ "$binding" = yes ] || [ -n "$web_search" ] || return 0
+    grep -n 'web_search' "$file" 2> /dev/null | while IFS= read -r line; do
+        matches "$line" '[0-9]+:[[:space:]]*#.*' || printf 'managed: %s:%s\n' "$file" "$line"
+    done
+}
 if [ "$NEW" = yes ] && [ "$RULES_CONFIRMED" = no ]; then
     ask="$(
         split_paths
         restrictive_rules
         permission_profiles
         system_rules
+        managed_settings
     )"
     if [ -n "$ask" ]; then
         printf '%s\n' "$ask"
-        finish confirm-rules 3 "the user must decide: 'rule:' and 'permissions:' lines will not apply during the debate; 'system rules:' files stay active and can run commands outside the sandbox"
+        finish confirm-rules 3 "the user must decide: 'rule:' and 'permissions:' lines will not apply during the debate; 'system rules:' files stay active and can run commands outside the sandbox; 'managed:' settings win over the flags of this call"
     fi
 fi
-
-# --- tools outside the sandbox: turn off what the CLI can turn off ---
-# The sandbox governs shell commands and file patches. Connected apps, image
-# generation (which saves files without the sandbox) and subagents are separate
-# tools, and memories start a background agent that writes to the memory
-# folder. Plugins bring their own skills and MCP servers, and a plugin link in
-# a fenced subject makes Codex tell its model to use that plugin. So all five
-# are disabled as features. Codex rejects a feature name that it does not
-# know, so only listed names are passed.
-OFF_FEATURES="apps image_generation memories multi_agent_v2 plugins"
-features="$(codex features list 2> /dev/null)" || features=""
-[ -n "$features" ] || not_called "cannot read the Codex feature list (codex features list)"
-features_off=""
-features_unknown=""
-for f in $OFF_FEATURES; do
-    if printf '%s\n' "$features" | grep -q "^${f}[[:space:]]"; then
-        features_off="$features_off $f"
-    else
-        features_unknown="$features_unknown $f"
-    fi
-done
-# Two features that keep a call from ending (both on by default in Codex
-# 0.180). They open no way out of the sandbox, so they are not part of the list
-# above and of its report.
-#   goals: when the model sets a goal, `codex exec` starts turn after turn on
-#     its own until the goal is complete, and a resumed call goes on with it.
-#   unbounded_connection_retries: a call that loses the network retries
-#     without end instead of failing, and the restart after a fault never
-#     applies.
-ENDLESS_FEATURES="goals unbounded_connection_retries"
-endless_off=""
-for f in $ENDLESS_FEATURES; do
-    ! printf '%s\n' "$features" | grep -q "^${f}[[:space:]]" || endless_off="$endless_off $f"
-done
 
 # --- the call ---
 # approval_policy: without `never`, automatic approval review can let a command
@@ -361,9 +403,7 @@ done
 #   in a file, and the checks below would then reject a healthy call.
 cmd=(codex exec -s read-only -c 'approval_policy="never"' --ignore-rules --skip-git-repo-check)
 cmd+=(--color never)
-for f in $features_off $endless_off; do
-    cmd+=(--disable "$f")
-done
+[ ${#disable[@]} -eq 0 ] || cmd+=("${disable[@]}")
 [ "$NEW" = no ] || cmd+=(--no-read-memories --no-subagents)
 [ "$NEW" = yes ] || cmd+=(resume)
 [ -z "$model" ] || cmd+=(-m "$model")
@@ -424,6 +464,7 @@ field() { # field <name>: its value, or a note if it is not there exactly once
 echo "call: $TYPE $TAG"
 echo "features off:${features_off:- none}"
 [ -z "$features_unknown" ] || echo "features not found:$features_unknown"
+[ -z "$features_on" ] || echo "features still on:$features_on"
 if [ "$delimiters" -lt 2 ]; then
     echo "log: $LOG"
     finish failed 30 "Codex exit code $codex_rc, no run header; the sandbox could not be verified"
