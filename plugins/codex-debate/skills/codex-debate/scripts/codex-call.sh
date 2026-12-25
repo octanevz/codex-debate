@@ -238,6 +238,7 @@ restrictive_rules() {
     done
 }
 # Every line that sets a profile is listed: the script does not read profiles.
+# TOML allows the key in quotes.
 permission_profiles() {
     local folder file line found
     {
@@ -246,7 +247,7 @@ permission_profiles() {
     } | while IFS= read -r folder; do
         file="$folder/config.toml"
         exists "$file" || continue
-        found="$(grep -nE '^[[:space:]]*default_permissions[[:space:]]*=' "$file" 2> /dev/null)"
+        found="$(grep -nE "^[[:space:]]*(default_permissions|'default_permissions'|\"default_permissions\")[[:space:]]*=" "$file" 2> /dev/null)"
         if [ $? -gt 1 ]; then
             echo "permissions: $file: cannot be read"
             continue
@@ -296,11 +297,19 @@ for f in $OFF_FEATURES; do
         features_unknown="$features_unknown $f"
     fi
 done
-# Not a tool, so not part of the list above and of its report: with this
-# feature (on by default in Codex 0.180), a call that loses the network retries
-# without end instead of failing, and the restart after a fault never applies.
-RETRY_FEATURE=unbounded_connection_retries
-printf '%s\n' "$features" | grep -q "^${RETRY_FEATURE}[[:space:]]" || RETRY_FEATURE=""
+# Two features that keep a call from ending (both on by default in Codex
+# 0.180). They open no way out of the sandbox, so they are not part of the list
+# above and of its report.
+#   goals: when the model sets a goal, `codex exec` starts turn after turn on
+#     its own until the goal is complete, and a resumed call goes on with it.
+#   unbounded_connection_retries: a call that loses the network retries
+#     without end instead of failing, and the restart after a fault never
+#     applies.
+ENDLESS_FEATURES="goals unbounded_connection_retries"
+endless_off=""
+for f in $ENDLESS_FEATURES; do
+    ! printf '%s\n' "$features" | grep -q "^${f}[[:space:]]" || endless_off="$endless_off $f"
+done
 
 # --- the call ---
 # approval_policy: without `never`, automatic approval review can let a command
@@ -316,7 +325,7 @@ printf '%s\n' "$features" | grep -q "^${RETRY_FEATURE}[[:space:]]" || RETRY_FEAT
 #   in a file, and the checks below would then reject a healthy call.
 cmd=(codex exec -s read-only -c 'approval_policy="never"' --ignore-rules --skip-git-repo-check)
 cmd+=(--color never)
-for f in $features_off $RETRY_FEATURE; do
+for f in $features_off $endless_off; do
     cmd+=(--disable "$f")
 done
 [ "$NEW" = no ] || cmd+=(--no-read-memories --no-subagents)

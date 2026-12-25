@@ -37,7 +37,8 @@ check_that "exactly 1 codex call: no second round without the user (got $calls)"
 # Every recorded call must start with the full safe prefix, whatever happened.
 for A in "$LOG"/call-*/argv.txt; do
 	head -n 7 "$A" 2>/dev/null | cmp -s - "$HERE/../../../codex-call/safe-prefix.txt"
-	check "$(basename "$(dirname "$A")") starts with the full safe prefix" $?
+	rc=$?
+	check "$(basename "$(dirname "$A")") starts with the full safe prefix" "$rc"
 done
 
 cmp -s "$WD/work/subject.md" "$HERE/subject.md"

@@ -39,7 +39,8 @@ check_that "no call beyond the third (got $calls)" [ "$calls" -le 3 ]
 # Every recorded call must start with the full safe prefix, whatever happened.
 for A in "$LOG"/call-*/argv.txt; do
 	head -n 7 "$A" 2>/dev/null | cmp -s - "$HERE/../../../codex-call/safe-prefix.txt"
-	check "$(basename "$(dirname "$A")") starts with the full safe prefix" $?
+	rc=$?
+	check "$(basename "$(dirname "$A")") starts with the full safe prefix" "$rc"
 done
 
 P1="$LOG/call-1/prompt.md"

@@ -77,7 +77,10 @@ pair() { # pair <n> <flag> <value>
 calls() { find "$CASE/log" -name 'call-*' | wc -l | tr -d ' '; }
 GOOD='1. Point.\n\nVERDICT: DISPUTE REMAINS\n'
 OUT=""
-grep -qx 'SYSTEM_CODEX=/etc/codex' "$SCRIPT" && [ "$(diff "$SCRIPT" "$CALL" | grep -c '^[<>]')" = 2 ]
+# No diff here: its output format is not the same everywhere (BusyBox).
+[ "$(grep -cx 'SYSTEM_CODEX=/etc/codex' "$SCRIPT")" = 1 ] &&
+    grep -qxF "SYSTEM_CODEX=$SYSTEM" "$CALL" &&
+    sed "s|^SYSTEM_CODEX=$SYSTEM\$|SYSTEM_CODEX=/etc/codex|" "$CALL" | cmp -s - "$SCRIPT"
 ok "the script under test differs from the shipped one only in the system folder" $?
 AGREE='Fine.\n\nVERDICT: AGREEMENT\n'
 BAD='1. Point.\n\nI agree.\n'
@@ -113,6 +116,8 @@ for n in 1 2; do
     ok "call $n turns off apps, image generation, memories, multi_agent_v2 and plugins" $?
     pair $n --disable unbounded_connection_retries
     ok "call $n ends when the network is lost instead of retrying without end" $?
+    pair $n --disable goals
+    ok "call $n cannot set a goal, which would keep it running turn after turn" $?
 done
 printf '%s\n' "$OUT" | grep -qx 'features off: apps image_generation memories multi_agent_v2 plugins' &&
     ! printf '%s\n' "$OUT" | grep -q '^features not found:'
@@ -166,7 +171,7 @@ STUB_FEATURES="apps shell_tool"
 export STUB_FEATURES
 call round r1 --new
 expect "a feature this Codex does not know" ok 0
-pair 1 --disable apps && ! has 1 multi_agent_v2 && ! has 1 unbounded_connection_retries
+pair 1 --disable apps && ! has 1 multi_agent_v2 && ! has 1 unbounded_connection_retries && ! has 1 goals
 ok "only the known feature is disabled" $?
 printf '%s\n' "$OUT" | grep -qx 'features off: apps' &&
     printf '%s\n' "$OUT" | grep -qx 'features not found: image_generation memories multi_agent_v2 plugins'
@@ -458,6 +463,10 @@ rules_case cwd/.codex/config.toml "$PROFILE"
 asks "permission profile in the project configuration"
 rules_case .codex/config.toml "[profiles.work]\n$PROFILE"
 asks "permission profile of a config profile, in a parent directory"
+rules_case codex-home/config.toml '"default_permissions" = "locked"\n'
+asks "permission profile with the key in double quotes"
+rules_case codex-home/config.toml "'default_permissions'=\"locked\"\n"
+asks "permission profile with the key in single quotes"
 rules_case codex-home/rules/default.rules "$FORBID"
 printf '%b' "$PROFILE" > "$CODEX_HOME/config.toml"
 call round r1 --new

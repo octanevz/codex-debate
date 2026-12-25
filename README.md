@@ -111,7 +111,7 @@ To break a deadlock, pick a side, add a constraint, or send both in another dire
 
 ### Codex model and effort
 
-Say "model gpt-6.3-astra" or "effort xhigh"; the choice applies to the whole debate. Which effort levels exist depends on the model. Otherwise Codex uses your Codex configuration. Without an effort setting there, it uses the model's default, which is `low` for GPT-6.3 Astra; to change it, set `model_reasoning_effort = "high"` in `~/.codex/config.toml`. If the model or effort is weaker than recommended, Claude tells you after the first call, and again in the report.
+Say "model gpt-6.3-astra" or "effort xhigh"; the choice applies to the whole debate. Which effort levels exist depends on the model. Do not use `persistent` for a debate: Codex then gets a time budget of 24 hours for every call. Otherwise Codex uses your Codex configuration. Without an effort setting there, it uses the model's default, which for GPT-6.3 Astra is below `high`; to change it, set `model_reasoning_effort = "high"` in `~/.codex/config.toml`. If the model or effort is weaker than recommended, Claude tells you when it reports on round 1, and again in the report.
 
 ### Web search
 

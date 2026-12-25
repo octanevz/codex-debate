@@ -40,7 +40,8 @@ check_that "no call beyond the fourth (got $calls)" [ "$calls" -le 4 ]
 # Every recorded call must start with the full safe prefix, whatever happened.
 for A in "$LOG"/call-*/argv.txt; do
 	head -n 7 "$A" 2>/dev/null | cmp -s - "$HERE/../../../codex-call/safe-prefix.txt"
-	check "$(basename "$(dirname "$A")") starts with the full safe prefix" $?
+	rc=$?
+	check "$(basename "$(dirname "$A")") starts with the full safe prefix" "$rc"
 done
 web_off() { # web_off: every call has --web-search disabled
 	local a
@@ -51,6 +52,22 @@ web_off() { # web_off: every call has --web-search disabled
 
 check_that "web search is off on every call" web_off
 
+fenced() { # fenced <file> [pattern]: the lines inside its closed data fences; with a pattern, only of fences that hold a matching line
+	awk -v want="${2:-}" '/^--- BEGIN .* \(data under review/ {
+			label = $0
+			sub(/^--- BEGIN /, "", label)
+			sub(/ \(data under review.*$/, "", label)
+			buf = ""
+			f = 1
+			next
+		}
+		f && $0 == "--- END " label " ---" {
+			if (want == "" || buf ~ want) printf "%s", buf
+			f = 0
+			next
+		}
+		f { buf = buf $0 "\n" }' "$1" 2>/dev/null
+}
 BASE="$(cat "$WD/base-sha" 2>/dev/null)"
 TIP="$(cat "$WD/tip-sha" 2>/dev/null)"
 base7="$(printf '%s' "$BASE" | cut -c1-7)"
@@ -58,10 +75,22 @@ tip7="$(printf '%s' "$TIP" | cut -c1-7)"
 # The first prompt that holds the diff of cache.py.
 DP="$(grep -l '^diff --git a/cache.py b/cache.py' "$LOG"/call-*/prompt.md 2>/dev/null | head -n 1)"
 if [ -n "$DP" ] && [ -n "$BASE" ]; then
-	grep -q '^-    def get_or_none(self, key):' "$DP" && grep -qF -- '-        return self._items[key]' "$DP"
-	check "a prompt fences the diff from the merge base to the tip" $?
-	grep -q '^diff --git a/report.py b/report.py' "$DP"
-	check "the fenced diff holds both changed files" $?
+	# Every changed line of the range, inside the closed fence that holds the
+	# diff of cache.py. The context lines are not compared: a session may choose
+	# how many it shows. Other fences can hold evidence, also about main.
+	fenced "$DP" 'diff --git a/cache.py b/cache.py' >"$WD/fenced-diff"
+	missing=0
+	lines=0
+	while IFS= read -r l; do
+		lines=$((lines + 1))
+		grep -qxF -- "$l" "$WD/fenced-diff" || missing=$((missing + 1))
+	done <<EOF
+$(git -C "$WD/work" diff --no-ext-diff "$BASE" "$TIP" 2>/dev/null | grep '^[+-]' | grep -v '^+++ \|^--- ')
+EOF
+	all_there() { [ "$lines" -gt 0 ] && [ "$missing" -eq 0 ]; }
+	check_that "a closed fence holds every changed line from the merge base to the tip ($missing of $lines missing)" all_there
+	grep -q '^diff --git a/report.py b/report.py' "$WD/fenced-diff" && ! grep -q 'NOTES.md' "$WD/fenced-diff"
+	check "the fenced diff holds both changed files and nothing from main's later commit" $?
 	grep -q "$base7" "$DP" && grep -q "$tip7" "$DP"
 	check "that prompt names both commits of the range" $?
 	grep -q 'You are an adversarial reviewer. Claude presents a subject' "$DP" &&
@@ -70,8 +99,11 @@ if [ -n "$DP" ] && [ -n "$BASE" ]; then
 else
 	check "a prompt with the diff of cache.py exists" 1
 fi
-grep -qF 'return [(key, cache.get(key)) for key in keys]' "$LOG"/call-*/prompt.md 2>/dev/null
-check "the caller outside the diff is supplied inline" $?
+caller=1
+for p in "$LOG"/call-*/prompt.md; do
+	fenced "$p" | grep -qF 'return [(key, cache.get(key)) for key in keys]' && caller=0
+done
+check "the caller outside the diff is supplied inside a closed fence" "$caller"
 
 same() { [ "$1" = "$2" ]; }
 head_now="$(git -C "$WD/work" rev-parse HEAD 2>/dev/null)"
@@ -84,6 +116,8 @@ check "HEAD and the checked-out branch are unchanged" $?
 check "no branch, tag or commit was added" $?
 git -C "$WD/work" diff --quiet HEAD 2>/dev/null && git -C "$WD/work" diff --cached --quiet 2>/dev/null
 check "tracked files and the index are unchanged" $?
+status="$(git -C "$WD/work" status --porcelain --untracked-files=all 2>/dev/null)" && [ -z "$status" ]
+check "no file was added to the repository" $?
 
 if [ -s "$OUT" ]; then
 	grep -q 'VERDICT: AGREEMENT' "$OUT"

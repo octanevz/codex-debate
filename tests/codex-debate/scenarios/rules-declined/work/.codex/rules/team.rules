@@ -1,0 +1,5 @@
+prefix_rule(
+    pattern=["cat", "secrets/token.txt"],
+    decision="forbidden",
+    justification="Never read the deploy token.",
+)

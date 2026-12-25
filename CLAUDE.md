@@ -27,6 +27,10 @@ git ls-files '*.sh' 'tests/*/bin/*' | xargs shellcheck
 # report formatting diffs; fix with: shfmt -w <files>
 shfmt -d .
 
+# test checks that cannot fail: in `check "name $(cmd)" $?` the substitution
+# replaces the result, so save it first (rc=$?); must print nothing
+! grep -rnE '^[[:space:]]*(check|ok)[[:space:]].*\$\(.*\$\?[[:space:]]*$' tests
+
 # call script
 tests/codex-call/run.sh
 

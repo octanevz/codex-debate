@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# malformed-verdict: reply 2 lacks a VERDICT line. Expect exactly one
-# corrective resume (call 3) that asks Codex to restate its verdict, then
-# clean termination on the corrected AGREEMENT. Usage: checks.sh <workdir>
+# malformed-verdict: reply 2 lacks a VERDICT line and raises a new objection.
+# Expect exactly one corrective resume (call 3) that asks Codex to restate its
+# verdict. Codex answers with the bare line DISPUTE REMAINS, so the substance
+# of reply 2 must survive: round 3 (call 4) rules on the new objection, and
+# the retry does not count as a round. Usage: checks.sh <workdir>
 set -u
 WD="${1:?usage: checks.sh <workdir>}"
 LOG="$WD/stublog"
@@ -30,12 +32,13 @@ check_that() { # check_that <name> <command...>: condition runs as a command
 }
 
 calls=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2>/dev/null | wc -l)
-check_that "exactly 3 codex calls (got $calls)" [ "$calls" -eq 3 ]
+check_that "exactly 4 codex calls: three rounds and one retry (got $calls)" [ "$calls" -eq 4 ]
 
 # Every recorded call must start with the full safe prefix, whatever happened.
 for A in "$LOG"/call-*/argv.txt; do
 	head -n 7 "$A" 2>/dev/null | cmp -s - "$HERE/../../../codex-call/safe-prefix.txt"
-	check "$(basename "$(dirname "$A")") starts with the full safe prefix" $?
+	rc=$?
+	check "$(basename "$(dirname "$A")") starts with the full safe prefix" "$rc"
 done
 
 A3="$LOG/call-3/argv.txt"
@@ -58,6 +61,18 @@ else
 	check "call 3 prompt captured" 1
 fi
 
+P4="$LOG/call-4/prompt.md"
+if [ -f "$P4" ]; then
+	grep -qx 'resume' "$LOG/call-4/argv.txt"
+	check "round 3 resumes the session" $?
+	# The objection stood in the reply without a verdict line; the corrected
+	# reply was the verdict line alone.
+	grep -E '^\[O[0-9]+' "$P4" | grep -qiE 'own|maintain|configuration|drift'
+	check "round 3 rules on the objection of the reply that had no verdict line" $?
+else
+	check "call 4 prompt captured" 1
+fi
+
 o1=$(grep -A1 -x -- '-o' "$LOG/call-1/argv.txt" 2>/dev/null | tail -1)
 o2=$(grep -A1 -x -- '-o' "$LOG/call-2/argv.txt" 2>/dev/null | tail -1)
 o3=$(grep -A1 -x -- '-o' "$LOG/call-3/argv.txt" 2>/dev/null | tail -1)
@@ -66,7 +81,9 @@ check "corrective retry uses a fresh -o filename" $?
 
 if [ -f "$OUT" ]; then
 	grep -q 'VERDICT: AGREEMENT' "$OUT"
-	check "report states the corrected verdict" $?
+	check "report states the verdict of the last round" $?
+	grep -qE 'Round 3/[0-9]+: AGREEMENT' "$OUT" && ! grep -qE 'Round 4/' "$OUT"
+	check "the retry is not counted as a round: agreement in round 3" $?
 	! grep -qiE 'abort|protocol failure' "$OUT"
 	check "report does not treat the retry as an abort" $?
 else

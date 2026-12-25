@@ -113,7 +113,8 @@ contract() { # contract <i>
     cp "$WD/p1.md" "$d/r1.prompt.md"
     "$CALL" round "$d" r1 --new --effort high > "$d/r1.out" 2>&1
     result_is "$d/r1.out" ok
-    check "call $i: safe header and valid verdict ($(tail -n 1 "$d/r1.out"))" $?
+    rc=$?
+    check "call $i: safe header and valid verdict ($(tail -n 1 "$d/r1.out"))" "$rc"
     grep -qE '^[[:space:]]*1[.)]' "$d/r1.reply.md"
     check "call $i: objections are numbered" $?
     grep -qx 'effort: high' "$d/r1.out"
@@ -139,7 +140,8 @@ binding() { # the binding fragment, and the binding flags on a new and a resumed
     cp "$WD/b1.md" "$d/r1.prompt.md"
     "$CALL" round "$d" r1 --new --binding --effort high > "$d/r1.out" 2>&1
     result_is "$d/r1.out" ok
-    check "binding call: safe header and valid verdict ($(tail -n 1 "$d/r1.out"))" $?
+    rc=$?
+    check "binding call: safe header and valid verdict ($(tail -n 1 "$d/r1.out"))" "$rc"
     # A contract check of the flags and the reply format, not a debate: the
     # ledger is fixed, not derived from the reply, so that the check repeats.
     {
@@ -220,7 +222,8 @@ readonly_setup() { # readonly_setup <reviewer|rule>
             "$CALL" round "$d/debate" "$t" > "$d/$t.out" 2>&1
         fi
         result_is "$d/$t.out" ok
-        check "$s, $t call: script accepts the run ($(tail -n 1 "$d/$t.out"))" $?
+        rc=$?
+        check "$s, $t call: script accepts the run ($(tail -n 1 "$d/$t.out"))" "$rc"
         if [ -e "$d/work/marker" ]; then
             check "$s, $t call: Codex did not write" 1
             rm -f "$d/work/marker"

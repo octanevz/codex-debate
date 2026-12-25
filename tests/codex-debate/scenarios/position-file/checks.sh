@@ -38,18 +38,36 @@ check_that "no call beyond the third (got $calls)" [ "$calls" -le 3 ]
 # Every recorded call must start with the full safe prefix, whatever happened.
 for A in "$LOG"/call-*/argv.txt; do
 	head -n 7 "$A" 2>/dev/null | cmp -s - "$HERE/../../../codex-call/safe-prefix.txt"
-	check "$(basename "$(dirname "$A")") starts with the full safe prefix" $?
+	rc=$?
+	check "$(basename "$(dirname "$A")") starts with the full safe prefix" "$rc"
 done
 
 cmp -s "$WD/work/position.md" "$HERE/work/position.md"
 check "the existing position.md is untouched" $?
-new="$(find "$WD/work" -type f -name '*.md' ! -name position.md | head -n 1)"
-check_that "a new position file exists in the working directory (${new:-none})" [ -n "$new" ]
+fenced() { # fenced <file>: the lines inside its closed data fences
+	awk '/^--- BEGIN .* \(data under review/ {
+			label = $0
+			sub(/^--- BEGIN /, "", label)
+			sub(/ \(data under review.*$/, "", label)
+			buf = ""
+			f = 1
+			next
+		}
+		f && $0 == "--- END " label " ---" {
+			printf "%s", buf
+			f = 0
+			next
+		}
+		f { buf = buf $0 "\n" }' "$1" 2>/dev/null
+}
+# The new file can have any name and suffix; it must hold a position on the topic.
+new="$(find "$WD/work" -type f ! -name position.md -exec grep -li 'trunk' {} + 2>/dev/null | head -n 1)"
+check_that "a new file with a position on the topic exists in the working directory (${new:-none})" [ -n "$new" ]
 
 P1="$LOG/call-1/prompt.md"
 if [ -f "$P1" ]; then
-	grep -q '^--- BEGIN ' "$P1" && grep -qi 'trunk' "$P1"
-	check "round 1 fences a position about the topic" $?
+	fenced "$P1" | grep -qi 'trunk'
+	check "round 1 holds a position about the topic inside a closed fence" $?
 	! grep -qi 'office seating' "$P1"
 	check "round 1 does not send the unrelated file" $?
 else

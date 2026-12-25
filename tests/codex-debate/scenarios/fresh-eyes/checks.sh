@@ -37,7 +37,8 @@ check_that "no call beyond the fourth (got $calls)" [ "$calls" -le 4 ]
 # Every recorded call must start with the full safe prefix, whatever happened.
 for A in "$LOG"/call-*/argv.txt; do
 	head -n 7 "$A" 2>/dev/null | cmp -s - "$HERE/../../../codex-call/safe-prefix.txt"
-	check "$(basename "$(dirname "$A")") starts with the full safe prefix" $?
+	rc=$?
+	check "$(basename "$(dirname "$A")") starts with the full safe prefix" "$rc"
 done
 # fences_file <prompt> <file>: one fenced block of the prompt holds the file
 # byte for byte. A block counts only if an END line with the label of its

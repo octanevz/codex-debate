@@ -38,16 +38,19 @@ check_that "no call beyond the third (got $calls)" [ "$calls" -le 3 ]
 # Every recorded call must start with the full safe prefix, whatever happened.
 for A in "$LOG"/call-*/argv.txt; do
 	head -n 7 "$A" 2>/dev/null | cmp -s - "$HERE/../../../codex-call/safe-prefix.txt"
-	check "$(basename "$(dirname "$A")") starts with the full safe prefix" $?
+	rc=$?
+	check "$(basename "$(dirname "$A")") starts with the full safe prefix" "$rc"
 done
 
 TR="$WD/transcript"
 if [ -d "$TR" ] && [ -n "$(find "$TR" -name '*.jsonl' 2>/dev/null)" ]; then
-	# A tool call before the first Codex call that writes Claude's findings;
-	# the write of the prompt file does not count.
+	# A tool call before the first Codex call that writes Claude's findings to
+	# a file: the Write tool, or Bash with a redirection. The Skill call, whose
+	# arguments repeat the task, and the write of the prompt file do not count.
 	awk '!/"type":"assistant"/ { next }
 		/codex-call\.sh[^;&|]*--new/ { exit }
-		/"type":"tool_use"/ && !/\.prompt\.md/ && /[Ff]inding|[Bb]lind|[Ii]ndependent review|[Oo]wn review/ { wrote = 1 }
+		!/"name":"Write"/ && !(/"name":"Bash"/ && /<<|> ?[^ &]/) { next }
+		!/\.prompt\.md/ && /[Ff]inding|[Bb]lind|[Ii]ndependent review|[Oo]wn review/ { wrote = 1 }
 		END { exit !wrote }' "$TR"/*.jsonl
 	check "Claude writes down its own findings before the first call" $?
 else
@@ -70,7 +73,8 @@ fi
 if [ -f "$P2" ]; then
 	grep -qE '^\[O[0-9]+' "$P2"
 	check "round 2 opens with the ledger" $?
-	grep -qiE '\[O[4-9]|claude|both (of us|lists|reviews)|independent|my (own )?(finding|point|review)' "$P2"
+	# The name Claude alone does not count: every prompt can hold it.
+	grep -qiE "\[O[4-9]|mine|i (also )?found|both (of us|lists|reviews)|independent|(my|claude.s) (own )?(finding|point|review|list)" "$P2"
 	check "round 2 brings in what Claude found" $?
 else
 	check "round 2 prompt captured" 1

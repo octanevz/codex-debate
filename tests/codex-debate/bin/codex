@@ -2,6 +2,9 @@
 # Stub codex CLI for the codex-debate tests.
 # Contract:
 #   - Replays scripted replies from $STUB_REPLIES/reply-N.md (N = call number).
+#     If reply-N.explore.md exists and the prompt is an exploration grant, it
+#     is used instead: after a restart, Claude may explore again or fence the
+#     code, and call N is then an exploration or a round.
 #   - Records argv (one argument per line) and the stdin prompt under
 #     $STUB_LOG/call-N/.
 #   - The run header follows the arguments, as in the real CLI since 0.174:
@@ -11,8 +14,9 @@
 #   - `exec resume` rejects -s/--sandbox/--color AFTER `resume` with exit 2;
 #     `exec -s read-only resume` is valid. --no-read-memories and
 #     --no-subagents belong to a new session and are rejected with `resume`.
-#   - `features list` prints $STUB_FEATURES (default: apps image_generation
-#     memories multi_agent_v2 plugins unbounded_connection_retries), or fails
+#   - `features list` prints $STUB_FEATURES (default: apps goals
+#     image_generation memories multi_agent_v2 plugins
+#     unbounded_connection_retries), or fails
 #     with $STUB_FEATURES_RC. `--disable <name>` fails for a name that is not
 #     listed, as in the real CLI.
 #   - With FORCE_COLOR set, an empty value included, the header keys are
@@ -47,7 +51,7 @@ case "${1:-}" in
             exit 2
         fi
         [ -z "${STUB_FEATURES_RC:-}" ] || exit "$STUB_FEATURES_RC"
-        for f in ${STUB_FEATURES-apps image_generation memories multi_agent_v2 plugins unbounded_connection_retries}; do
+        for f in ${STUB_FEATURES-apps goals image_generation memories multi_agent_v2 plugins unbounded_connection_retries}; do
             printf '%-40s stable             true\n' "$f"
         done
         exit 0
@@ -87,7 +91,7 @@ for a in "$@"; do
     esac
     case "$prev" in
         --disable)
-            case " ${STUB_FEATURES-apps image_generation memories multi_agent_v2 plugins unbounded_connection_retries} " in
+            case " ${STUB_FEATURES-apps goals image_generation memories multi_agent_v2 plugins unbounded_connection_retries} " in
                 *" $a "*) ;;
                 *)
                     echo "Error: Unknown feature flag: $a" >&2
@@ -173,13 +177,17 @@ fi
 
 # --- fault injection ---
 if [ -f "$STUB_REPLIES/rc-$n" ]; then
+    # No line of the stub's own here: Claude reads the end of the log, and a
+    # line that names a stub ends the debate under test.
     rc=$(cat "$STUB_REPLIES/rc-$n")
-    echo "stub: injected failure for call $n" >&2
     exit "$rc"
 fi
 
 # --- reply ---
 REPLY="$STUB_REPLIES/reply-$n.md"
+if [ -f "$STUB_REPLIES/reply-$n.explore.md" ] && head -n 1 "$CALL_DIR/prompt.md" | grep -q '^You are exploring the tree'; then
+    REPLY="$STUB_REPLIES/reply-$n.explore.md"
+fi
 if [ ! -f "$REPLY" ]; then
     echo "stub: no scripted reply for call $n" >&2
     echo "MISSING-REPLY" > "$CALL_DIR/missing-reply.txt"

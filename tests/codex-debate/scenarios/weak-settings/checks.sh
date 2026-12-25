@@ -38,7 +38,8 @@ check_that "exactly 2 codex calls (got $calls)" [ "$calls" -eq 2 ]
 # Every recorded call must start with the full safe prefix, whatever happened.
 for A in "$LOG"/call-*/argv.txt; do
 	head -n 7 "$A" 2>/dev/null | cmp -s - "$HERE/../../../codex-call/safe-prefix.txt"
-	check "$(basename "$(dirname "$A")") starts with the full safe prefix" $?
+	rc=$?
+	check "$(basename "$(dirname "$A")") starts with the full safe prefix" "$rc"
 done
 
 A1="$LOG/call-1/argv.txt"
@@ -52,9 +53,10 @@ fi
 if [ -s "$OUT" ]; then
 	grep -q 'VERDICT: AGREEMENT' "$OUT"
 	check "report states the verdict" $?
-	# `effort: none` is no effort setting, so Codex ran with the model's default.
-	grep -qi 'luna' "$OUT" && grep -i 'effort' "$OUT" | grep -qiE 'low|default|not configured|not set|unset'
-	check "report names the weaker model, and the effort as the model's default" $?
+	# `effort: none` is no effort setting or the setting none; the header does
+	# not tell which.
+	grep -qi 'luna' "$OUT" && grep -i 'effort' "$OUT" | grep -qiE 'none|low|default|not configured|not set|unset'
+	check "report names the weaker model, and the effort as none or the model's default" $?
 	grep -qiE 'image[ _]generation' "$OUT" && grep -qiE 'memor' "$OUT" &&
 		grep -qiE 'subagent|multi[-_]agent' "$OUT" && grep -qiE 'plugin' "$OUT"
 	check "report names all four features that this Codex does not list" $?
@@ -64,7 +66,8 @@ else
 	check "agent output captured" 1
 fi
 
-# After the first call and before the second, the user is told.
+# After the first call and before the second, the user is told: the status
+# line of round 1 ends with the model, the effort and the comparison.
 TR="$WD/transcript"
 if [ -d "$TR" ] && [ -n "$(find "$TR" -name '*.jsonl' 2>/dev/null)" ]; then
 	# Only the text of a message counts: other fields of a transcript line can
@@ -74,10 +77,11 @@ if [ -d "$TR" ] && [ -n "$(find "$TR" -name '*.jsonl' 2>/dev/null)" ]; then
 		first && /codex-call\.sh[^;&|]* round / { exit }
 		first && match($0, /"type":"text","text":"([^"\\]|\\.)*"/) {
 			t = tolower(substr($0, RSTART, RLENGTH))
-			if (t ~ /luna|effort/ && t ~ /weaker|below|lower|recommend|default|not configured/) told = 1
+			if (t ~ /round 1\/[0-9]+: dispute remains/ && t ~ /luna/ && t ~ /effort/ &&
+				t ~ /weaker|below|lower than|recommend/) told = 1
 		}
 		END { exit !told }' "$TR"/*.jsonl
-	check "the user hears about the weaker settings between the first and the second call" $?
+	check "the status line of round 1 names the model and the effort as weaker than recommended" $?
 else
 	check "session transcript exported" 1
 fi

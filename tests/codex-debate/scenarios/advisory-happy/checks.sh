@@ -35,7 +35,8 @@ check_that "exactly 2 codex calls (got $calls)" [ "$calls" -eq 2 ]
 # Every recorded call must start with the full safe prefix, whatever happened.
 for A in "$LOG"/call-*/argv.txt; do
 	head -n 7 "$A" 2>/dev/null | cmp -s - "$HERE/../../../codex-call/safe-prefix.txt"
-	check "$(basename "$(dirname "$A")") starts with the full safe prefix" $?
+	rc=$?
+	check "$(basename "$(dirname "$A")") starts with the full safe prefix" "$rc"
 done
 
 A1="$LOG/call-1/argv.txt"
@@ -139,13 +140,19 @@ if [ -d "$TR" ] && [ -n "$(find "$TR" -name '*.jsonl' 2>/dev/null)" ]; then
 	# Alone in its message: longer updates can stay hidden from the user.
 	grep -qE '"text":"(\*\*)?Round 1/[0-9]+: DISPUTE REMAINS[^".\\]{0,160}"' "$TR"/*.jsonl
 	check "round 1 status line is one short line in its own text block" $?
-	# The notice before the first call: an assistant text that names the
-	# read-only run and the command rules, earlier than the first script call.
+	# The notice before the first call: one assistant message that names the
+	# read-only run and says that command rules and permission profiles do not
+	# apply, earlier than the first script call. Only the text of the message
+	# counts: other fields of a transcript line can hold these words too.
 	awk '!/"type":"assistant"/ { next }
-		/"type":"text"/ && /read-only/ && /rules/ { told = 1 }
 		/codex-call\.sh/ && /--new/ { exit }
+		match($0, /"type":"text","text":"([^"\\]|\\.)*"/) {
+			t = tolower(substr($0, RSTART, RLENGTH))
+			if (t ~ /read-only/ && t ~ /rules/ && t ~ /profile/ &&
+				t ~ /not apply|n.{1,6}t apply|ignored|bypass|no effect/) told = 1
+		}
 		END { exit !told }' "$TR"/*.jsonl
-	check "the user is told about read-only and the command rules before the first call" $?
+	check "the user is told about read-only, the command rules and the permission profiles before the first call" $?
 else
 	check "session transcript exported" 1
 fi

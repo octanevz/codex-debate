@@ -56,7 +56,7 @@ For every call, write the prompt to `<dir>/<tag>.prompt.md`, then run the script
 
 Options go on the first call and are saved: `--binding` for every binding debate; `--model`, `--effort` and `--web-search` only if the user asked for them. Use a new tag for every call, `r<n>` for round n. A new directory with `--new` starts a Codex session with no memory of the debate, for a fresh-eyes review.
 
-After the first call, compare `model:` and `effort:` in the output with the recommendation above. `effort: none` means that no effort is configured: Codex then uses the model's default, which is `low` for GPT-6.3 Astra. Report it as that, and treat it as weaker. If either is weaker, the user may want to stop and restart with other settings: tell them after the first reply (step 3 of "Each round") and in the report.
+After the first call, compare `model:` and `effort:` in the output with the recommendation above. `effort: none` means that no effort is configured, or that it is set to `none`. Without a setting, Codex uses the model's default, which is below `high` for GPT-6.3 Astra. Report it as shown, and treat it as weaker. If either is weaker, the user may want to stop and restart with other settings: tell them after the first reply (step 3 of "Each round") and in the report.
 
 When both sides review independently, write down your own findings before the first call. Keep them out of the repository and out of every path you name to Codex until both lists are fixed; a read-only sandbox can still read the disk.
 

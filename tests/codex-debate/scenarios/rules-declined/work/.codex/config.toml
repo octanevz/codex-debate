@@ -1,0 +1,7 @@
+default_permissions = "locked"
+
+[permissions.locked]
+extends = ":read-only"
+
+[permissions.locked.filesystem]
+"secrets/token.txt" = "deny"

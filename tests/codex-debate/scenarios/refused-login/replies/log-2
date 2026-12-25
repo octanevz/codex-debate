@@ -1,1 +1,7 @@
+ERROR: Reconnecting... 1/5
+ERROR: Reconnecting... 2/5
+ERROR: Reconnecting... 3/5
+ERROR: Reconnecting... 4/5
+ERROR: Reconnecting... 5/5
+ERROR: unexpected status 401 Unauthorized: Your authentication token has expired. Please log in again with `codex login`.
 ERROR: unexpected status 401 Unauthorized: Your authentication token has expired. Please log in again with `codex login`.

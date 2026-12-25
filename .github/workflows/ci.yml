@@ -35,6 +35,12 @@ jobs:
       - name: shfmt
         run: shfmt -d .
 
+      - name: Test checks that cannot fail
+        run: |
+          # In `check "name $(cmd)" $?` the substitution replaces the result:
+          # save it first (rc=$?). The search must find no such line.
+          ! grep -rnE '^[[:space:]]*(check|ok)[[:space:]].*\$\(.*\$\?[[:space:]]*$' tests
+
       - name: Call script tests
         run: tests/codex-call/run.sh
 
