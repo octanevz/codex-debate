@@ -15,7 +15,7 @@ The codex-debate skill additionally requires the `codex` CLI, version 0.180.0 or
 
 ## Recommended models
 
-The skill is opinionated: it is meant for subjects where errors are expensive, with Claude Opus 5.6+ or Fable 5.2+ selected in Claude Code and GPT-6.3+ Astra at `high` effort on the Codex side.
+The skill is meant for subjects where errors are expensive, with Claude Opus 5.6+ or Fable 5.2+ selected in Claude Code and GPT-6.3+ Astra at `high` effort on the Codex side.
 
 ## Security and cost notes for codex-debate
 

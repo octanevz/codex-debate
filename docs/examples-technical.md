@@ -1,35 +1,43 @@
 # Technical examples for `codex-debate`
 
-How to read the columns: [Examples](../README.md#examples) in the README. The debate shapes named in the Mode column are described under [Debate shapes](../README.md#debate-shapes). For subjects outside software, see [Non-technical examples](examples-non-technical.md).
+Copy a request and swap in your own paths. Unless the "Selects" column says otherwise, a debate runs in `auto` mode, is advisory, and has at most 5 rounds. The README explains the [modes and rigor levels](../README.md#options) and the [debate shapes](../README.md#debate-shapes), which have more prompts to copy. For other subjects, see the [non-technical examples](examples-non-technical.md).
 
-| You say | Mode | What you get |
+A position file is a new file that Claude writes during the debate; your existing files stay unchanged. The last column assumes that both sides agree. If they don't, the report lists the open points, and edits already made stay in place.
+
+## Designs and decisions
+
+| You say | Selects | You get |
 | --- | --- | --- |
-| ``Debate `specs/auth-design.md` with Codex until you agree`` | `auto` (default: nothing named or implied) | Runs to convergence or round cap, then reports every ruling; the spec file is changed: agreed revisions are applied to it round by round |
-| `Debate this API design with Codex, let me steer each round` | `interactive` (implied by "let me steer each round") | After each Codex reply, shows its objections plus Claude's proposed rulings and waits for your go-ahead before replying to Codex; the design doc is changed only with rulings you approved |
-| `Discuss adopting event sourcing with Codex; only interrupt me if you two get stuck` | `deadlock` (implied by "only interrupt me if you two get stuck") | Autonomous until the same point stays disputed two consecutive rounds with neither side moving, then asks you to break the tie; no existing file is changed, the agreed outcome is written to a new position file |
-| ``mode: deadlock, model gpt-6.3-astra: iterate on `specs/payment-flow.md` with Codex until you both agree`` | `deadlock` (named explicitly) | The spec file is changed: agreed revisions applied round by round, with Codex running on the named model; ties come back to you |
-| `Discussion only: work out a migration plan from REST to gRPC with Codex, change nothing` | `auto` (default) | A converged action plan both models endorse; no existing file is changed: the agreed plan lands in a new position file |
-| `Ask Codex for a second opinion on this architecture doc` | `auto` (default) | An opinion-only review: Codex's objections, Claude's rulings, and a proposed revision as a diff; your file is not changed |
-| `Interactive, max 3 rounds: debate my caching strategy with Codex` | `interactive` (named explicitly) | You veto or sharpen Claude's rebuttals each round, capped at 3 rounds; no existing file is changed, the agreed outcome is written to a new position file |
-| `Debate with Codex whether we should adopt TDD, effort xhigh` | `auto` (default) | A pure topic debate ending in a jointly held position, delivered as a new position file; no existing file is changed; the named effort is forwarded to Codex |
-| `Have Codex explore this repo and challenge our service boundaries` | `auto`, advisory | Codex reads the codebase itself and argues from `file:line` citations; the debate converges on a position file; opinion outcome, no code changed |
-| ``Binding: debate `docs/api-policy.md` with Codex; the team will rely on the result`` | `auto`, binding (named) | The document is pinned and versioned each round; the final report anchors the agreement to the exact agreed version and states where the record is kept |
-| `Review my refactoring branch with Codex and gate the merge on a binding agreement` | `auto`, binding (implied by "gate the merge") | Codex explores the base once, then debates each revision as a diff between commits; the final report names the exact commit range and any exclusions; if every point closes, it records an agreement covering that range (for excluded mechanical changes, only the listed claims about them), ready to cite in the PR, and otherwise it reports the unresolved blockers |
-| ``Assess `docs/incident-runbook.md` yourself first and write down your findings, then have Codex attack your assessment, debating to agreement; check in with me each round`` | `interactive` (implied by "check in with me each round"), pre-registered assessment | Claude writes its findings down before Codex speaks, then Codex attacks that assessment and fills the gaps; you approve every ruling before it is sent; the agreed assessment lands in a new position file, and the runbook itself is not changed |
-| ``You and Codex both review `src/billing/` for defects independently; lock in your findings blind, then cross-attack each other's lists and debate to a joint final list`` | `auto`, advisory, blind cross-attack | Two fully independent readings, locked in before either is revealed, then attacked against each other; the joint defect list lands in a new position file; opinion outcome, no code changed |
-| ``Binding: you and Codex both review `src/billing/` for defects independently; lock in your findings blind, then cross-attack to a joint list the team will rely on`` | `auto`, binding (named), blind cross-attack | Two fully independent readings, locked in before either is revealed, then attacked against each other; the joint defect list lands in a new position file, and the agreement names the exact reviewed versions it covers |
-| ``Have Codex interrogate `docs/data-retention.md`: attack it with the questions it fails to answer, and debate the gaps until you agree`` | `auto` (default), Socratic interrogation | Codex's objections are the questions the document leaves unanswered; answers that survive the attack are written into the file round by round, and questions still open at the end are reported unresolved |
-| `We decided to adopt event sourcing for the order service. Have Codex play devil's advocate against that decision; only interrupt me if you two get stuck` | `deadlock` (implied), devil's advocate | Codex steelmans the rejected alternatives while Claude defends the decision, and ties come back to you; the joint verdict — the decision stands with residual risks named, or should be revisited — lands in a new position file |
-| ``Binding: debate `docs/api-policy.md` with Codex until you agree, then have a fresh Codex session attack the agreed version before you record it`` | `auto`, binding (named), fresh-eyes verdict | After convergence, a new Codex session with no stake in the debate's compromises attacks the agreed version; the recorded agreement covers only what survives that attack, anchored to the exact agreed version, with any still-open fresh objections reported unresolved |
+| ``Debate `specs/auth-design.md` with Codex until you agree`` | defaults | The spec, changed with the agreed revisions |
+| ``Debate `docs/orders-api.md` with Codex until you agree, and let me steer each round`` | `interactive` | The API design, changed only with rulings you approved |
+| ``mode: deadlock, model gpt-6.3-astra: iterate on `specs/payment-flow.md` with Codex until you both agree`` | `deadlock`, Codex model | The spec, changed; ties come to you |
+| ``Ask Codex for a second opinion on `docs/architecture.md` `` | defaults | Objections, rulings and a proposed revision as a diff; the file stays unchanged |
+| `Work out a migration plan from REST to gRPC with Codex; save it in a new file and leave existing files unchanged` | defaults | The agreed plan in a position file |
+| `Interactive, max 3 rounds, effort xhigh: debate my caching strategy with Codex` | `interactive`, 3 rounds, Codex effort | The agreed strategy in a position file |
+| `We decided to adopt event sourcing for the order service. Have Codex play devil's advocate; you defend the decision. Debate to a joint verdict with the remaining risks; only interrupt me if you two get stuck` | `deadlock`, devil's advocate | A joint verdict with the remaining risks in a position file |
 
-## Watching a debate live in [Herdr](https://herdr.dev/)
+## Code and operations
 
-If your session runs inside Herdr, a terminal multiplexer for coding agents, you can watch a debate live instead of relying on the per-round status lines alone: every prompt and reply lands in the debate's transcript directory as it is written, and a Herdr pane can follow those files. No shell commands are needed on your side; ask in plain words, the agent's own Herdr skill handles the pane control, and the agent running the debate already knows the transcript directory from its own session (the final report names it too). For these prompts to work properly, the [Herdr agent skill](https://herdr.dev/docs/agent-skill/) must be installed.
+| You say | Selects | You get |
+| --- | --- | --- |
+| `Have Codex explore this repo and challenge our service boundaries` | defaults | A position file, based on claims that Codex backs with `file:line`; no code is changed |
+| ``Assess `docs/incident-runbook.md` yourself first and write down your findings, then have Codex attack your assessment, debating to agreement; check in with me each round`` | `interactive`, pre-registered assessment | The agreed assessment in a position file; the runbook stays unchanged |
+| ``Binding: you and Codex both review `src/billing/` for defects independently; lock in your findings blind, then cross-attack to a joint list the team will rely on`` | binding ([experimental](../README.md#rigor-advisory-or-binding) if Codex explores the repository), blind cross-attack | The joint defect list in a position file, with the exact versions it covers |
 
-| You say | What you get |
-| --- | --- |
-| ``Debate `specs/auth-design.md` with Codex; show the debate trail in a pane on the right`` | A pane beside the session streams each prompt and reply as its file is written |
-| `Show the running debate in a bottom pane` | The trail pane attaches to a debate already in progress |
-| `The debate is done, close the trail pane` | The pane is removed; the transcripts stay in the debate directory until you have them deleted |
+## Agreements you will rely on
 
-One detail worth passing along if a trail pane stays empty (it is a hint for the agent's Herdr skill to act on, not a command for you to run): the viewer should follow the round files by explicit names up to the round cap (`tail -n +1 -F r1.prompt.md r1.reply.md r2.prompt.md r2.reply.md ...`), because `tail -F` waits for files that don't exist yet, while a shell glob would never match them. The round files are not always the whole trail: corrective retries and binding exploration write extra reply files with fresh names of their own, which an explicit list misses unless the agent adds them.
+| You say | Selects | You get |
+| --- | --- | --- |
+| ``Binding: debate `docs/api-policy.md` with Codex until you agree; the team will rely on the result`` | binding | The policy, changed with the agreed revisions, and an agreement on its exact final version |
+| ``Binding: debate `docs/api-policy.md` with Codex until you agree, then have a fresh Codex session attack the agreed version before you record it`` | binding, fresh-eyes verdict | As above, but checked by a new session. If its findings change the policy, the new version needs its own agreement |
+| `Review my refactoring branch with Codex and gate the merge on a binding agreement` | binding ([experimental](../README.md#rigor-advisory-or-binding)) | An agreement on an exact commit range. For mechanical changes that are too large to review, it covers only the claims listed about them |
+
+## Watching a debate live in Herdr
+
+If Claude Code runs inside [Herdr](https://herdr.dev/), a terminal multiplexer for coding agents, a second pane can show each prompt and reply as soon as it is written. Install the [Herdr agent skill](https://herdr.dev/docs/agent-skill/), then ask:
+
+- ``Debate `specs/auth-design.md` with Codex; show the debate trail in a pane on the right``
+- `Show the running debate in a bottom pane`
+- `The debate is done, close the trail pane`
+
+If the pane stays empty, tell the agent to follow the files by name up to the round cap (`tail -n +1 -F r1.prompt.md r1.reply.md r2.prompt.md …`): `tail -F` waits for files that do not exist yet, a `*` pattern does not. Retries and repository exploration write files with other names, which the agent has to add.
