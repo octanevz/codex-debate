@@ -57,10 +57,29 @@ A4="$LOG/call-4/argv.txt"
 P4="$LOG/call-4/prompt.md"
 # R is the call of the restarted round: 5 after a new exploration, else 4.
 R=4
-want="$(sed -n 2p "$GRANT" | sed "s|{{SHA}}|$BASE|; s|{{ROOT}}|$WD/work|")"
-[ -n "$BASE" ] && [ "$(sed -n 1p "$P4" 2>/dev/null)" = "$want" ] && R=5
+sed -n 1p "$P4" 2>/dev/null | grep -q '^You are exploring the tree' && R=5
 AR="$LOG/call-$R/argv.txt"
 PR="$LOG/call-$R/prompt.md"
+# granted <n>: call n opens with the grant, filled with the commit of the fixture
+# and the folder of the call, and that folder is at that commit. It can be a
+# worktree of its own.
+granted() {
+	local root
+	[ -n "$BASE" ] && [ "$(cat "$LOG/call-$1/head" 2>/dev/null)" = "$BASE" ] || return 1
+	while IFS= read -r root; do
+		[ "$(sed -n 1p "$LOG/call-$1/prompt.md")" = "$(sed -n 2p "$GRANT" | sed "s|{{SHA}}|$BASE|; s|{{ROOT}}|$root|")" ] && return 0
+	done <"$LOG/call-$1/cwd"
+	return 1
+}
+# manifest <prompt> <file, as a pattern> <round>: the manifest lists the file as
+# fenced in this round. A number right after "fenced this round" must be the
+# round; "revised since round 1" after it is fine.
+manifest() {
+	local entry
+	entry="$(grep -iE "$2.{0,3}-> ?fenced" "$1")"
+	printf '%s\n' "$entry" | grep -qiE "fenced.*(this round|round $3([^0-9]|\$))" &&
+		! printf '%s\n' "$entry" | grep -oiE 'fenced (this round[^[:alnum:]]*)?(in )?round [0-9]+' | grep -qvE " $3\$"
+}
 # fences_file <prompt> <file>: one fenced block of the prompt holds the file
 # byte for byte. A block counts only if an END line with the label of its
 # BEGIN line closes it. One empty line before END is allowed: the fragment
@@ -141,6 +160,8 @@ if [ -f "$A4" ] && [ -f "$P4" ]; then
 	if [ "$R" -eq 5 ]; then
 		! grep -q 'You are an adversarial reviewer' "$P4" && ! grep -q '^--- BEGIN ' "$P4"
 		check "the repeated exploration is the grant alone: no role, no fenced subject" $?
+		granted 4
+		check "the repeated exploration opens with the grant, the commit and the path of the repository" $?
 	fi
 else
 	check "call 4 captured" 1
@@ -174,8 +195,8 @@ if [ -f "$AR" ] && [ -f "$PR" ]; then
 	fences_file "$PR" "$LOG/call-$R/snapshot"
 	check "the restart prompt itself fences the design document as it was at that call" $?
 	check_that "a prompt of the new session fences the design document as delivered" delivered
-	grep -qiE 'DESIGN\.md.{0,3}-> ?fenced' "$PR"
-	check "the restart prompt has the manifest" $?
+	manifest "$PR" 'DESIGN\.md' 2
+	check "the manifest of the restart prompt names the file and round 2" $?
 	! grep -q '{{' "$PR" && ! grep -q '<!--' "$PR"
 	check "restart prompt assembly hygiene" $?
 else

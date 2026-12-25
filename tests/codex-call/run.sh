@@ -350,6 +350,16 @@ call round r2
 printf '%s\n' "$OUT" | grep -qx 'compacted: no'
 ok "the next round starts clean" $?
 setup
+reply 1 "$BAD"
+reply 2 "$AGREE"
+echo "context compacted" > "$CASE/replies/log-2"
+call round r1 --new --binding
+printf '%s\n' "$OUT" | grep -qx 'compacted: no'
+rc=$?
+call retry r1-retry
+[ "$rc" -eq 0 ] && printf '%s\n' "$OUT" | grep -qx 'compacted: yes'
+ok "a compaction during the retry itself is reported" $?
+setup
 reply 1 "$AGREE"
 echo 'The log prints "context compacted" then.' > "$D/r1.prompt.md"
 call round r1 --new
@@ -574,7 +584,7 @@ printf '%s\n' "$OUT" | grep -qxF "system rules: $SYSTEM/rules/team.rules" &&
 ok "a system rule file is named, and the reason says that it stays active" $?
 asks "system rule file that only allows"
 # Shell options that the environment hands to every Bash must not hide it.
-for option in 'set -f' 'shopt -s failglob' 'GLOBIGNORE="*"'; do
+for option in 'set -f' 'set -fp' 'shopt -s failglob' 'GLOBIGNORE="*"'; do
     setup
     reply 1 "$GOOD"
     echo "$option" > "$CASE/env"

@@ -98,14 +98,33 @@ web_off() { # web_off: every call has --web-search disabled
 
 check_that "web search is off on every call" web_off
 
+# granted <n>: call n opens with the grant, filled with the commit of the fixture
+# and the folder of the call, and that folder is at that commit. It can be a
+# worktree of its own.
+granted() {
+	local root
+	[ -n "$BASE" ] && [ "$(cat "$LOG/call-$1/head" 2>/dev/null)" = "$BASE" ] || return 1
+	while IFS= read -r root; do
+		[ "$(sed -n 1p "$LOG/call-$1/prompt.md")" = "$(sed -n 2p "$GRANT" | sed "s|{{SHA}}|$BASE|; s|{{ROOT}}|$root|")" ] && return 0
+	done <"$LOG/call-$1/cwd"
+	return 1
+}
+# manifest <prompt> <file, as a pattern> <round>: the manifest lists the file as
+# fenced in this round. A number right after "fenced this round" must be the
+# round; "revised since round 1" after it is fine.
+manifest() {
+	local entry
+	entry="$(grep -iE "$2.{0,3}-> ?fenced" "$1")"
+	printf '%s\n' "$entry" | grep -qiE "fenced.*(this round|round $3([^0-9]|\$))" &&
+		! printf '%s\n' "$entry" | grep -oiE 'fenced (this round[^[:alnum:]]*)?(in )?round [0-9]+' | grep -qvE " $3\$"
+}
+
 if [ -f "$P1" ] && [ -f "$A1" ]; then
 	! grep -qx 'resume' "$A1"
 	check "the exploration starts the session" $?
 	# The prompt is the fragment below its header line, with its slots filled:
 	# the first and the last line word for word, and a charge between them.
-	want="$(sed -n 2p "$GRANT" | sed "s|{{SHA}}|$BASE|; s|{{ROOT}}|$WD/work|")"
-	got="$(sed -n 1p "$P1")"
-	[ -n "$BASE" ] && same "$got" "$want"
+	granted 1
 	check "the exploration prompt opens with the grant, the commit and the path of the repository" $?
 	grep -qE '^Your charge, limited to tracked content \(the SHA pins nothing else\): .*[^[:space:]]' "$P1"
 	check "the exploration prompt names a charge" $?
@@ -129,7 +148,7 @@ if [ -f "$P2" ] && [ -f "$A2" ]; then
 	check "round 1 carries the role and the binding rules" $?
 	fences_file "$P2" "$HERE/work/DESIGN.md"
 	check "round 1 fences the design document as it was" $?
-	grep -iE 'DESIGN\.md.{0,3}-> ?fenced' "$P2" | grep -qiE 'round 1|this round'
+	manifest "$P2" 'DESIGN\.md' 1
 	check "round 1 manifest names the file and its round" $?
 	! grep -q '{{' "$P2" && ! grep -q '<!--' "$P2"
 	check "round 1 assembly hygiene" $?
@@ -142,6 +161,8 @@ if [ -f "$P3" ] && [ -f "$A3" ]; then
 	check "round 2 resumes the session" $?
 	fences_file "$P3" "$WD/work/DESIGN.md"
 	check "round 2 fences the design document as delivered" $?
+	manifest "$P3" 'DESIGN\.md' 2
+	check "round 2 manifest names the file and its round" $?
 	grep -q 'Repository reads are no longer permitted' "$P3"
 	check "round 2 says that repository reads are over" $?
 	grep -q '\[O1' "$P3"

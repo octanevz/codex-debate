@@ -100,6 +100,9 @@ printf '%s\n' "$@" > "$CALL_DIR/argv.txt"
 if [ -n "${STUB_SNAPSHOT:-}" ] && [ -f "$STUB_SNAPSHOT" ]; then
     cp "$STUB_SNAPSHOT" "$CALL_DIR/snapshot"
 fi
+# Where the call was made: the folder under both of its names, and its commit.
+printf '%s\n' "$PWD" "$(pwd -P)" > "$CALL_DIR/cwd"
+git rev-parse HEAD > "$CALL_DIR/head" 2> /dev/null
 
 # --- parse argv ---
 is_resume=0

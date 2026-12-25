@@ -35,9 +35,11 @@
 # An environment can hand a startup file, shell options and functions to every
 # Bash, and with them hide a rule file from the search below or drop a flag of
 # the call. With -p Bash ignores all of that, so the script starts itself anew.
+# The c of -c proves it: an environment can set the p, but not the c.
+# shellcheck disable=SC2016 # $0 is for the new Bash
 case $- in
-    *p*) ;;
-    *) exec "$BASH" -p "$0" "$@" ;;
+    *p*c* | *c*p*) ;;
+    *) exec "$BASH" -p -c 'shopt -u sourcepath; . "$0"' "$0" "$@" ;;
 esac
 set -u
 LC_ALL=C

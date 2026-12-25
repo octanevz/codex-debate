@@ -111,6 +111,10 @@ fi
 if [ -f "$P2" ]; then
 	grep -q '\[O1' "$P2"
 	check "round 2 opens with O-ID ledger" $?
+	# Codex raised two points, the second one about the locked line. A merged
+	# point names both IDs.
+	points="$(sed '/State any remaining or new objections/,$d' "$P2" | grep -E '\[O[0-9]+[^]]*:' | grep -oE 'O[0-9]+' | sort -u | wc -l)"
+	check_that "the ledger rules on both points (IDs: $((points)))" [ "$points" -ge 2 ]
 	grep -q 'State any remaining or new objections, or agree.' "$P2"
 	check "round 2 carries rules footer" $?
 	grep -q 'Still ADVISORY' "$P2"
