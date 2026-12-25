@@ -3,7 +3,7 @@
   "name": "codex-debate",
   "displayName": "Codex Debate",
   "description": "Second opinions: iterative adversarial debates between Claude and Codex over any subject, from specs, designs, and code to non-technical positions, ending in genuine agreement or a documented dispute",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": {
     "name": "octanevz",
     "email": "octanevz@gmx.net"

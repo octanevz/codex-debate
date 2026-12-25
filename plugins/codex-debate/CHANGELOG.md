@@ -1,5 +1,30 @@
 # Release Notes
 
+## v0.2.0 - codex-debate: closed two write paths, tuned for current models
+
+Requires Codex CLI 0.180.0 or later.
+
+### Security
+
+v0.1.0 could let Codex write files although its sandbox was reported as `read-only`. Update if either case applies to you:
+
+- **Automatic approval review** is enabled in your Codex configuration. Since Codex 0.174, `codex exec` follows the configured approval policy, so an approved command could leave the sandbox.
+- **An `allow` rule** exists in your Codex command rules (`.rules` files in `~/.codex/rules` or a project's `.codex/rules`). A command that matches such a rule skips the sandbox, even with approvals off.
+
+Both are closed: every call now turns approvals off and ignores user and project command rules. Codex can only ignore all of them or none, so the skill looks for rules that forbid a command or ask first; if it finds any, Claude shows them and asks you before the debate starts.
+
+### Highlights
+
+- **One script makes every Codex call.** `scripts/codex-call.sh` (Bash 3.2 or later, no extra dependencies) fixes the read-only flags, accepts no others, and checks exit code, run header and session on every call, and the verdict on every debate round. The debate stops if Codex reports anything but the required settings.
+- **Tuned for Claude Opus 5.6 / Fable 5.2 and GPT-6.3 Astra.** Skill text and prompts are shorter and say each rule once. On Opus 5.6 the per-round status line could stay hidden; it is now sent as its own message.
+- **Clearer agreement.** Codex may agree only when it has no material objection left and needs no more evidence. In binding debates, an agreement no longer counts if Codex compacted its session while files were listed only as unchanged.
+- **Binding debates turn web search off**, and Codex no longer reads saved memories in any debate.
+- **Current CLI options.** `--effort` replaces the deprecated `-c model_reasoning_effort`; the fixed list of effort levels is gone, since levels depend on the model.
+- **Documentation.** The README states which models the skill is designed for and when to use it. Examples moved to `docs/`, split into technical and non-technical.
+- **Tests.** The Codex stub now derives its reported settings from the flags it receives; before, it always reported safe values. New: free tests for the script (in CI), the scenarios `unsafe-header` and `restrictive-rules`, and live checks that Codex is denied writes in both cases above. Scenarios run on Opus by default.
+
+**Full changelog:** <https://github.com/octanevz/codex-debate/compare/codex-debate--v0.1.0...codex-debate--v0.2.0>
+
 ## v0.1.0 - codex-debate: adversarial Claude-vs-Codex debates
 
 First release of the codex-debate plugin, shipping the `codex-debate` skill: an iterative adversarial debate between Claude (leading agent) and the headless Codex CLI over any subject (specs, designs, plans, code, security reviews, or non-technical positions), running until both converge or a round cap is reached.

@@ -7,7 +7,8 @@ Layout: the repository root is the marketplace (`.claude-plugin/marketplace.json
 ## Editing and testing skills
 
 - When editing a skill that has a compliance suite under `tests/<name>/`, run the relevant scenarios before committing (each scenario run costs one headless Claude session); CONTRIBUTING.md documents usage. The suites load the skill via a `~/.claude/skills` symlink into `plugins/<plugin>/skills/<name>/`.
-- Some suites include a live check against a real external CLI (currently `tests/codex-debate/live-contract.sh`, covering the three fragments it assembles from the skill's `references/prompts/`: `role-and-rules.md`, `advisory-inline-extras.md`, and `fenced-subject.md`). Run a live check after changing what it covers or upgrading the CLI it calls, not routinely.
+- After changing `scripts/codex-call.sh`, run `tests/codex-call/run.sh` (free, in CI). The script must work in Bash 3.2 (macOS) and use only standard tools.
+- Some suites include a live check against a real external CLI (currently `tests/codex-debate/live-contract.sh`, covering `scripts/codex-call.sh` and the fragments `role-and-rules.md`, `advisory-inline-extras.md`, `fenced-subject.md`, and `rules-footer.md`). Run a live check after changing what it covers or upgrading the CLI it calls, not routinely.
 - After changing a skill's frontmatter `description`, run the triggering suite (`tests/skill-triggering/run.sh`; costs API calls, not in CI): compliance suites exercise behavior after invocation, not routing. (Adopt `claude plugin eval` for this once it leaves early access.)
 - After changing manifests or the repository layout, run the install smoke test: `tests/plugin-install/smoke.sh`.
 - Recorded RED baselines under `tests/<name>/baselines/` are historical evidence; do not re-run or overwrite them casually.
@@ -25,6 +26,9 @@ git ls-files '*.sh' 'tests/*/bin/*' | xargs shellcheck
 # report formatting diffs; fix with: shfmt -w <files>
 shfmt -d .
 
+# call script
+tests/codex-call/run.sh
+
 # markdown
 markdownlint-cli2 "**/*.md"
 
@@ -35,7 +39,7 @@ claude plugin validate plugins/codex-debate --strict
 
 Notes:
 
-- `shfmt` reads its settings (indent, case indent, redirect spacing) from the repository root `.editorconfig`, so running from the root works; run it without style flags. The pinned style covers each suite's top-level scripts and `bin/codex`; nested `scenarios/*/checks.sh` stay on shfmt's default style.
+- `shfmt` reads its settings (indent, case indent, redirect spacing) from the repository root `.editorconfig`, so running from the root works; run it without style flags. The pinned style covers shipped skill scripts, each suite's top-level scripts and `bin/codex`; nested `scenarios/*/checks.sh` stay on shfmt's default style.
 - Markdown lint config is layered: the root `.markdownlint.jsonc` plus nested ones that exempt prompt/fixture payload files (delivered verbatim to agents, not documents) from document-shape rules. Always lint from the repository root; from a subdirectory, config discovery stops at the working directory and produces spurious findings.
 - CI pins its tool versions (shfmt, markdownlint-cli2, Claude Code CLI), which may differ from what is installed locally; when local and CI results disagree, the versions pinned in `.github/workflows/ci.yml` are the authority.
 

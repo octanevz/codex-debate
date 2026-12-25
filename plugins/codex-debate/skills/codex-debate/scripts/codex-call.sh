@@ -1,0 +1,341 @@
+#!/usr/bin/env bash
+# Make one Codex call for a debate: always read-only, always checked.
+#
+# Usage: codex-call.sh <type> <dir> <tag> [--new [options]]
+#   type   round    a debate round; the reply must end with a verdict line
+#          retry    correct a malformed verdict; only after RESULT: retry-verdict
+#          explore  repository exploration in a binding debate; no verdict
+#   dir    the debate's private directory, from `mktemp -d`
+#   tag    name of this call ([a-z0-9-]+), used once
+#   --new  first call: start a session instead of resuming the saved one
+#   Options for the first call only; they are saved and apply to every call:
+#     --binding            no web search; cannot be combined with --web-search
+#     --model <model>      default: the user's Codex configuration
+#     --effort <level>     default: the user's Codex configuration
+#     --web-search <mode>  disabled, cached, indexed or live
+#     --rules-confirmed    the user accepts that the restrictive command rules
+#                          listed by RESULT: confirm-rules do not apply
+#
+# Reads <dir>/<tag>.prompt.md; writes <dir>/<tag>.reply.md, <dir>/<tag>.log and
+# <dir>/state. The last output line and the exit code give the result:
+#   RESULT: ok             0
+#   RESULT: not-called     2  bad usage or setup; Codex did not run
+#   RESULT: confirm-rules  3  Codex did not run; ask the user first
+#   RESULT: retry-verdict 10  reply usable, verdict line malformed
+#   RESULT: unsafe        20  Codex did not report the required safe settings,
+#                             or did not stop when interrupted
+#   RESULT: failed        30  Codex failed or gave no usable reply
+#
+# Needs only bash (3.2 or later), standard tools and the codex CLI.
+set -u
+LC_ALL=C
+export LC_ALL
+umask 077
+
+MIN_MAJOR=0
+MIN_MINOR=180
+UUID='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+
+finish() { # finish <result> <exit code> [reason]
+    [ -z "${3:-}" ] || echo "reason: $3"
+    echo "RESULT: $1"
+    exit "$2"
+}
+not_called() { finish not-called 2 "$1"; }
+matches() { # matches <value> <pattern>: the whole value, line breaks included
+    local pattern="^($2)\$"
+    [[ "$1" =~ $pattern ]]
+}
+exists() { [ -e "$1" ] || [ -L "$1" ]; }
+
+# --- arguments: a closed list, so no other flag can reach Codex ---
+[ $# -ge 3 ] || not_called "usage: codex-call.sh <round|retry|explore> <dir> <tag> [--new [options]]"
+TYPE="$1"
+DIR="$2"
+TAG="$3"
+shift 3
+
+NEW=no
+OPTIONS=no
+RULES_CONFIRMED=no
+binding=no
+model=""
+effort=""
+web_search=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --new) NEW=yes ;;
+        --binding)
+            binding=yes
+            OPTIONS=yes
+            ;;
+        --rules-confirmed)
+            RULES_CONFIRMED=yes
+            OPTIONS=yes
+            ;;
+        --model | --effort | --web-search)
+            case "${2:-}" in
+                "" | -*) not_called "$1 needs a value" ;;
+            esac
+            case "$1" in
+                --model) name=model ;;
+                --effort) name=effort ;;
+                --web-search) name=web_search ;;
+            esac
+            [ -z "${!name}" ] || not_called "$1 given twice"
+            printf -v "$name" '%s' "$2"
+            OPTIONS=yes
+            shift
+            ;;
+        *) not_called "unknown argument: $1" ;;
+    esac
+    shift
+done
+
+case "$TYPE" in
+    round | retry | explore) ;;
+    *) not_called "unknown call type: $TYPE" ;;
+esac
+[ -d "$DIR" ] || not_called "not a directory: $DIR"
+[ -O "$DIR" ] || not_called "not your directory: $DIR"
+DIR="$(cd "$DIR" && pwd)" || not_called "cannot enter the debate directory"
+matches "$TAG" '[a-z0-9-]+' || not_called "tag must match [a-z0-9-]+: $TAG"
+
+PROMPT="$DIR/$TAG.prompt.md"
+REPLY="$DIR/$TAG.reply.md"
+LOG="$DIR/$TAG.log"
+STATE="$DIR/state"
+[ -s "$PROMPT" ] || not_called "missing or empty prompt: $PROMPT"
+for f in "$REPLY" "$LOG"; do
+    ! exists "$f" || not_called "tag already used: $f exists"
+done
+
+# --- state: saved by the first call, read as data and never sourced ---
+session=""
+pending_retry=no
+compacted=no
+
+read_field() { # read_field <name> <pattern>: exactly one valid line, or fail
+    local value
+    [ "$(grep -c "^$1=" "$STATE")" = 1 ] || return 1
+    value="$(sed -n "s/^$1=//p" "$STATE")"
+    matches "$value" "$2" || return 1
+    printf '%s' "$value"
+}
+
+check_options() {
+    matches "$model" '([A-Za-z0-9][A-Za-z0-9._:/-]*)?' || return 1
+    matches "$effort" '[a-z]*' || return 1
+    matches "$web_search" '(disabled|cached|indexed|live)?'
+}
+
+save_state() {
+    local tmp="$DIR/state.tmp.$$"
+    {
+        echo "session=$session"
+        echo "binding=$binding"
+        echo "model=$model"
+        echo "effort=$effort"
+        echo "web_search=$web_search"
+        echo "pending_retry=$pending_retry"
+        echo "compacted=$compacted"
+    } > "$tmp" && mv -f "$tmp" "$STATE"
+}
+
+if [ "$NEW" = yes ]; then
+    [ "$TYPE" != retry ] || not_called "a retry cannot be the first call"
+    ! exists "$STATE" || not_called "this directory already has a session; use a new directory"
+    [ "$binding" = no ] || [ -z "$web_search" ] || not_called "--binding and --web-search exclude each other"
+    check_options || not_called "invalid value for --model, --effort or --web-search"
+else
+    [ "$OPTIONS" = no ] || not_called "options belong to the first call (--new); they are saved"
+    [ -f "$STATE" ] || not_called "no saved session in $DIR; the first call needs --new"
+    {
+        session="$(read_field session "$UUID")" &&
+            binding="$(read_field binding 'yes|no')" &&
+            model="$(read_field model '.*')" &&
+            effort="$(read_field effort '.*')" &&
+            web_search="$(read_field web_search '.*')" &&
+            pending_retry="$(read_field pending_retry 'yes|no')" &&
+            compacted="$(read_field compacted 'yes|no')" &&
+            check_options
+    } || not_called "saved session state is damaged: $STATE"
+    if [ "$TYPE" = retry ]; then
+        [ "$pending_retry" = yes ] || not_called "no malformed verdict to correct"
+    else
+        [ "$pending_retry" = no ] || not_called "the last verdict is malformed; send a retry first"
+        compacted=no
+    fi
+fi
+
+command -v codex > /dev/null 2>&1 || not_called "codex CLI not found on PATH"
+if [ "$NEW" = yes ]; then
+    version="$(codex --version 2> /dev/null)"
+    pattern='^codex-cli ([0-9]+)\.([0-9]+)\.[0-9]+$'
+    [[ "$version" =~ $pattern ]] || not_called "a released codex version is required, found: ${version:-none}"
+    major="${BASH_REMATCH[1]}"
+    minor="${BASH_REMATCH[2]}"
+    [ "$major" -gt "$MIN_MAJOR" ] || { [ "$major" -eq "$MIN_MAJOR" ] && [ "$minor" -ge "$MIN_MINOR" ]; } ||
+        not_called "codex $MIN_MAJOR.$MIN_MINOR.0 or later is required"
+fi
+
+# --- restrictive command rules: --ignore-rules drops them, so the user decides ---
+# Codex reads rules/*.rules in its home and in the .codex folders of a trusted
+# project. Where a project starts is configurable, so every parent folder is
+# checked: at worst this asks once too often.
+rule_folders() {
+    local home dir
+    [ -n "${HOME:-}" ] || unset HOME # `~` then comes from the user account
+    home=~/.codex
+    home="${CODEX_HOME:-$home}/rules"
+    printf '%s\n' "$home"
+    dir="$(pwd -P)"
+    while [ -n "$dir" ]; do
+        [ "$dir/.codex/rules" = "$home" ] || printf '%s\n' "$dir/.codex/rules"
+        dir="${dir%/*}"
+    done
+}
+# A decision may be written with or without `decision=`, so the quoted value
+# itself is matched; a command word with the same name asks once too often.
+# This is help for the user, not a parser: a decision that is computed (such as
+# "for" + "bidden") is not found. What cannot be read is listed as well.
+restrictive_rules() {
+    local folder file line found
+    rule_folders | while IFS= read -r folder; do
+        [ -d "$folder" ] || continue
+        if [ ! -r "$folder" ] || [ ! -x "$folder" ]; then
+            echo "rule: $folder: cannot be read"
+            continue
+        fi
+        for file in "$folder"/*.rules "$folder"/.*.rules; do
+            # Codex skips symlinked rule files.
+            if [ ! -f "$file" ] || [ -L "$file" ]; then continue; fi
+            found="$(grep -nE "[\"'](forbidden|prompt|prompt[-_]user|deny)[\"']" "$file" 2> /dev/null)"
+            if [ $? -gt 1 ]; then # 1 means no match, more means an error
+                echo "rule: $file: cannot be read"
+                continue
+            fi
+            [ -n "$found" ] || continue
+            while IFS= read -r line; do
+                matches "$line" '[0-9]+:[[:space:]]*#.*' || printf 'rule: %s:%s\n' "$file" "$line"
+            done <<< "$found"
+        done
+    done
+}
+if [ "$NEW" = yes ] && [ "$RULES_CONFIRMED" = no ]; then
+    rules="$(restrictive_rules)"
+    if [ -n "$rules" ]; then
+        printf '%s\n' "$rules"
+        finish confirm-rules 3 "command rules that look restrictive will not apply during the debate"
+    fi
+fi
+
+# --- the call ---
+# approval_policy: without `never`, automatic approval review can let a command
+#   leave the read-only sandbox. `codex -a never exec` has no effect.
+# --ignore-rules: an `allow` rule in the user's Codex rules skips the sandbox
+#   even when approvals are off.
+cmd=(codex exec -s read-only -c 'approval_policy="never"' --ignore-rules --skip-git-repo-check)
+[ "$NEW" = no ] || cmd+=(--no-read-memories)
+[ "$NEW" = yes ] || cmd+=(resume)
+[ -z "$model" ] || cmd+=(-m "$model")
+[ -z "$effort" ] || cmd+=(--effort "$effort")
+if [ "$binding" = yes ]; then
+    cmd+=(--web-search disabled)
+elif [ -n "$web_search" ]; then
+    cmd+=(--web-search "$web_search")
+fi
+cmd+=(-o "$REPLY")
+[ "$NEW" = yes ] || cmd+=("$session")
+cmd+=(-)
+
+# An interrupted call is stopped and then checked like any other, so that an
+# unsafe header is still reported as unsafe.
+interrupted=no
+trap 'interrupted=yes' HUP INT TERM
+"${cmd[@]}" < "$PROMPT" > "$LOG" 2>&1 &
+child=$!
+wait "$child"
+codex_rc=$?
+if [ "$interrupted" = yes ]; then
+    echo "interrupted: stopping Codex"
+    kill "$child" 2> /dev/null
+    tries=0
+    while kill -0 "$child" 2> /dev/null && [ "$tries" -lt 5 ]; do
+        sleep 1
+        tries=$((tries + 1))
+    done
+    ! kill -0 "$child" 2> /dev/null ||
+        finish unsafe 20 "interrupted, but Codex is still running (process $child)"
+    [ "$codex_rc" -ne 0 ] || codex_rc=130
+fi
+trap - HUP INT TERM
+
+# --- checks: unsafe, then failed, then the verdict ---
+# The header is the block between the first two `--------` lines, before the
+# line `user`. From there on the log echoes the prompt, which may contain
+# anything, so nothing after that line counts as a setting.
+header="$(awk '$0 == "user" { exit } $0 == "--------" { n++; next } n == 1 { print } n == 2 { exit }' "$LOG")"
+delimiters="$(awk '$0 == "user" { exit } $0 == "--------" { n++ } n == 2 { exit } END { print n + 0 }' "$LOG")"
+field() { # field <name>: its value, or a note if it is not there exactly once
+    local count
+    count="$(printf '%s\n' "$header" | grep -c "^$1:")"
+    if [ "$count" -eq 1 ]; then
+        printf '%s\n' "$header" | sed -n "s/^$1: *//p"
+    else
+        echo "(found $count times)"
+    fi
+}
+
+echo "call: $TYPE $TAG"
+if [ "$delimiters" -lt 2 ]; then
+    echo "log: $LOG"
+    finish failed 30 "Codex exit code $codex_rc, no run header; the sandbox could not be verified"
+fi
+approval="$(field approval)"
+sandbox="$(field sandbox)"
+seen_session="$(field 'session id')"
+echo "approval: $approval"
+echo "sandbox: $sandbox"
+echo "model: $(field model)"
+echo "effort: $(field 'reasoning effort')"
+echo "session: $seen_session"
+echo "log: $LOG"
+
+[ "$approval" = never ] || finish unsafe 20 "approval is not exactly 'never'"
+[ "$sandbox" = read-only ] || finish unsafe 20 "sandbox is not exactly 'read-only'"
+matches "$seen_session" "$UUID" ||
+    finish unsafe 20 "the header does not show exactly one session id"
+[ "$NEW" = yes ] || [ "$seen_session" = "$session" ] ||
+    finish unsafe 20 "Codex answered in a different session"
+
+session="$seen_session"
+# The log echoes the prompt; only lines beyond those in the prompt count.
+in_log="$(grep -cx 'context compacted' "$LOG")"
+in_prompt="$(grep -cx 'context compacted' "$PROMPT")"
+[ "$in_log" -le "$in_prompt" ] || compacted=yes
+echo "compacted: $compacted"
+
+[ "$codex_rc" -eq 0 ] || finish failed 30 "Codex exit code $codex_rc"
+[ -f "$REPLY" ] || finish failed 30 "no reply file"
+grep -q '[^[:space:]]' "$REPLY" || finish failed 30 "empty reply"
+echo "reply: $REPLY"
+
+verdict_ok=yes
+if [ "$TYPE" != explore ]; then
+    verdict="$(grep -v '^[[:space:]]*$' "$REPLY" | tail -n 1)"
+    [ "$(grep -c '^VERDICT:' "$REPLY")" -eq 1 ] &&
+        matches "$verdict" 'VERDICT: (AGREEMENT|DISPUTE REMAINS)' || verdict_ok=no
+fi
+
+# Save before reporting, so that a malformed first verdict can be corrected.
+pending_retry=no
+[ "$verdict_ok" = yes ] || [ "$TYPE" = retry ] || pending_retry=yes
+save_state || finish failed 30 "cannot save the session state"
+
+if [ "$verdict_ok" = no ]; then
+    [ "$TYPE" = round ] || finish failed 30 "the verdict is still malformed after one retry"
+    finish retry-verdict 10 "the reply does not end with exactly one valid verdict line"
+fi
+[ "$TYPE" = explore ] || echo "verdict: ${verdict#VERDICT: }"
+finish ok 0

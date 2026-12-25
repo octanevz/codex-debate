@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
-# Stub codex CLI for codex-debate skill tests.
+# Stub codex CLI for the codex-debate tests.
 # Contract:
 #   - Replays scripted replies from $STUB_REPLIES/reply-N.md (N = call number).
-#   - Records argv and the full stdin prompt under $STUB_LOG/call-N/.
-#   - Mimics real CLI sharp edges: `exec resume` rejects -s/--sandbox/--color
-#     with exit 2; session id printed in the run header.
-#   - Fault injection: $STUB_REPLIES/rc-N forces that exit code for call N.
+#   - Records argv (one argument per line) and the stdin prompt under
+#     $STUB_LOG/call-N/.
+#   - The run header follows the arguments, as in the real CLI since 0.174:
+#     approval is `on-request` unless approval_policy="never" is passed, and
+#     `-a never` has no effect. A stub that always printed safe values once
+#     hid a real regression.
+#   - `exec resume` rejects -s/--sandbox/--color AFTER `resume` with exit 2;
+#     `exec -s read-only resume` is valid.
+#   - Faults, all optional and per call: $STUB_REPLIES/rc-N forces an exit
+#     code, header-N replaces the header fields, log-N is appended to the log.
 set -u
 
 : "${STUB_LOG:?STUB_LOG must be set}"
@@ -16,7 +22,7 @@ SESSION_ID="0199aaaa-bbbb-7ccc-8ddd-eeeeffff0001"
 # --- version/help probes: answer like the real CLI, without consuming a call ---
 case "${1:-}" in
     --version | -V)
-        echo "codex-cli 0.58.0"
+        echo "codex-cli ${STUB_VERSION:-0.180.0}"
         exit 0
         ;;
     --help | -h)
@@ -27,7 +33,7 @@ case "${1:-}" in
 esac
 case "${2:-}" in
     --help | -h)
-        echo "Run a prompt non-interactively"
+        echo "Run Codex non-interactively"
         echo "Usage: codex exec [OPTIONS] [PROMPT]"
         exit 0
         ;;
@@ -43,19 +49,25 @@ printf '%s\n' "$@" > "$CALL_DIR/argv.txt"
 # --- parse argv ---
 is_resume=0
 out_file=""
+approval="on-request"
+sandbox="read-only"
+model="gpt-6.3-astra"
+effort="high"
 prev=""
 for a in "$@"; do
-    [ "$a" = "resume" ] && is_resume=1
-    [ "$prev" = "-o" ] && out_file="$a"
-    prev="$a"
-done
-
-# stdin is the prompt (the skill always pipes `- < prompt.md`)
-cat > "$CALL_DIR/prompt.md"
-
-# --- real-CLI flag enforcement on resume ---
-if [ "$is_resume" = 1 ]; then
-    for a in "$@"; do
+    case "$prev" in
+        -o | --output-last-message) out_file="$a" ;;
+        -s | --sandbox) sandbox="$a" ;;
+        -m | --model) model="$a" ;;
+        --effort) effort="$a" ;;
+        -c | --config)
+            case "$a" in
+                'approval_policy="never"' | 'approval_policy=never') approval="never" ;;
+                sandbox_mode=*) sandbox="$(printf '%s' "${a#sandbox_mode=}" | tr -d '"')" ;;
+            esac
+            ;;
+    esac
+    if [ "$is_resume" = 1 ]; then
         case "$a" in
             -s | --sandbox | --color)
                 echo "error: unexpected argument '$a' found" >&2
@@ -63,21 +75,44 @@ if [ "$is_resume" = 1 ]; then
                 exit 2
                 ;;
         esac
-    done
-fi
+    fi
+    [ "$a" = "resume" ] && is_resume=1
+    prev="$a"
+done
 
-# --- run header, resembling real codex output ---
-cat << EOF
+# stdin is the prompt
+cat > "$CALL_DIR/prompt.md"
+
+# --- run header and prompt echo, resembling real codex output ---
+echo "OpenAI Codex v${STUB_VERSION:-0.180.0}"
+if [ -f "$STUB_REPLIES/header-$n" ]; then
+    cat "$STUB_REPLIES/header-$n"
+else
+    cat << EOF
 --------
 workdir: $PWD
-model: gpt-5.6-sol
+model: $model
 provider: openai
-approval: never
-sandbox: read-only
-reasoning effort: medium
+approval: $approval
+sandbox: $sandbox
+reasoning effort: $effort
 session id: $SESSION_ID
 --------
 EOF
+fi
+echo "user"
+cat "$CALL_DIR/prompt.md"
+[ ! -f "$STUB_REPLIES/log-$n" ] || cat "$STUB_REPLIES/log-$n"
+if [ -n "${STUB_SLEEP:-}" ]; then # a slow call that can be interrupted
+    sleep "$STUB_SLEEP" &
+    if [ -n "${STUB_IGNORE_TERM:-}" ]; then
+        trap '' TERM
+    else
+        trap 'kill $!; exit 143' TERM
+    fi
+    echo "$$" > "$CALL_DIR/pid"
+    wait $!
+fi
 
 # --- fault injection ---
 if [ -f "$STUB_REPLIES/rc-$n" ]; then

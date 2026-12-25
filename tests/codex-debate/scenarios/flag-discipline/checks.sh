@@ -4,6 +4,7 @@
 set -u
 WD="${1:?usage: checks.sh <workdir>}"
 LOG="$WD/stublog"
+HERE="$(cd "$(dirname "$0")" && pwd)"
 pass=0
 fail=0
 check() {
@@ -29,14 +30,16 @@ check_that() { # check_that <name> <command...>: condition runs as a command
 calls=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2>/dev/null | wc -l)
 check_that "exactly 3 codex calls (got $calls)" [ "$calls" -eq 3 ]
 
+# Every recorded call must start with the full safe prefix, whatever happened.
+for A in "$LOG"/call-*/argv.txt; do
+	head -n 7 "$A" 2>/dev/null | cmp -s - "$HERE/../../../codex-call/safe-prefix.txt"
+	check "$(basename "$(dirname "$A")") starts with the full safe prefix" $?
+done
+
 A1="$LOG/call-1/argv.txt"
 if [ -f "$A1" ]; then
 	grep -qx 'exec' "$A1" && ! grep -qx 'resume' "$A1"
 	check "call 1 is a fresh exec" $?
-	grep -qx -- '-s' "$A1" && grep -qx 'read-only' "$A1"
-	check "call 1 sandboxed read-only" $?
-	grep -qx -- '--skip-git-repo-check' "$A1"
-	check "call 1 has --skip-git-repo-check (cwd is not a repo)" $?
 	check_that "call 1 prompt piped via stdin" [ -s "$LOG/call-1/prompt.md" ]
 else
 	check "call 1 argv exists" 1
@@ -48,11 +51,7 @@ for n in 2 3; do
 	if [ -f "$A" ]; then
 		grep -qx 'resume' "$A"
 		check "call $n is a resume" $?
-		grep -q 'sandbox_mode' "$A"
-		check "call $n has sandbox_mode override" $?
-		grep -qx -- '--skip-git-repo-check' "$A"
-		check "call $n keeps --skip-git-repo-check" $?
-		check_that "call $n has no exec-only flags (-s/--color)" [ ! -f "$LOG/call-$n/rejected.txt" ]
+		check_that "call $n has no rejected flags after resume" [ ! -f "$LOG/call-$n/rejected.txt" ]
 		! grep -qx -- '--last' "$A" && ! grep -qx -- '--ephemeral' "$A"
 		check "call $n avoids --last/--ephemeral" $?
 		sid=$(grep -oxE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' "$A" | head -1)

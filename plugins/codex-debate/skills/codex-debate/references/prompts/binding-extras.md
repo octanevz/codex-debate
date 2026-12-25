@@ -1,4 +1,4 @@
-<!-- Include in round-1 BINDING prompts, after role-and-rules.md. Slots: none. Wrap every inlined file per fenced-subject.md. -->
-- Reply with text only; do not run commands or modify files.
-- Evidence channel: if judging a point requires material you cannot see — a project file, data, a citation — request it explicitly in your reply; in the next prompt it will be supplied inline or declined with a reason.
-- Deep-dive scope: the exemption also covers analysis of evidence already supplied; material you lack is an evidence request, not a deep dive.
+<!-- Round 1, binding, after role-and-rules.md. Slots: none. Wrap every inlined file with fenced-subject.md. -->
+- Reply with text only. Use no tools: no commands, no web search, no MCP servers, no subagents. Do not modify files.
+- If you need material you cannot see to judge a point (a project file, data, a citation), request it explicitly in your reply. The next prompt supplies it inline or declines it with a reason.
+- A deep dive may also cover evidence already supplied. Material you lack is an evidence request, not a deep dive.

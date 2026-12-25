@@ -1,10 +1,16 @@
-# Shell style for the test harnesses' top-level scripts and stubs; shfmt
+# Shell style for shipped scripts and the tests' top-level scripts and stubs; shfmt
 # reads these settings natively, so a plain `shfmt -w <file>` applies them
 # without flags. Nested scenario scripts (tests/*/scenarios/*/checks.sh)
 # deliberately stay on shfmt's default style, as they always have.
 root = true
 
 [tests/*/{*.sh,bin/codex}]
+indent_style = space
+indent_size = 4
+switch_case_indent = true
+space_redirects = true
+
+[plugins/*/skills/*/scripts/*.sh]
 indent_style = space
 indent_size = 4
 switch_case_indent = true

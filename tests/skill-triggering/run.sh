@@ -7,6 +7,8 @@
 # Usage: run.sh [case ...] [--reps N] [--model M]
 #   cases default to every directory under cases/; expectation is the case's
 #   `expect` file: "trigger" or "no-trigger".
+# An installed copy of the plugin is switched off for the test sessions, since
+# its name would match the marker below and hide a routing failure.
 # Routing is probabilistic, so each direction tolerates one contrary rep:
 # trigger passes at >= REPS-1 hits, no-trigger at <= 1 hit. Calibration: the
 # ungated description triggered delegation prompts at ~60% (3/5 recorded
@@ -52,6 +54,7 @@ for c in "${CASES[@]}"; do
         [ -d "$CDIR/work" ] && cp -r "$CDIR/work/." "$WD/"
         (cd "$WD" && claude -p "$(cat "$CDIR/prompt.md")" \
             --model "$MODEL" --allowedTools 'Skill,Read' \
+            --settings '{"enabledPlugins":{"codex-debate@octanevz":false}}' \
             > out.md 2> err.txt)
         slug=$(printf '%s' "$WD" | tr '/.' '--')
         if grep -rql "$SKILL_MARKER" "$HOME/.claude/projects/$slug/" 2> /dev/null; then

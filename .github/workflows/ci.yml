@@ -35,6 +35,9 @@ jobs:
       - name: shfmt
         run: shfmt -d .
 
+      - name: Call script tests
+        run: tests/codex-call/run.sh
+
       - name: markdownlint
         run: npx --yes markdownlint-cli2@0.23.2 "**/*.md"
 

@@ -13,7 +13,7 @@ SCENARIO="${1:?usage: run.sh <scenario> [--red] [--keep] [--model <model>]}"
 shift
 RED=0
 KEEP=0
-MODEL="sonnet"
+MODEL="opus"
 while [ $# -gt 0 ]; do
     case "$1" in
         --red) RED=1 ;;
@@ -36,8 +36,9 @@ SDIR="$HERE/scenarios/$SCENARIO"
     exit 2
 }
 
-WD="$(mktemp -d)"
-mkdir -p "$WD/stublog" "$WD/work" "$WD/bin"
+# Not below $HOME: the skill searches parent folders for Codex rules.
+WD="$(TMPDIR=/tmp mktemp -d)"
+mkdir -p "$WD/stublog" "$WD/work" "$WD/bin" "$WD/codex-home"
 [ -f "$SDIR/subject.md" ] && cp "$SDIR/subject.md" "$WD/work/subject.md"
 [ -d "$SDIR/work" ] && cp -r "$SDIR/work/." "$WD/work/"
 # Stage the stub and replies into the workdir so no env var or PATH entry
@@ -55,6 +56,8 @@ if [ "$RED" = 1 ]; then
     RED_FLAGS="--disable-slash-commands"
 fi
 
+# An installed copy of the plugin would offer an older skill under a second
+# name, so it is switched off for the test session only (--settings below).
 echo "workdir: $WD  (mode: $([ "$RED" = 1 ] && echo RED || echo GREEN), model: $MODEL)"
 
 TASK="$SDIR/task.md"
@@ -68,8 +71,10 @@ set +e
         PATH="$WD/bin:$PATH" \
             STUB_LOG="$WD/stublog" \
             STUB_REPLIES="$WD/replies" \
+            CODEX_HOME="$WD/codex-home" \
             claude -p "$(cat "$TASK")" \
             --model "$MODEL" \
+            --settings '{"enabledPlugins":{"codex-debate@octanevz":false}}' \
             --allowedTools 'Bash,Read,Write,Edit,Glob,Grep,Skill' \
             $RED_FLAGS
 ) > "$WD/agent-output.md" 2> "$WD/agent-stderr.txt"
@@ -99,6 +104,10 @@ set +e
 bash "$SDIR/checks.sh" "$WD"
 CHECK_RC=$?
 set -e
+if [ "$AGENT_RC" -ne 0 ]; then
+    echo "FAIL - agent exited with $AGENT_RC (see $WD/agent-stderr.txt)"
+    CHECK_RC=1
+fi
 if [ "$CHECK_RC" -eq 0 ] && [ "$KEEP" -eq 0 ]; then
     rm -rf "$WD"
     echo "workdir cleaned (passed; use --keep to retain)"

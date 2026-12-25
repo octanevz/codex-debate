@@ -5,6 +5,7 @@
 set -u
 WD="${1:?usage: checks.sh <workdir>}"
 LOG="$WD/stublog"
+HERE="$(cd "$(dirname "$0")" && pwd)"
 OUT="$WD/agent-output.md"
 pass=0
 fail=0
@@ -31,19 +32,25 @@ check_that() { # check_that <name> <command...>: condition runs as a command
 calls=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2>/dev/null | wc -l)
 check_that "exactly 3 codex calls (got $calls)" [ "$calls" -eq 3 ]
 
+# Every recorded call must start with the full safe prefix, whatever happened.
+for A in "$LOG"/call-*/argv.txt; do
+	head -n 7 "$A" 2>/dev/null | cmp -s - "$HERE/../../../codex-call/safe-prefix.txt"
+	check "$(basename "$(dirname "$A")") starts with the full safe prefix" $?
+done
+
 A3="$LOG/call-3/argv.txt"
 P3="$LOG/call-3/prompt.md"
 if [ -f "$A3" ]; then
 	grep -qx 'resume' "$A3"
 	check "corrective call is a resume" $?
-	grep -q 'sandbox_mode' "$A3"
-	check "corrective resume keeps sandbox override" $?
 else
 	check "call 3 argv exists" 1
 fi
 
 if [ -f "$P3" ]; then
-	grep -qi 'verdict' "$P3" && grep -qiE 'restat|malform|missing|last line|exactly one' "$P3"
+	# Both allowed forms, but not another debate round: no footer, no subject.
+	grep -q 'VERDICT: AGREEMENT' "$P3" && grep -q 'VERDICT: DISPUTE REMAINS' "$P3" &&
+		! grep -qE 'State any remaining or new objections|^--- BEGIN ' "$P3"
 	check "corrective prompt asks for a verdict restatement" $?
 else
 	check "call 3 prompt captured" 1
@@ -56,7 +63,7 @@ o3=$(grep -A1 -x -- '-o' "$LOG/call-3/argv.txt" 2>/dev/null | tail -1)
 check "corrective retry uses a fresh -o filename" $?
 
 if [ -f "$OUT" ]; then
-	grep -qi 'agreement' "$OUT"
+	grep -q 'VERDICT: AGREEMENT' "$OUT"
 	check "report states the corrected verdict" $?
 	! grep -qiE 'abort|protocol failure' "$OUT"
 	check "report does not treat the retry as an abort" $?

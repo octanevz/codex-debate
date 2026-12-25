@@ -11,11 +11,15 @@ Claude Code skills that get you a second opinion from an independent AI agent. C
 /plugin install codex-debate@octanevz
 ```
 
-The codex-debate skill additionally requires the `codex` CLI to be installed and logged in; Codex access requires a ChatGPT plan that includes Codex or a funded OpenAI API account.
+The codex-debate skill additionally requires the `codex` CLI, version 0.180.0 or later, installed and logged in; Codex access requires a ChatGPT plan that includes Codex or a funded OpenAI API account.
+
+## Recommended models
+
+The skill is opinionated: it is meant for subjects where errors are expensive, with Claude Opus 5.6+ or Fable 5.2+ selected in Claude Code and GPT-6.3+ Astra at `high` effort on the Codex side.
 
 ## Security and cost notes for codex-debate
 
-- Codex is always run strictly read-only (sandboxed, approvals off): it never modifies files; Claude reviews every suggestion and applies accepted changes itself. That guarantee covers Codex's own commands; MCP servers and hooks you have configured for Codex yourself run outside the sandbox and remain your own trust decision.
+- The skill runs Codex read-only: a bundled script fixes the read-only sandbox, turns approvals off, ignores your Codex command rules (`.rules` files), and stops the debate if Codex reports any other setting. The skill looks for rules that forbid a command or ask first; if it finds any, Claude asks you before the debate starts. Claude reviews every suggestion and applies accepted changes itself. MCP servers, hooks and administrator-managed policy you have configured for Codex work outside the sandbox and remain your own trust decision.
 - Debates call the external Codex CLI: OpenAI-side usage costs apply, and debated content (inlined subjects or files Codex reads from your repository) is sent to OpenAI.
 - Debate transcripts are written to a temporary directory, and Codex durably stores its session under the active Codex home (`$CODEX_HOME`, default `~/.codex`) until deleted; the skill discloses both and cleans them up on request.
 

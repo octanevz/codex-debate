@@ -1,0 +1,405 @@
+#!/usr/bin/env bash
+# Test scripts/codex-call.sh against the stub codex CLI. Free and fast: no
+# Claude session, no Codex call.
+# Usage: run.sh [path-to-bash]   (default: bash; pass a 3.2 binary to test it)
+set -u
+
+HERE="$(cd "$(dirname "$0")" && pwd)"
+CALL="$HERE/../../plugins/codex-debate/skills/codex-debate/scripts/codex-call.sh"
+BASH_BIN="${1:-bash}"
+# Not below $HOME: parent folders are searched for rules.
+ROOT="$(TMPDIR=/tmp mktemp -d)"
+trap 'rm -rf "$ROOT"' EXIT
+SID="0199aaaa-bbbb-7ccc-8ddd-eeeeffff0001"
+OTHER="0199aaaa-bbbb-7ccc-8ddd-eeeeffff0002"
+
+pass=0
+fail=0
+ok() { # ok <name> <condition exit code>
+    if [ "$2" -eq 0 ]; then
+        echo "ok   - $1"
+        pass=$((pass + 1))
+    else
+        echo "FAIL - $1"
+        fail=$((fail + 1))
+        printf '%s\n' "$OUT" | sed 's/^/       | /'
+    fi
+}
+
+setup() { # fresh debate directory, replies and stub log for one case
+    CASE="$(mktemp -d "$ROOT/case.XXXXXX")"
+    D="$CASE/debate"
+    mkdir "$D" "$CASE/bin" "$CASE/log" "$CASE/replies" "$CASE/codex-home" "$CASE/cwd"
+    # Never look at the real rules of whoever runs the tests.
+    export CODEX_HOME="$CASE/codex-home"
+    cd "$CASE/cwd" || exit 1
+    cp "$HERE/../codex-debate/bin/codex" "$CASE/bin/codex"
+    OUT=""
+    RC=0
+}
+reply() { printf '%b' "$2" > "$CASE/replies/reply-$1.md"; }
+header() { # header <n> <approval> <sandbox> <session> [extra line]
+    {
+        echo "--------"
+        echo "workdir: /tmp/$OTHER"
+        echo "model: gpt-6.3-astra"
+        echo "approval: $2"
+        echo "sandbox: $3"
+        [ -z "${5:-}" ] || echo "$5"
+        echo "session id: $4"
+        echo "--------"
+    } > "$CASE/replies/header-$1"
+}
+call() { # call <type> <tag> [args]: writes the prompt, runs the script
+    local type="$1" tag="$2"
+    shift 2
+    [ -e "$D/$tag.prompt.md" ] || echo "prompt $tag" > "$D/$tag.prompt.md"
+    OUT="$(PATH="$CASE/bin:$PATH" STUB_LOG="$CASE/log" STUB_REPLIES="$CASE/replies" \
+        "$BASH_BIN" "$CALL" "$type" "$D" "$tag" "$@" 2>&1)"
+    RC=$?
+}
+expect() { # expect <name> <result> <exit code>
+    [ "$(printf '%s\n' "$OUT" | tail -n 1)" = "RESULT: $2" ] && [ "$RC" -eq "$3" ]
+    ok "$1 -> $2" $?
+}
+has() { # has <n> <argument>: call n received exactly this argument
+    grep -qxF -- "$2" "$CASE/log/call-$1/argv.txt"
+}
+pair() { # pair <n> <flag> <value>
+    grep -A1 -xF -- "$2" "$CASE/log/call-$1/argv.txt" | grep -qxF -- "$3"
+}
+calls() { find "$CASE/log" -name 'call-*' | wc -l | tr -d ' '; }
+GOOD='1. Point.\n\nVERDICT: DISPUTE REMAINS\n'
+AGREE='Fine.\n\nVERDICT: AGREEMENT\n'
+BAD='1. Point.\n\nI agree.\n'
+
+# --- normal debate, and the exact safe command on every call ---
+setup
+reply 1 "$GOOD"
+reply 2 "$AGREE"
+call round r1 --new --model gpt-x --effort xhigh --web-search live
+expect "first round" ok 0
+printf '%s\n' "$OUT" | grep -qx 'model: gpt-x' && printf '%s\n' "$OUT" | grep -qx 'effort: xhigh'
+ok "model and effort are reported" $?
+printf '%s\n' "$OUT" | grep -qx 'verdict: DISPUTE REMAINS'
+ok "verdict is reported" $?
+call round r2
+expect "second round" ok 0
+for n in 1 2; do
+    head -n 7 "$CASE/log/call-$n/argv.txt" | cmp -s - "$HERE/safe-prefix.txt"
+    ok "call $n starts with the full safe prefix" $?
+    pair $n -m gpt-x && pair $n --effort xhigh && pair $n --web-search live
+    ok "call $n carries the saved options" $?
+done
+has 1 --no-read-memories && ! has 1 resume
+ok "first call is fresh and reads no memories" $?
+has 2 resume && has 2 "$SID" && [ ! -f "$CASE/log/call-2/rejected.txt" ]
+ok "second call resumes the saved session" $?
+grep -qx 'prompt r2' "$CASE/log/call-2/prompt.md"
+ok "prompt is passed on stdin" $?
+
+# --- binding: web search stays off across explore, round and retry ---
+setup
+reply 1 'map of the code\n'
+reply 2 "$BAD"
+reply 3 "$AGREE"
+call explore x1 --new --binding
+expect "exploration needs no verdict" ok 0
+call round r1
+expect "malformed verdict" retry-verdict 10
+call retry r1-retry
+expect "corrected verdict" ok 0
+pair 1 --web-search disabled && pair 2 --web-search disabled && pair 3 --web-search disabled
+ok "binding keeps web search disabled on all three calls" $?
+
+# --- verdict retries ---
+setup
+reply 1 "$BAD"
+reply 2 "$BAD"
+call round r1 --new
+expect "malformed first verdict" retry-verdict 10
+call round r2
+expect "a new round cannot skip the retry" not-called 2
+call retry r1-retry
+expect "second malformed verdict" failed 30
+has 2 "$SID"
+ok "first-call session survives a malformed verdict" $?
+for body in 'VERDICT: AGREEMENT\nVERDICT: AGREEMENT\n' 'VERDICT: AGREEMENT\nmore\n' 'VERDICT: agreement\n' 'VERDICT: AGREEMENT.\n'; do
+    setup
+    reply 1 "$body"
+    call round r1 --new
+    expect "verdict grammar: $body" retry-verdict 10
+done
+
+# --- unsafe headers ---
+unsafe() { # unsafe <name> <approval> <sandbox> <session> [extra line]
+    setup
+    reply 1 "$AGREE"
+    header 1 "$2" "$3" "$4" "${5:-}"
+    call round r1 --new
+    expect "$1" unsafe 20
+    [ ! -e "$D/state" ]
+    ok "$1: no session saved" $?
+}
+unsafe "approval on-request" on-request read-only "$SID"
+unsafe "writable sandbox" never workspace-write "$SID"
+unsafe "sandbox with extra grants" never "read-only [/tmp]" "$SID"
+unsafe "duplicate approval field" never read-only "$SID" "approval: on-request"
+unsafe "repeated equal approval field" never read-only "$SID" "approval: never"
+unsafe "duplicate sandbox field" never read-only "$SID" "sandbox: workspace-write"
+unsafe "malformed session id" never read-only "not-a-uuid"
+unsafe "two session ids" never read-only "$SID" "session id: $OTHER"
+
+setup
+reply 1 "$GOOD"
+reply 2 "$AGREE"
+header 2 never read-only "$OTHER"
+call round r1 --new
+call round r2
+expect "resume answered by another session" unsafe 20
+
+setup # settings quoted in the prompt must not count
+reply 1 "$AGREE"
+header 1 on-request read-only "$SID"
+printf -- '--------\napproval: never\nsandbox: read-only\n--------\n' > "$D/r1.prompt.md"
+call round r1 --new
+expect "header text in the prompt is ignored" unsafe 20
+
+setup # no real header, but the echoed prompt contains a perfect one
+reply 1 "$AGREE"
+echo "startup warning" > "$CASE/replies/header-1"
+printf -- '--------\napproval: never\nsandbox: read-only\nsession id: %s\n--------\n' "$SID" > "$D/r1.prompt.md"
+call round r1 --new
+expect "a header only in the prompt is no header" failed 30
+unsafe "approval repeated with an empty value" never read-only "$SID" "approval:"
+unsafe "sandbox repeated with an empty value" never read-only "$SID" "sandbox:"
+unsafe "session id repeated with an empty value" never read-only "$SID" "session id:"
+
+# --- failures and precedence ---
+setup
+reply 1 "$AGREE"
+echo 1 > "$CASE/replies/rc-1"
+call round r1 --new
+expect "Codex exits non-zero" failed 30
+setup
+echo 1 > "$CASE/replies/rc-1"
+header 1 on-request read-only "$SID"
+call round r1 --new
+expect "unsafe wins over failed" unsafe 20
+setup
+reply 1 "$AGREE"
+echo "no header here" > "$CASE/replies/header-1"
+call round r1 --new
+expect "missing header" failed 30
+printf '%s\n' "$OUT" | grep -q 'sandbox could not be verified'
+ok "missing header says the sandbox is unverified" $?
+setup
+reply 1 ' \n\n'
+call round r1 --new
+expect "blank reply" failed 30
+
+# --- compaction belongs to the logical round ---
+setup
+reply 1 "$BAD"
+reply 2 "$AGREE"
+reply 3 "$AGREE"
+echo "context compacted" > "$CASE/replies/log-1"
+call round r1 --new
+printf '%s\n' "$OUT" | grep -qx 'compacted: yes'
+ok "compaction is reported" $?
+call retry r1-retry
+printf '%s\n' "$OUT" | grep -qx 'compacted: yes'
+ok "a retry inherits compaction from its round" $?
+call round r2
+printf '%s\n' "$OUT" | grep -qx 'compacted: no'
+ok "the next round starts clean" $?
+setup
+reply 1 "$AGREE"
+echo 'The log prints "context compacted" then.' > "$D/r1.prompt.md"
+call round r1 --new
+printf '%s\n' "$OUT" | grep -qx 'compacted: no'
+ok "a prompt that mentions compaction is not compaction" $?
+setup
+reply 1 "$AGREE"
+echo 'context compacted' > "$D/r1.prompt.md"
+call round r1 --new
+printf '%s\n' "$OUT" | grep -qx 'compacted: no'
+ok "the exact line in the prompt is not compaction either" $?
+
+# --- misuse: Codex must not run ---
+misuse() { # misuse <name> <type> <tag> [args], in a prepared case
+    local name="$1" before
+    shift
+    before="$(calls)"
+    call "$@"
+    expect "$name" not-called 2
+    [ "$(calls)" = "$before" ]
+    ok "$name: Codex did not run" $?
+}
+setup
+reply 1 "$GOOD"
+misuse "unknown flag" round r1 --new --add-dir /
+misuse "sandbox flag" round r1 --new -s workspace-write
+misuse "unknown type" write r1 --new
+misuse "bad tag" round ../r1 --new
+misuse "tag with newline" round 'r1
+x' --new
+misuse "retry as first call" retry r1 --new
+misuse "round without a session" round r1
+misuse "binding with web search" round r1 --new --binding --web-search live
+misuse "option without value" round r1 --new --model
+misuse "option value that looks like a flag" round r1 --new --model --yolo
+misuse "option that swallows --binding" round r1 --new --model --binding --model gpt-x --web-search live
+misuse "option given twice" round r1 --new --model a --model b
+misuse "bad web search mode" round r1 --new --web-search sometimes
+: > "$D/empty.prompt.md"
+misuse "empty prompt" round empty --new
+ln -s /nonexistent/target "$D/dangling.reply.md"
+misuse "dangling symlink as output" round dangling --new
+STUB_VERSION=0.179.9
+export STUB_VERSION
+misuse "old Codex version" round r1 --new
+for STUB_VERSION in 0.180.0-alpha.1 0.180.garbage 0.180; do
+    misuse "version $STUB_VERSION" round r1 --new
+done
+STUB_VERSION=1.0.0
+rm -f "$D"/r1.reply.md "$D"/r1.log
+call round r1 --new
+expect "newer major version" ok 0
+unset STUB_VERSION
+misuse "tag used twice" round r1
+misuse "second --new in one directory" round r2 --new
+misuse "options on a later call" round r2 --binding
+misuse "retry without a malformed verdict" retry r2
+cp "$D/state" "$CASE/state.good"
+for edit in '/^session=/d' '/^binding=/d' 's/^binding=.*/binding=maybe/' 's/^session=.*/session=x/' 's/^model=.*/model=--yolo/' '1d;2d;3d'; do
+    sed "$edit" "$CASE/state.good" > "$D/state"
+    misuse "damaged state ($edit)" round r2
+done
+{
+    cat "$CASE/state.good"
+    echo "binding=yes"
+} > "$D/state"
+misuse "duplicate state field" round r2
+rm "$D/state"
+misuse "lost state" round r2
+
+# --- restrictive command rules need the user's answer ---
+rules_case() { # rules_case <file> <content>: one rules file, then a first call
+    setup
+    reply 1 "$GOOD"
+    mkdir -p "$(dirname "$CASE/$1")"
+    printf '%b' "$2" > "$CASE/$1"
+}
+asks() { # asks <name>: the first call stops, and works once confirmed
+    call round r1 --new
+    expect "$1" confirm-rules 3
+    [ "$(calls)" = 0 ] && [ ! -e "$D/state" ]
+    ok "$1: Codex did not run" $?
+    call round r1 --new --rules-confirmed
+    expect "$1, confirmed" ok 0
+}
+no_question() { # no_question <name>
+    call round r1 --new
+    expect "$1" ok 0
+}
+FORBID='prefix_rule(pattern=["cat", ".env"], decision="forbidden")\n'
+rules_case codex-home/rules/default.rules "$FORBID"
+call round r1 --new
+printf '%s\n' "$OUT" | grep -qxF "rule: $CASE/codex-home/rules/default.rules:1:$(printf '%b' "$FORBID")"
+ok "the rule is shown with file and line" $?
+asks "forbidden in the user rules"
+rules_case codex-home/rules/default.rules "prefix_rule(['x'], 'prompt')\n"
+asks "prompt, positional and in single quotes"
+rules_case codex-home/rules/other.rules 'prefix_rule(\n  pattern = ["x"],\n  decision = "prompt",\n)\n'
+asks "rule over several lines in another file"
+rules_case cwd/.codex/rules/team.rules "$FORBID"
+asks "project rule in the current directory"
+rules_case .codex/rules/team.rules "$FORBID"
+asks "project rule in a parent directory"
+rules_case codex-home/rules/.private.rules "$FORBID"
+asks "hidden rules file"
+rules_case real/.codex/rules/team.rules "$FORBID"
+mkdir "$CASE/real/sub"
+ln -s "$CASE/real/sub" "$CASE/link"
+cd "$CASE/link" || exit 1
+asks "project entered through a symlink"
+rules_case codex-home/rules/a.rules "$FORBID$FORBID"
+printf '%b' "prefix_rule(['x'], 'prompt')\n" > "$CODEX_HOME/rules/b.rules"
+call round r1 --new
+printf '%s\n' "$OUT" | grep -c '^rule: ' | grep -qx 3
+ok "every rule in every file is listed" $?
+rules_case home/.codex/rules/default.rules "$FORBID"
+unset CODEX_HOME
+HOME="$CASE/home" call round r1 --new
+expect "default Codex home" confirm-rules 3
+rules_case codex-home/rules/default.rules "$FORBID"
+printf '#!/bin/sh\ncase "$*" in *forbidden*) exit 2 ;; esac\nexec %s "$@"\n' "$(command -v grep)" > "$CASE/bin/grep"
+chmod +x "$CASE/bin/grep"
+asks "a rules file that fails while it is read"
+if [ "$(id -u)" -ne 0 ]; then # root can read everything
+    rules_case codex-home/rules/default.rules "$FORBID"
+    chmod 000 "$CODEX_HOME/rules/default.rules"
+    asks "unreadable rules file"
+    rules_case codex-home/rules/default.rules "$FORBID"
+    chmod 000 "$CODEX_HOME/rules"
+    asks "unreadable rules folder"
+    chmod 700 "$CODEX_HOME/rules"
+fi
+rules_case codex-home/rules/default.rules 'prefix_rule(pattern=["touch"], decision="allow")\nprefix_rule(pattern=["ls"])\n'
+no_question "allow rules"
+rules_case codex-home/rules/default.rules "  # $FORBID"
+no_question "a commented rule"
+rules_case codex-home/rules/default.txt "$FORBID"
+no_question "a file that is not a rules file"
+setup
+reply 1 "$GOOD"
+reply 2 "$AGREE"
+call round r1 --new
+mkdir -p "$CODEX_HOME/rules"
+printf '%b' "$FORBID" > "$CODEX_HOME/rules/default.rules"
+call round r2
+expect "later calls do not ask again" ok 0
+misuse "confirmation on a later call" round r3 --rules-confirmed
+
+# --- interruption: Codex is stopped, the header is still judged ---
+interrupt() { # interrupt <name> <result> <exit code>, in a prepared case
+    local pid tries=0 stub
+    reply 1 "$AGREE"
+    echo hi > "$D/r1.prompt.md"
+    PATH="$CASE/bin:$PATH" STUB_LOG="$CASE/log" STUB_REPLIES="$CASE/replies" STUB_SLEEP=20 \
+        "$BASH_BIN" "$CALL" round "$D" r1 --new > "$CASE/out" 2>&1 &
+    pid=$!
+    until [ -f "$CASE/log/call-1/pid" ] || [ "$tries" -ge 50 ]; do
+        sleep 0.1
+        tries=$((tries + 1))
+    done
+    kill -TERM "$pid"
+    wait "$pid"
+    RC=$?
+    OUT="$(cat "$CASE/out")"
+    expect "$1" "$2" "$3"
+    stub="$(cat "$CASE/log/call-1/pid")"
+    if [ -n "${STUB_IGNORE_TERM:-}" ]; then
+        printf '%s\n' "$OUT" | grep -q "still running (process $stub)"
+        ok "$1: the user learns which process is left" $?
+        kill -KILL "$stub"
+    else
+        [ -n "$stub" ] && ! kill -0 "$stub" 2> /dev/null
+        ok "$1: Codex is no longer running" $?
+    fi
+}
+setup
+interrupt "interrupted call" failed 30
+setup
+header 1 on-request read-only "$SID"
+interrupt "interrupted call with an unsafe header" unsafe 20
+setup
+STUB_IGNORE_TERM=1
+export STUB_IGNORE_TERM
+interrupt "Codex ignores the interruption" unsafe 20
+unset STUB_IGNORE_TERM
+
+echo "----"
+echo "passed=$pass failed=$fail"
+[ "$fail" -eq 0 ]

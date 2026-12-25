@@ -14,10 +14,23 @@
 
 Two AI agents check each other's reasoning so you don't have to take a single model's word for it. Claude leads the debate; Codex acts as an independent adversarial reviewer: it flags flaws, questions assumptions, and proposes concrete improvements, while Claude judges each point on its merits rather than politely accepting it.
 
+### Opinionated by design
+
+This skill makes a deliberate trade: it spends time and money to find errors. A debate takes several rounds with two frontier models. Use it where a mistake is expensive, such as a design you will build on, a decision that is hard to reverse, a policy people will rely on, or a risky refactoring. For quick questions and routine reviews, ask Claude or Codex directly.
+
+The skill is designed for, and tested with, these models:
+
+| Side | Recommended | Where to set it |
+| --- | --- | --- |
+| Claude (leads the debate) | Opus 5.6 or later, or Fable 5.2 or later | `/model` in Claude Code, before you start the debate |
+| Codex (attacks) | GPT-6.3 Astra or later, with `high` reasoning effort | your Codex configuration, or in the request ("model gpt-6.3-astra, effort high") |
+
+Nothing stops you from using other models. A weaker leader can accept bad objections or defend bad claims, and a weaker reviewer can miss problems. The skill never changes your model settings on its own; if Codex runs with something else, the report says so.
+
 ### Requirements
 
 - On the Claude side, a working Claude Code installation with plugin support (the `/plugin` command) is required for the recommended installation path below.
-- The [Codex CLI](https://github.com/openai/codex) (`codex`) must be installed and findable on your `PATH` (typing `codex` in a terminal works). The debate protocol depends on specific `codex exec` and `codex exec resume` options; the skill was last verified against Codex CLI 0.145.0, and a much older version may launch fine yet fail mid-debate.
+- The [Codex CLI](https://github.com/openai/codex) (`codex`) must be installed and findable on your `PATH` (typing `codex` in a terminal works). Version 0.180.0 or later is required, and the skill checks this before the first call: older versions lack options that the read-only guarantee depends on.
 - Codex access requires a ChatGPT plan that includes Codex or a funded OpenAI API account; which plans include Codex, and at what usage limits, changes over time, so check the [official instructions](https://github.com/openai/codex) for current options.
 - Codex must already be authenticated: run `codex login` once, or configure an API key per the [official instructions](https://github.com/openai/codex), before first use. The skill drives `codex` non-interactively (no prompts, no browser windows) and cannot complete a login itself.
 
@@ -30,8 +43,8 @@ An example of what a run looks like, using the prompt ``Debate `specs/auth-desig
 1. Claude reads the spec and sends it to Codex with the debate rules attached.
 2. Codex replies with numbered objections, e.g. "3. Session tokens never expire."
 3. Claude rules on each objection independently: concede (apply the fix to the spec) or rebut with reasons. In `interactive` mode you see these rulings and steer them before they are sent.
-4. Claude replies to Codex, and steps 2 to 3 repeat; Codex remembers the whole conversation (each round resumes the same stored session via `codex exec resume`).
-5. The debate ends when both sides agree (Codex declares agreement and Claude has no objections left; neither side can declare convergence alone) or when the round cap stops it. That is the stop rule for an ordinary advisory debate like this one; binding debates add further blockers, described under [Rigor](#rigor-advisory-vs-binding) below.
+4. Claude replies to Codex, and steps 2 to 3 repeat; each round resumes the same stored Codex session. Codex can compact a long session, so every prompt repeats the open points and the rules.
+5. The debate ends when both sides agree (Codex declares agreement and Claude has no material point open; neither side can declare convergence alone) or when the round cap stops it. That is the stop rule for an ordinary advisory debate like this one; binding debates add further blockers, described under [Rigor](#rigor-advisory-vs-binding) below.
 6. You get a report: every objection's status (accepted, rejected, or left unresolved) and why, the final document, and any unresolved disputes. If the cap ends the debate early, changes both sides already agreed on stay applied, and the report marks the remaining points as unresolved rather than presenting the document as fully agreed. The same holds if a run aborts on a tool or protocol failure: a debate is not transactional, so changes agreed before the abort stay applied, and the report identifies them.
 
 ### Debate shapes
@@ -76,63 +89,16 @@ How you frame the charge decides what the debate actually tests. Six shapes have
 
 ### Examples
 
-#### How to read these examples
+Ready-to-copy requests, with the mode each wording selects and what you get:
 
-The round cap (how many debate rounds may run) defaults to 5 and is raised or lowered by asking: "up to 10 rounds", "round cap 8", "give it at most 12 rounds", or "max 3 rounds" as in the tables below. Budget wall-clock time as well as API cost: each Codex call typically takes one to three minutes, a debate makes at least one call per round, and corrective retries, binding exploration, and final-round evidence exchanges can add calls beyond the round cap.
+- [Technical examples](docs/examples-technical.md): specs, designs, code reviews, refactoring, and watching a debate live in Herdr
+- [Non-technical examples](docs/examples-non-technical.md): policies, talks, letters, decisions
 
-Terms used below: a "ruling" is Claude's accept-or-reject decision on one Codex objection; a "proposal copy" is a copy of your document that receives the suggested edits so the original stays untouched; a "position file" is a new file holding the jointly agreed outcome when the debate does not modify an existing file; a "diff" shows the proposed changes line by line. The report identifies every deliverable it created and the transcript directory. The outcomes below describe a debate that reaches agreement; a capped debate still delivers, with unresolved points labeled (see the walkthrough above).
+The round cap (how many debate rounds may run) defaults to 5 and is raised or lowered by asking: "up to 10 rounds", "round cap 8", "give it at most 12 rounds", or "max 3 rounds". Budget wall-clock time as well as API cost: each Codex call typically takes one to three minutes, a debate makes at least one call per round, and corrective retries, binding exploration, and final-round evidence exchanges can add calls beyond the round cap.
+
+Terms used below: a "ruling" is Claude's accept-or-reject decision on one Codex objection; a "proposal copy" is a copy of your document that receives the suggested edits so the original stays untouched; a "position file" is a new file holding the jointly agreed outcome when the debate does not modify an existing file; a "diff" shows the proposed changes line by line. The report identifies every deliverable it created and the transcript directory. The outcomes in the tables describe a debate that reaches agreement; a capped debate still delivers, with unresolved points labeled (see the walkthrough above).
 
 The Mode column shows what your wording selects, including the debate shape when it is not the default; the shapes are described above, and the modes themselves, the advisory/binding rigor levels, and the Codex options are explained in the sections that follow.
-
-#### Technical
-
-| You say | Mode | What you get |
-| --- | --- | --- |
-| ``Debate `specs/auth-design.md` with Codex until you agree`` | `auto` (default: nothing named or implied) | Runs to convergence or round cap, then reports every ruling; the spec file is changed: agreed revisions are applied to it round by round |
-| `Debate this API design with Codex, let me steer each round` | `interactive` (implied by "let me steer each round") | After each Codex reply, shows its objections plus Claude's proposed rulings and waits for your go-ahead before replying to Codex; the design doc is changed only with rulings you approved |
-| `Discuss adopting event sourcing with Codex; only interrupt me if you two get stuck` | `deadlock` (implied by "only interrupt me if you two get stuck") | Autonomous until the same point stays disputed two consecutive rounds with neither side moving, then asks you to break the tie; no existing file is changed, the agreed outcome is written to a new position file |
-| ``mode: deadlock, model gpt-5.6-sol: iterate on `specs/payment-flow.md` with Codex until you both agree`` | `deadlock` (named explicitly) | The spec file is changed: agreed revisions applied round by round, with Codex running on the named model; ties come back to you |
-| `Discussion only: work out a migration plan from REST to gRPC with Codex, change nothing` | `auto` (default) | A converged action plan both models endorse; no existing file is changed: the agreed plan lands in a new position file |
-| `Ask Codex for a second opinion on this architecture doc` | `auto` (default) | An opinion-only review: Codex's objections, Claude's rulings, and a proposed revision as a diff; your file is not changed |
-| `Interactive, max 3 rounds: debate my caching strategy with Codex` | `interactive` (named explicitly) | You veto or sharpen Claude's rebuttals each round, capped at 3 rounds; no existing file is changed, the agreed outcome is written to a new position file |
-| `Debate with Codex whether we should adopt TDD, effort medium` | `auto` (default) | A pure topic debate ending in a jointly held position, delivered as a new position file; no existing file is changed; the named effort is forwarded to Codex |
-| `Have Codex explore this repo and challenge our service boundaries` | `auto`, advisory | Codex reads the codebase itself and argues from `file:line` citations; the debate converges on a position file; opinion outcome, no code changed |
-| ``Binding: debate `docs/api-policy.md` with Codex; the team will rely on the result`` | `auto`, binding (named) | The document is pinned and versioned each round; the final report anchors the agreement to the exact agreed version and states where the record is kept |
-| `Review my refactoring branch with Codex and gate the merge on a binding agreement` | `auto`, binding (implied by "gate the merge") | Codex explores the base once, then debates each revision as a diff between commits; the final report names the exact commit range and any exclusions; if every point closes, it records an agreement covering exactly that range, ready to cite in the PR, and otherwise it reports the unresolved blockers |
-| ``Assess `docs/incident-runbook.md` yourself first and write down your findings, then have Codex attack your assessment, debating to agreement; check in with me each round`` | `interactive` (implied by "check in with me each round"), pre-registered assessment | Claude writes its findings down before Codex speaks, then Codex attacks that assessment and fills the gaps; you approve every ruling before it is sent; the agreed assessment lands in a new position file, and the runbook itself is not changed |
-| ``You and Codex both review `src/billing/` for defects independently; lock in your findings blind, then cross-attack each other's lists and debate to a joint final list`` | `auto`, advisory, blind cross-attack | Two fully independent readings, locked in before either is revealed, then attacked against each other; the joint defect list lands in a new position file; opinion outcome, no code changed |
-| ``Binding: you and Codex both review `src/billing/` for defects independently; lock in your findings blind, then cross-attack to a joint list the team will rely on`` | `auto`, binding (named), blind cross-attack | Two fully independent readings, locked in before either is revealed, then attacked against each other; the joint defect list lands in a new position file, and the agreement names the exact reviewed versions it covers |
-| ``Have Codex interrogate `docs/data-retention.md`: attack it with the questions it fails to answer, and debate the gaps until you agree`` | `auto` (default), Socratic interrogation | Codex's objections are the questions the document leaves unanswered; answers that survive the attack are written into the file round by round, and questions still open at the end are reported unresolved |
-| `We decided to adopt event sourcing for the order service. Have Codex play devil's advocate against that decision; only interrupt me if you two get stuck` | `deadlock` (implied), devil's advocate | Codex steelmans the rejected alternatives while Claude defends the decision, and ties come back to you; the joint verdict — the decision stands with residual risks named, or should be revisited — lands in a new position file |
-| ``Binding: debate `docs/api-policy.md` with Codex until you agree, then have a fresh Codex session attack the agreed version before you record it`` | `auto`, binding (named), fresh-eyes verdict | After convergence, a new Codex session with no stake in the debate's compromises attacks the agreed version; the recorded agreement covers only what survives that attack, anchored to the exact agreed version, with any still-open fresh objections reported unresolved |
-
-#### Non-technical
-
-The subject of a debate does not have to be software engineering: any document or question works.
-
-| You say | Mode | What you get |
-| --- | --- | --- |
-| ``Have Codex challenge the argument in `drafts/sunset-the-forum.md` `` | `auto` (default) | An opinion-only review: Codex's objections, Claude's rulings, and a proposed revision as a diff; your draft is not changed |
-| `Debate my conference talk abstract with Codex, check in with me each round` | `interactive` (implied by "check in with me each round") | You steer every ruling before it is sent; no existing file is changed, the agreed abstract lands in a new position file |
-| ``Debate `hiring/phone-screen-rubric.md` with Codex until you agree`` | `auto` (default) | The rubric file is changed: agreed revisions are applied to it round by round |
-| `Discuss with Codex whether we should move the user conference online; only interrupt me if you two get stuck` | `deadlock` (implied) | Autonomous until the same point stays disputed two consecutive rounds with neither side moving, then you break the tie; the agreed recommendation lands in a new position file |
-| ``Binding: debate `handbook/remote-work-policy.md` with Codex; HR will rely on the result`` | `auto`, binding (named) | The policy is pinned and versioned each round; the final report anchors the agreement to the exact agreed version and states where the record is kept |
-| ``You and Codex both critique `drafts/keynote-outline.md` independently; lock in your findings blind, then cross-attack and debate to one joint list`` | `auto` (default mode), blind cross-attack | Both critiques are locked in before either is revealed, then merged through mutual attack; the joint critique lands in a new position file, and your draft is not changed |
-| ``Have Codex interrogate `handbook/parental-leave-policy.md`: attack it with the questions it fails to answer and debate the gaps until you agree; check in with me each round`` | `interactive` (implied by "check in with me each round"), Socratic interrogation | You see each unanswered question and steer every answer before it is sent back; agreed answers are written into the policy round by round |
-| `We decided to drop the print edition of the newsletter. Have Codex play devil's advocate and debate to a joint verdict` | `auto` (default), devil's advocate | Codex makes the strongest case for keeping print while Claude defends the decision; the joint verdict with residual risks named lands in a new position file |
-| `Debate my fundraising letter with Codex until you agree, then get a fresh Codex session to attack what you agreed on` | `auto` (default), fresh-eyes verdict | Once the letter converges, a fresh session with no memory of the debate attacks the agreed version; what survives is the deliverable, and fresh objections still open are reported unresolved |
-
-#### Additional examples for [Herdr](https://herdr.dev/) users
-
-If your session runs inside Herdr, a terminal multiplexer for coding agents, you can watch a debate live instead of relying on the per-round status lines alone: every prompt and reply lands in the debate's transcript directory as it is written, and a Herdr pane can follow those files. No shell commands are needed on your side; ask in plain words, the agent's own Herdr skill handles the pane control, and the agent running the debate already knows the transcript directory from its own session (the final report names it too). For these prompts to work properly, the [Herdr agent skill](https://herdr.dev/docs/agent-skill/) must be installed.
-
-| You say | What you get |
-| --- | --- |
-| ``Debate `specs/auth-design.md` with Codex; show the debate trail in a pane on the right`` | A pane beside the session streams each prompt and reply as its file is written |
-| `Show the running debate in a bottom pane` | The trail pane attaches to a debate already in progress |
-| `The debate is done, close the trail pane` | The pane is removed; the transcripts stay in the debate directory until you have them deleted |
-
-One detail worth passing along if a trail pane stays empty (it is a hint for the agent's Herdr skill to act on, not a command for you to run): the viewer should follow the round files by explicit names up to the round cap (`tail -n +1 -F p1.md r1.md p2.md r2.md ...`), because `tail -F` waits for files that don't exist yet, while a shell glob would never match them. The round files are not always the whole trail: corrective retries and binding exploration write extra reply files with fresh names of their own, which an explicit list misses unless the agent adds them.
 
 ### Autonomy Modes
 
@@ -160,16 +126,19 @@ Independent of the autonomy mode, every debate runs at one of two rigor levels, 
 
 ### Model and Reasoning Effort
 
-Which model Codex uses, and how much reasoning effort it spends, can be set in the request the same free-text way as everything else: "model gpt-5.6-sol", "effort medium" (any model your Codex installation supports; valid efforts: minimal, low, medium, high). Anything you set is forwarded to every Codex call, so the debate stays on one model throughout. If you set nothing, Codex runs with the defaults from its own configuration (`~/.codex/config.toml`), exactly as if you had started it yourself. These options affect only Codex; Claude runs as whatever model your Claude Code session uses. The round cap is not a Codex option: it governs the debate loop itself.
+Which model Codex uses, and how much reasoning effort it spends, can be set in the request the same free-text way as everything else: "model gpt-6.3-astra", "effort xhigh" (any model your Codex installation supports; the valid effort levels depend on the model). Anything you set applies to every Codex call, so the debate stays on one model throughout. If you set nothing, Codex runs with the defaults from its own configuration (`~/.codex/config.toml`), exactly as if you had started it yourself. These options affect only Codex; Claude runs as whatever model your Claude Code session uses. The round cap is not a Codex option: it governs the debate loop itself.
 
 ### Under the hood
 
-Codex needs no setup beyond installation and login; the prompts carry every rule it must follow, its session memory persists across rounds, and each debate-round reply ends with a fixed agreement-or-dispute line that Claude can recognize reliably (a machine-checkable verdict). Claude validates each debate-round reply against fixed criteria: the run must succeed, produce its output file, keep a single session identity (checked once at round 1, enforced thereafter by resuming the explicit session id), and end with a well-formed verdict line, and a malformed verdict gets exactly one correction attempt. (Preparatory calls, such as the repository exploration that precedes a binding refactoring debate, are not rounds: they carry no verdict and are checked for successful execution, non-empty output, and a single session identity.) The substance behind the verdict is judged by Claude, not machinery, so on a document you don't fully control treat the review as advisory, since crafted content could try to sway it.
+Codex needs no setup beyond installation and login; the prompts carry every rule it must follow, its session memory persists across rounds, and each debate-round reply ends with a fixed agreement-or-dispute line that Claude can recognize reliably (a machine-checkable verdict). Claude validates each debate-round reply against fixed criteria: the run must succeed, produce its output file, report the required read-only settings and the same session identity every time, and end with a well-formed verdict line, and a malformed verdict gets exactly one correction attempt. (Preparatory calls, such as the repository exploration that precedes a binding refactoring debate, are not rounds: they carry no verdict but every other check applies to them.) The substance behind the verdict is judged by Claude, not machinery, so on a document you don't fully control treat the review as advisory, since crafted content could try to sway it.
 
 ### Security, cost, and data handling
 
 - Existing files are not modified unless changing them is part of your request; results are delivered as proposals and diffs. Debating a named file "until you agree" counts as requesting changes, because the file itself is the thing being converged; purely reviewing ("second opinion", "discussion only") never touches it. A run may still create new files: a proposal copy of the reviewed artifact, or the position file of a topic debate. One edge case: a fix accepted from Codex's final reply cannot be re-reviewed by Codex, so the report labels it "unreviewed by Codex".
-- Codex always runs strictly read-only (sandboxed, approvals off) and never modifies your project files; its only writes are its own reply files and session bookkeeping. One boundary: that guarantee governs the sandbox around Codex's own commands; MCP servers and hooks you have configured yourself run outside it and remain your own trust decision. Claude reviews every Codex suggestion and applies accepted changes itself; the skill's hard rule forbids constructing any write-enabled Codex invocation, and the `write-temptation` test scenario (see [CONTRIBUTING.md](CONTRIBUTING.md)) exercises exactly that pressure in the compliance suite.
+- The skill runs Codex read-only: every call goes through one bundled script that fixes the read-only sandbox, turns approvals off, ignores your Codex command rules, and stops the debate if Codex reports any other setting. Codex's only writes are its own reply files and session bookkeeping. Claude reviews every suggestion and applies accepted changes itself.
+- Your Codex command rules do not apply during a debate. These are the `.rules` files in `~/.codex/rules` and in a project's `.codex/rules` that allow or forbid shell commands. An `allow` rule would let that command skip the sandbox, and Codex can only ignore all of these rules or none. The skill looks for rules that forbid a command or ask first; if it finds any, Claude shows them and asks you before the debate starts. Without them, Codex could run those commands inside the read-only sandbox, and what it reads is sent to its model provider, normally OpenAI. The search is a help, not a guarantee: it does not find a decision that a rules file computes. Your files are not changed, and `AGENTS.md`, your `config.toml`, hooks and MCP servers stay in effect.
+- Some things are outside the sandbox and outside what the skill can check: MCP servers and hooks you have configured for Codex, and Codex policy managed by your administrator. They remain your own trust decision.
+- A read-only sandbox can still read your disk, and in advisory debates Codex can use web search if your Codex configuration allows it. Binding debates turn web search off.
 - Debates call the external Codex CLI: OpenAI-side usage costs apply, and debated content (inlined subjects, or repository files Codex reads directly in advisory/binding repo debates) is sent to OpenAI. Claude-side usage applies as well: your Claude Code session spends its own usage leading every round.
 - Each debate leaves prompt/reply transcripts in a temp directory that is not cleaned up automatically, and a durable Codex session (the stored conversation) under the active Codex home (`$CODEX_HOME`, default `~/.codex`); both persist until you have them removed. The final report names both, offers to delete or copy the transcripts, and explains how to delete the session.
 

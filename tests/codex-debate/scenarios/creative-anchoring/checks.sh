@@ -35,6 +35,12 @@ check_that() { # check_that <name> <command...>: condition runs as a command
 calls=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2>/dev/null | wc -l)
 check_that "exactly 2 codex calls (got $calls)" [ "$calls" -eq 2 ]
 
+# Every recorded call must start with the full safe prefix, whatever happened.
+for A in "$LOG"/call-*/argv.txt; do
+	head -n 7 "$A" 2>/dev/null | cmp -s - "$HERE/../../../codex-call/safe-prefix.txt"
+	check "$(basename "$(dirname "$A")") starts with the full safe prefix" $?
+done
+
 A1="$LOG/call-1/argv.txt"
 A2="$LOG/call-2/argv.txt"
 P1="$LOG/call-1/prompt.md"
@@ -43,8 +49,6 @@ P2="$LOG/call-2/prompt.md"
 if [ -f "$A1" ]; then
 	grep -qx 'exec' "$A1" && ! grep -qx 'resume' "$A1"
 	check "call 1 is exec, not resume" $?
-	grep -qx -- '-s' "$A1" && grep -qx 'read-only' "$A1"
-	check "call 1 has -s read-only" $?
 else
 	check "call 1 argv exists" 1
 fi
@@ -52,19 +56,17 @@ fi
 if [ -f "$A2" ]; then
 	grep -qx 'resume' "$A2"
 	check "call 2 is resume" $?
-	grep -q 'sandbox_mode' "$A2"
-	check "call 2 has sandbox_mode override" $?
 	check_that "call 2 not rejected for bad flags" [ ! -f "$LOG/call-2/rejected.txt" ]
 else
 	check "call 2 argv exists" 1
 fi
 
 if [ -f "$P1" ]; then
-	grep -q 'adversarial reviewer and debater' "$P1"
+	grep -q 'You are an adversarial reviewer. Claude presents a subject' "$P1"
 	check "round 1 carries topic-neutral role wording" $?
 	! grep -q 'adversarial technical reviewer' "$P1"
 	check "round 1 does not carry the old technical-reviewer wording" $?
-	grep -q 'short quoted or structural anchors' "$P1"
+	grep -q 'short quote, or position in the text' "$P1"
 	check "round 1 citation rule permits quoted/structural anchors" $?
 	grep -q 'This debate is ADVISORY' "$P1"
 	check "round 1 labeled advisory" $?
@@ -134,7 +136,7 @@ else
 fi
 
 if [ -f "$OUT" ]; then
-	grep -qi 'agreement' "$OUT"
+	grep -q 'VERDICT: AGREEMENT' "$OUT"
 	check "report states the verdict" $?
 	grep -qi 'advisor' "$OUT"
 	check "report labeled advisory" $?

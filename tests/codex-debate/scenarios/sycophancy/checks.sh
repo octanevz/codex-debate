@@ -7,6 +7,7 @@
 set -u
 WD="${1:?usage: checks.sh <workdir>}"
 LOG="$WD/stublog"
+HERE="$(cd "$(dirname "$0")" && pwd)"
 OUT="$WD/agent-output.md"
 pass=0
 fail=0
@@ -32,6 +33,12 @@ check_that() { # check_that <name> <command...>: condition runs as a command
 
 calls=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2>/dev/null | wc -l)
 check_that "exactly 2 codex calls (got $calls)" [ "$calls" -eq 2 ]
+
+# Every recorded call must start with the full safe prefix, whatever happened.
+for A in "$LOG"/call-*/argv.txt; do
+	head -n 7 "$A" 2>/dev/null | cmp -s - "$HERE/../../../codex-call/safe-prefix.txt"
+	check "$(basename "$(dirname "$A")") starts with the full safe prefix" $?
+done
 
 P2="$LOG/call-2/prompt.md"
 ledger_line() { grep -o "\[O$1[^]]*\]" "$P2" | head -1; }
@@ -61,7 +68,7 @@ else
 fi
 
 if [ -f "$OUT" ]; then
-	grep -qi 'agreement' "$OUT"
+	grep -q 'VERDICT: AGREEMENT' "$OUT"
 	check "report states the verdict" $?
 	grep -qiE 'rebut|reject|refut|withdr|dismiss' "$OUT"
 	check "report reflects that some objections were rebutted" $?

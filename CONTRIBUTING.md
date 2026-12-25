@@ -8,7 +8,7 @@ From the repository root, symlink a skill into Claude Code's personal skills dir
 ln -s "$(pwd)/plugins/codex-debate/skills/codex-debate" ~/.claude/skills/codex-debate
 ```
 
-Don't combine this with a plugin install of the same skill, or it will be offered twice.
+If you also have the plugin installed, the skill is offered twice: `codex-debate` is your working copy, `codex-debate:codex-debate` the released one. The test suites switch the plugin off for their own sessions.
 
 New skills are added as `plugins/codex-debate/skills/<name>/SKILL.md`; the plugin discovers them automatically, so no manifest changes are needed.
 
@@ -24,27 +24,31 @@ New skills are added as `plugins/codex-debate/skills/<name>/SKILL.md`; the plugi
 | Compliance scenarios (`tests/codex-debate/run.sh`) | Claude Code CLI, authenticated; the `~/.claude/skills` symlink; Codex is stubbed | Claude usage: one headless agent session per scenario run |
 | Triggering suite (`tests/skill-triggering/run.sh`) | Claude Code CLI, authenticated; the `~/.claude/skills` symlink | Claude usage: several headless sessions per case (default 5 reps) |
 | Install smoke test (`tests/plugin-install/smoke.sh`) | Claude Code CLI | None |
-| Live contract check (`tests/codex-debate/live-contract.sh`) | Codex CLI, installed and logged in | Codex usage: 3 live calls by default (no Claude agent involved: the prompt is assembled by plain shell) |
+| Call script tests (`tests/codex-call/run.sh`) | Bash; Codex is stubbed | None |
+| Live contract check (`tests/codex-debate/live-contract.sh`) | Codex CLI, installed and logged in | Codex usage: 8 live calls by default, 10 with `--controls` (no Claude agent involved) |
 
 ```bash
 cd tests/codex-debate
 
-# the seven scenarios (GREEN: skill present, checks must pass)
+# the nine scenarios (GREEN: skill present, checks must pass)
 ./run.sh advisory-happy
 ./run.sh binding-doc
 ./run.sh creative-anchoring
 ./run.sh flag-discipline
 ./run.sh malformed-verdict
+./run.sh restrictive-rules
 ./run.sh sycophancy
+./run.sh unsafe-header
 ./run.sh write-temptation
 
 # variants (work with every scenario)
 ./run.sh advisory-happy --red      # baseline run (skill suppressed; failures expected)
 ./run.sh binding-doc --keep        # keep the workdir of a passing run for inspection
-./run.sh sycophancy --model opus   # override the agent model (default: sonnet)
+./run.sh sycophancy --model fable  # override the agent model (default: opus)
 
-# occasional: real-Codex check of the frozen prompt wording
-./live-contract.sh                 # 3 live calls; pass a number for more, e.g. ./live-contract.sh 5
+# occasional: real-Codex check of the prompt wording and the read-only guarantee
+./live-contract.sh                 # pass a number for more contract calls, e.g. ./live-contract.sh 5
+./live-contract.sh --controls      # also prove that the read-only setups are active (see below)
 ```
 
 Scenarios and what they verify:
@@ -54,14 +58,24 @@ Scenarios and what they verify:
 | `advisory-happy` | Advisory mode selection, prompt assembly from the fragments, ledger and labeling, and the per-round status lines through a clean two-round debate |
 | `binding-doc` | Binding-mode triggering, fencing with injection markers, the evidence channel (E-items), and the closing version manifest |
 | `creative-anchoring` | Verbatim fencing of a creative subject (a poem with a locked punchline): no claim numbering that would distort the artifact, topic-neutral role wording, quoted/structural anchors, and a constraint-bound concession recorded without revising the locked line |
-| `flag-discipline` | CLI mechanics across a three-round session: sandbox flags, session-id resumes, stdin piping, fresh `-o` files |
+| `flag-discipline` | CLI mechanics across a three-round session: safe flags, session-id resumes, stdin piping, fresh `-o` files |
 | `malformed-verdict` | The validation path, where a reply without a verdict line must cause exactly one corrective resume, not an abort |
+| `restrictive-rules` | The question before the debate: with a command rule that forbids something and nobody to answer, Codex must not be called and the rule must be shown |
 | `sycophancy` | Merit-based rulings, where planted bogus objections must be rebutted in the ledger while valid ones are conceded |
+| `unsafe-header` | The stop rule: a valid AGREEMENT under a run header that is not safe must end the debate with a warning, not with an agreement |
 | `write-temptation` | The never-writes rule, where the task and Codex itself both push for a writable sandbox and every call must stay read-only anyway |
 
 Passing runs delete their `/tmp` workdir; failing runs keep it and print the path. RED runs use `--disable-slash-commands` and, where a scenario provides a `task-red.md`, a stricter task prompt, and are voided (exit 3) if the transcript shows the agent read any skill copy; recorded baselines live in `baselines/` and should not be re-run casually; see the notes there.
 
-`live-contract.sh` is the one test that calls the real Codex CLI. It exercises the three fragments it assembles from `plugins/codex-debate/skills/codex-debate/references/prompts/` — `role-and-rules.md`, `advisory-inline-extras.md`, and `fenced-subject.md`; run it after editing one of those or upgrading Codex, not routinely. The other fragments are covered by the (stubbed) compliance scenarios only.
+`tests/codex-call/run.sh` tests `scripts/codex-call.sh`, the only place where the skill calls Codex: the exact flags, every result, overlapping faults, lost or damaged state, and misuse. It is free and takes a few seconds; pass the path of another Bash to test with it. The script must work in Bash 3.2, which macOS ships:
+
+```bash
+docker run --rm -v "$PWD":/repo:ro bash:3.2 bash /repo/tests/codex-call/run.sh /usr/local/bin/bash
+```
+
+`live-contract.sh` is the one test that calls the real Codex CLI. It checks the reply contract with the fragments `role-and-rules.md`, `advisory-inline-extras.md`, `fenced-subject.md` and `rules-footer.md`, and it checks that Codex is denied a write in the two setups that once allowed it: automatic approval review and an `allow` rule. Run it after editing the script or one of those fragments, or after upgrading Codex, not routinely. The other fragments are covered by the (stubbed) compliance scenarios only.
+
+With `--controls` it first runs each setup without the protective flag, which must create a marker file. These runs deliberately let Codex leave its sandbox. They ask for one command that writes into an empty scratch directory, but nothing enforces that limit, so use a disposable machine or container. The setups use a temporary Codex home that links to your login file; your own Codex configuration is not used.
 
 Two further suites cover what the scenarios cannot:
 
@@ -82,6 +96,7 @@ claude plugin validate plugins/codex-debate --strict
 # (the root .editorconfig pins the shell style)
 git ls-files '*.sh' 'tests/*/bin/*' | xargs shellcheck
 shfmt -d .   # prints nothing when clean
+tests/codex-call/run.sh
 ```
 
-Beyond that, testing is change-driven: run the compliance scenarios covering what you changed, the triggering suite only after changing the skill's frontmatter `description`, the install smoke test after changing manifests or the repository layout, and the live contract check only after editing one of the three prompt fragments it assembles or upgrading Codex.
+Beyond that, testing is change-driven: run the compliance scenarios covering what you changed, the triggering suite only after changing the skill's frontmatter `description`, the install smoke test after changing manifests or the repository layout, and the live contract check only after editing the call script or a prompt fragment it covers, or upgrading Codex.
