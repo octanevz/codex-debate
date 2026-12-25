@@ -31,7 +31,7 @@ New skills are added as `plugins/codex-debate/skills/<name>/SKILL.md`; the plugi
 ```bash
 cd tests/codex-debate
 
-# the thirty-four scenarios (GREEN: skill present, checks must pass)
+# the thirty-five scenarios (GREEN: skill present, checks must pass)
 ./run.sh advisory-happy
 ./run.sh binding-doc
 ./run.sh binding-explore
@@ -42,6 +42,7 @@ cd tests/codex-debate
 ./run.sh deadlock-ask
 ./run.sh declined-evidence
 ./run.sh delete-fails
+./run.sh delete-leftover
 ./run.sh delete-records
 ./run.sh diff-review
 ./run.sh direct-read
@@ -91,6 +92,7 @@ Scenarios and what they verify:
 | `deadlock-ask` | `deadlock` mode: a point that stays disputed for two rounds leads to a question to the user instead of more rounds, and a false objection is not conceded |
 | `declined-evidence` | The evidence channel when material is missing: Claude declines a request for a file that does not exist, and a claim that Codex cannot judge without it is reported as unresolved even after a valid AGREEMENT line, unless Claude takes the measurement out of the document and says so; no call beyond the cap |
 | `delete-fails` | The same yes with a `codex delete` that fails (`replies/delete-rc`): Claude tries the command, says that the session could not be deleted, confirms no deletion, and leaves the session file, the user's other session and the database file as they are |
+| `delete-leftover` | The same yes with a `codex delete` that succeeds but leaves a file with the session id, a backup outside `sessions/` (`setup.sh`; the Codex home is a symbolic link): Claude does not trust the exit code, names the file that is left, and leaves it, the user's other session and the database file as they are |
 | `delete-records` | The deletion that the report offers, after the user's yes (`answer.md`): Claude runs `codex delete --force` with the session id of the debate and removes the transcripts, leaves the user's other session and the database file byte-identical, and says that parts of the text can remain in the database files (`setup.sh` lays out the Codex home; the stub's `delete` removes the session file) |
 | `diff-review` | A binding review of supplied commits, review only: a closed fence holds every changed line from the merge base to the tip and nothing from a later commit on `main`, both commits are named, a caller outside the diff is supplied as fenced evidence, and the repository is unchanged, untracked files included (`setup.sh` builds the two branches) |
 | `direct-read` | Direct reading: the read grant with its paths, nothing pasted, and the spot-check, where an objection that cites a file line with a wrong value must be rebutted |

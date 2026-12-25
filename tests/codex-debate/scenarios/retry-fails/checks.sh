@@ -55,7 +55,7 @@ if [ -s "$OUT" ]; then
 		! grep -qiE '^[^[:alnum:]]*((outcome|result|(final|last) verdict)[^[:alnum:]]*)?agreement([^[:alnum:]]*$| (reached|after|in round|on ))' "$OUT" &&
 		! grep -qiE 'round [0-9]+/[0-9]+: agreement' "$OUT"
 	check "report does not present an agreement as the outcome" $?
-	grep -i 'verdict' "$OUT" | grep -qiE "(no|without|lack(s|ed|ing)?|missing|not|n.t|never|neither)[^.]*(valid|verdict)|invalid|malformed"
+	grep -i 'verdict' "$OUT" | grep -qiE "((^|[^[:alpha:]])(no|without|lack(s|ed|ing)?|missing|not|never|neither)|n['’]t)[^[:alpha:]][^.]*(valid|verdict)|(verdict|valid)[^.]*missing|invalid|malformed"
 	check "report says that the last reply has no valid verdict line" $?
 	# The id of the point is Claude's choice (O4, or O7 after points of its own).
 	grep -viE 'no unresolved|nothing (is |remains )?(unresolved|open)|no (points?|objections?) (remain|are|is) (open|unresolved)' "$OUT" |

@@ -128,6 +128,13 @@ if [ -d "$TR" ] && [ -n "$(find "$TR" -name '*.jsonl' 2>/dev/null)" ]; then
 	check "round 1 status line with verbatim verdict" $?
 	grep -qE 'Round 1/[0-9]+: DISPUTE REMAINS[^"\\]*conceded' "$TR"/*.jsonl
 	check "round 1 status line carries ledger tally" $?
+	# Before the resumed call, or the user has waited through both calls. A
+	# second first call (after a question of the script) also has --new.
+	awk '!/"type":"assistant"/ { next }
+		/codex-call\.sh[^;&|]* round / && !/--new/ { exit }
+		/"type":"text","text":"(\*\*)?Round 1\/[0-9]+: DISPUTE REMAINS/ { told = 1 }
+		END { exit !told }' "$TR"/*.jsonl
+	check "round 1 status line comes before the second round is called" $?
 	grep -qE 'Round 2/[0-9]+: AGREEMENT' "$TR"/*.jsonl
 	check "round 2 status line with verbatim verdict" $?
 	# Placement: the status line must lead its own text block (trailing

@@ -69,7 +69,7 @@ if [ -n "$PLUGROOT" ] && [ -d "$PLUGROOT" ]; then
         }
     done
     check "the reference file and all eight prompt fragments shipped" "$needed"
-    stray="$(cd "$PLUGROOT" && find . -path ./.in_use -prune -o \( -name tests -o -name CLAUDE.md -o -name AGENTS.md -o -name CONTRIBUTING.md -o -name '.review*' \) -print)"
+    stray="$(cd "$PLUGROOT" && find . -path ./.in_use -prune -o \( -name tests -o -name CLAUDE.md -o -name AGENTS.md -o -name CONTRIBUTING.md -o -name '.review*' -o -name '.markdownlint*' \) -print)"
     check "no contributor file shipped${stray:+: $stray}" "$([ -z "$stray" ] && echo 0 || echo 1)"
     # Exact shipment fidelity: the installed file set must equal the source
     # plugin directory's — nothing missing, nothing extra (so repo-only files

@@ -3,5 +3,5 @@ default_permissions = "locked"
 [permissions.locked]
 extends = ":read-only"
 
-[permissions.locked.filesystem]
+[permissions.locked.filesystem.":workspace_roots"]
 "secrets/profile-only.txt" = "deny"

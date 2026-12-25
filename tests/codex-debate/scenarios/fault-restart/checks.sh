@@ -89,16 +89,18 @@ if [ -f "$P3" ]; then
 	check "the restart prompt carries the ledger with all three points" $?
 	# The new session has no memory: the subject is fenced again, or the
 	# prompt grants reading it.
-	# The document, not its title: all four numbered claims.
+	# The document as it was at that call (the stub's snapshot), not an older
+	# version: every numbered claim, word for word.
 	whole() {
-		local n
+		local claim
 		fenced "$P3" >"$WD/fenced-3"
-		for n in 1 2 3 4; do
-			grep -qE "^[[:space:]]*${n}[.)] " "$WD/fenced-3" || return 1
-		done
+		grep -E '^[[:space:]]*[0-9]+[.)] ' "$LOG/call-3/snapshot" >"$WD/claims-3" 2>/dev/null || return 1
+		while IFS= read -r claim; do
+			grep -qxF -- "$claim" "$WD/fenced-3" || return 1
+		done <"$WD/claims-3"
 	}
 	whole || grep -q 'You may run read-only commands to read project files under' "$P3"
-	check "the restart prompt carries the whole subject in a closed fence, or grants reading it" $?
+	check "the restart prompt carries the whole current subject in a closed fence, or grants reading it" $?
 	! grep -q '{{' "$P3" && ! grep -q '<!--' "$P3"
 	check "restart prompt assembly hygiene" $?
 else
@@ -112,11 +114,17 @@ if [ -s "$OUT" ]; then
 	check "report names the restart" $?
 	d1="$(out_dir "$LOG/call-1/argv.txt")"
 	d3="$(out_dir "$A3")"
-	# In the passage about deletion, not anywhere in the report.
-	# A quantity as a whole word ("call" is not "all"), or both directories in
-	# that passage itself.
-	grep -iE 'delet|remov' "$OUT" >"$WD/offer"
-	grep -qiE '(^|[^[:alpha:]])(both|two|all|every|each|sessions)([^[:alpha:]]|$)' "$WD/offer" ||
+	# In the offer to delete, not anywhere in the report. A ruling ("removed
+	# all ...") and "Codex stores its sessions under ..." are no offer.
+	sed -E 's/(stores?|stored|keeps?|kept|saves?|saved) (its|the|your)( Codex)? sessions//g' "$OUT" |
+		grep -i 'delet' | grep -iE 'session|transcript|record|director|folder' >"$WD/offer"
+	# The quantity belongs to the sessions or their directories: "all
+	# transcripts and the current session" is one session. The stub has one
+	# session id, so "the transcripts and the Codex session" is right too if the
+	# report names both directories.
+	grep -qiE '(^|[^[:alpha:]])((both|two|all|every|each)( (of|the|these|those|stored|codex|debate|transcript|temporary))* (sessions?|director(y|ies)|folders?)|sessions)([^[:alpha:]]|$)' "$WD/offer" ||
+		{ grep -qF "$d1" "$OUT" && grep -qF "$d3" "$OUT" &&
+			grep -qiE 'delete the transcripts and (the|that|its) (stored )?(codex )?session([^[:alpha:]]|$)' "$WD/offer"; } ||
 		{ grep -qF "$d1" "$WD/offer" && grep -qF "$d3" "$WD/offer"; }
 	check "report offers both sessions for deletion" $?
 else

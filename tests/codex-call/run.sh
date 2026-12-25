@@ -496,6 +496,15 @@ export CODEX_HOME
 mkdir -p "$CODEX_HOME"
 printf 'default_permissions = "locked"\n' > "$CODEX_HOME/config.toml"
 asks "Codex home with a line break in its name"
+# The same at the end of the real name of the working directory, reached
+# through a link: `$(pwd -P)` alone would lose it.
+setup
+reply 1 "$GOOD"
+mkdir -p "$CASE/real"$'\n'"/.codex"
+printf 'default_permissions = "locked"\n' > "$CASE/real"$'\n'"/.codex/config.toml"
+ln -s "$CASE/real"$'\n' "$CASE/link"
+cd "$CASE/link" || exit 1
+asks "working directory behind a link, with a line break at the end of its name"
 # No test can write to the root folder, so the walk itself is checked: from any
 # folder it ends with the .codex folder of the root.
 walk="$(cd "$CASE" && HOME="$CASE" CODEX_HOME='' "$BASH_BIN" -c "$(sed -n '/^codex_folders() {$/,/^}$/p' "$SCRIPT"); codex_folders" | tail -n 1)"

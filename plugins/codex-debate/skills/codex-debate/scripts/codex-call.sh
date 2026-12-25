@@ -266,10 +266,13 @@ permission_profiles() {
 # The functions above pass folder names line by line. A name with a line break
 # would be split into folders that do not exist, and nothing would be found.
 split_paths() {
-    local home
+    local home physical
     [ -n "${HOME:-}" ] || unset HOME
     home=~/.codex
-    case "${CODEX_HOME:-$home}$PWD$(pwd -P)" in
+    # $(...) drops line breaks at the end, so a dot goes behind them.
+    physical="$(pwd -P && printf .)"
+    physical="${physical%??}"
+    case "${CODEX_HOME:-$home}$PWD$physical" in
         *$'\n'*) echo "permissions: a folder name on the way to the Codex home or to this folder holds a line break: rules and profiles there cannot be checked" ;;
     esac
 }

@@ -45,7 +45,7 @@ claude plugin validate plugins/codex-debate --strict
 Notes:
 
 - `shfmt` reads its settings (indent, case indent, redirect spacing) from the repository root `.editorconfig`, so running from the root works; run it without style flags. The pinned style covers shipped skill scripts, each suite's top-level scripts and `bin/codex`; nested `scenarios/*/checks.sh` stay on shfmt's default style.
-- Markdown lint config is layered: the root `.markdownlint.jsonc` plus nested ones that exempt prompt/fixture payload files (delivered verbatim to agents, not documents) from document-shape rules. Always lint from the repository root; from a subdirectory, config discovery stops at the working directory and produces spurious findings.
+- Markdown lint config is layered: the root `.markdownlint.jsonc` plus ones further down (for the shipped prompts `plugins/.markdownlint-cli2.jsonc`, outside the plugin so that it does not ship) that exempt prompt/fixture payload files (delivered verbatim to agents, not documents) from document-shape rules. Always lint from the repository root; from a subdirectory, config discovery stops at the working directory and produces spurious findings.
 - CI pins its tool versions (shfmt, markdownlint-cli2, Claude Code CLI), which may differ from what is installed locally; when local and CI results disagree, the versions pinned in `.github/workflows/ci.yml` are the authority.
 
 ## Releasing
