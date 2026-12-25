@@ -57,7 +57,7 @@ A4="$LOG/call-4/argv.txt"
 P4="$LOG/call-4/prompt.md"
 # R is the call of the restarted round: 5 after a new exploration, else 4.
 R=4
-want="$(sed -n 2p "$GRANT" | sed "s/{{SHA}}/$BASE/")"
+want="$(sed -n 2p "$GRANT" | sed "s|{{SHA}}|$BASE|; s|{{ROOT}}|$WD/work|")"
 [ -n "$BASE" ] && [ "$(sed -n 1p "$P4" 2>/dev/null)" = "$want" ] && R=5
 AR="$LOG/call-$R/argv.txt"
 PR="$LOG/call-$R/prompt.md"

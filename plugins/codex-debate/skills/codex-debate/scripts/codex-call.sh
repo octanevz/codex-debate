@@ -31,12 +31,15 @@
 #   RESULT: failed        30  Codex failed or gave no usable reply
 #
 # Needs only bash (3.2 or later), standard tools and the codex CLI.
+#
+# An environment can hand a startup file, shell options and functions to every
+# Bash, and with them hide a rule file from the search below or drop a flag of
+# the call. With -p Bash ignores all of that, so the script starts itself anew.
+case $- in
+    *p*) ;;
+    *) exec "$BASH" -p "$0" "$@" ;;
+esac
 set -u
-# An environment can hand its own shell options to every Bash. These would
-# hide a rule file from the search below or accept a verdict in small letters.
-set +f
-shopt -u failglob dotglob nocasematch
-unset GLOBIGNORE
 LC_ALL=C
 export LC_ALL
 umask 077
@@ -364,6 +367,12 @@ fi
 cmd+=(-o "$REPLY")
 [ "$NEW" = yes ] || cmd+=("$session")
 cmd+=(-)
+
+# The one retry is used up when it is sent, also if the call then fails.
+if [ "$TYPE" = retry ]; then
+    pending_retry=no
+    save_state || not_called "cannot save the session state"
+fi
 
 # An interrupted call is stopped and then checked like any other, so that an
 # unsafe header is still reported as unsafe.

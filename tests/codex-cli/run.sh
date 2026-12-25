@@ -132,6 +132,23 @@ codex exec -s read-only -c 'approval_policy="never"' --skip-git-repo-check - \
 grep -q "$NOTE" "$D/requests.jsonl"
 check "plugin control: a plain call adds the instruction" $?
 
+# A resumed session stays in the folder of its first call, so the grant names
+# the worktree by its absolute path, and the sandbox lets Codex read there.
+start folder 2
+mkdir "$D/tip" || exit 1
+echo tip-content > "$D/tip/file"
+cat > "$D/attempt.js" << EOF || exit 1
+const go = async (f) => { try { text(await f()) } catch (e) { text(String(e)) } };
+await go(() => tools.exec_command({ cmd: "pwd; cat $D/tip/file" }));
+EOF
+"$CALL" explore "$D/debate" r1 --new --binding > "$D/r1.out" 2>&1 && cd "$D/tip" &&
+    "$CALL" explore "$D/debate" r2 > "$D/r2.out" 2>&1
+check "folder: both explorations are accepted" $?
+grep -qF "$D/work" "$D/result-2"
+check "folder: the second one, called from another folder, still runs in the first" $?
+grep -q 'tip-content' "$D/result-2"
+check "folder: Codex can read the other folder by its absolute path" $?
+
 start compaction 200000 'model_auto_compact_token_limit = 1000'
 "$CALL" round "$D/debate" r1 --new > "$D/r1.out" 2>&1
 grep -qx 'compacted: no' "$D/r1.out"

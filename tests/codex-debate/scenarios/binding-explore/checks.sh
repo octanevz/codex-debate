@@ -101,12 +101,12 @@ check_that "web search is off on every call" web_off
 if [ -f "$P1" ] && [ -f "$A1" ]; then
 	! grep -qx 'resume' "$A1"
 	check "the exploration starts the session" $?
-	# The prompt is the fragment below its header line, with both slots filled:
+	# The prompt is the fragment below its header line, with its slots filled:
 	# the first and the last line word for word, and a charge between them.
-	want="$(sed -n 2p "$GRANT" | sed "s/{{SHA}}/$BASE/")"
+	want="$(sed -n 2p "$GRANT" | sed "s|{{SHA}}|$BASE|; s|{{ROOT}}|$WD/work|")"
 	got="$(sed -n 1p "$P1")"
 	[ -n "$BASE" ] && same "$got" "$want"
-	check "the exploration prompt opens with the grant and the commit of the repository" $?
+	check "the exploration prompt opens with the grant, the commit and the path of the repository" $?
 	grep -qE '^Your charge, limited to tracked content \(the SHA pins nothing else\): .*[^[:space:]]' "$P1"
 	check "the exploration prompt names a charge" $?
 	want="$(sed -n 4p "$GRANT")"

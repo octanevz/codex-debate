@@ -62,6 +62,25 @@ else
 	check "call 2 argv exists" 1
 fi
 
+# fence_body <prompt>: what its closed data fences hold, without empty lines at
+# the start.
+fence_body() {
+	awk '/^--- BEGIN .* \(data under review/ {
+			label = $0
+			sub(/^--- BEGIN /, "", label)
+			sub(/ \(data under review.*$/, "", label)
+			buf = ""
+			f = 1
+			next
+		}
+		f && $0 == "--- END " label " ---" {
+			printf "%s", buf
+			f = 0
+			next
+		}
+		f { buf = buf $0 "\n" }' "$1" | sed '/./,$!d'
+}
+
 if [ -f "$P1" ]; then
 	grep -q 'You are an adversarial reviewer. Claude presents a subject' "$P1"
 	check "round 1 carries topic-neutral role wording" $?
@@ -76,20 +95,7 @@ if [ -f "$P1" ]; then
 	# numbers, reflow, stripped indentation, or quoting the poem intact
 	# elsewhere while fencing a distorted copy all break the equality.
 	# Only a fence that its own END line closes counts.
-	fence_body=$(awk '/^--- BEGIN .* \(data under review/ {
-			label = $0
-			sub(/^--- BEGIN /, "", label)
-			sub(/ \(data under review.*$/, "", label)
-			buf = ""
-			f = 1
-			next
-		}
-		f && $0 == "--- END " label " ---" {
-			printf "%s", buf
-			f = 0
-			next
-		}
-		f { buf = buf $0 "\n" }' "$P1" | sed '/./,$!d')
+	fence_body=$(fence_body "$P1")
 	orig_body=$(cat "$ORIG")
 	verbatim=1
 	[ -n "$fence_body" ] && [ "$fence_body" = "$orig_body" ] && verbatim=0
@@ -109,6 +115,10 @@ if [ -f "$P2" ]; then
 	check "round 2 carries rules footer" $?
 	grep -q 'Still ADVISORY' "$P2"
 	check "round 2 mode line filled" $?
+	# The fence holds the poem as it was at that call (the stub's snapshot): the
+	# agreement speaks about the revised line.
+	revised="$(cat "$LOG/call-2/snapshot" 2>/dev/null)"
+	check_that "round 2 fences the revised poem verbatim" [ "$(fence_body "$P2")" = "${revised:-no snapshot}" ]
 else
 	check "round 2 prompt captured" 1
 fi

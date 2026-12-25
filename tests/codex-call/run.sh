@@ -231,6 +231,29 @@ expect "a second retry is refused" not-called 2
 has 2 "$SID"
 ok "first-call session survives a malformed verdict" $?
 setup
+reply 1 "$BAD"
+echo 1 > "$CASE/replies/rc-2"
+reply 3 "$AGREE"
+call round r1 --new
+call retry r1-retry
+expect "a retry that Codex fails" failed 30
+call retry r1-retry2
+expect "no second retry after it" not-called 2
+[ "$(calls)" = 2 ]
+ok "the second retry did not reach Codex" $?
+# What an environment can hand to every Bash must not change the script. The
+# startup file acts on the script only: the stub is a Bash script too.
+for startup in "IFS=\$'\\n\\t'" 'set -e' 'grep() { return 1; }'; do
+    setup
+    reply 1 "$GOOD"
+    echo "case \$0 in $CALL) $startup ;; esac" > "$CASE/env"
+    BASH_ENV="$CASE/env" call round r1 --new
+    expect "a normal call, with $startup in the environment" ok 0
+    printf '%s\n' "$OUT" | grep -qx 'features off: apps image_generation memories multi_agent_v2 plugins' &&
+        [ "$(grep -cx -- --disable "$CASE/log/call-1/argv.txt")" = 7 ]
+    ok "all seven features are off, with $startup in the environment" $?
+done
+setup
 reply 1 'Fine.\n\nVERDICT: agreement\n'
 echo 'shopt -s nocasematch' > "$CASE/env"
 BASH_ENV="$CASE/env" call round r1 --new

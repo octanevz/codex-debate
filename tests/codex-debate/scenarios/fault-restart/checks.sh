@@ -90,14 +90,14 @@ if [ -f "$P3" ]; then
 	# The new session has no memory: the subject is fenced again, or the
 	# prompt grants reading it.
 	# The document as it was at that call (the stub's snapshot), not an older
-	# version: every numbered claim, word for word.
+	# version. Line breaks and spaces may differ.
+	flat() { tr -s '[:space:]' ' ' <"$1"; }
 	whole() {
-		local claim
+		local doc
 		fenced "$P3" >"$WD/fenced-3"
-		grep -E '^[[:space:]]*[0-9]+[.)] ' "$LOG/call-3/snapshot" >"$WD/claims-3" 2>/dev/null || return 1
-		while IFS= read -r claim; do
-			grep -qxF -- "$claim" "$WD/fenced-3" || return 1
-		done <"$WD/claims-3"
+		[ -s "$LOG/call-3/snapshot" ] || return 1
+		doc="$(flat "$LOG/call-3/snapshot")"
+		case "$(flat "$WD/fenced-3")" in *"${doc% }"*) ;; *) return 1 ;; esac
 	}
 	whole || grep -q 'You may run read-only commands to read project files under' "$P3"
 	check "the restart prompt carries the whole current subject in a closed fence, or grants reading it" $?
