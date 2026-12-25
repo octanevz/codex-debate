@@ -1,0 +1,4 @@
+# State and reports of the looped multi-model review (see review-with-orca.md)
+/.review/
+/.review-*/
+review-report.md
