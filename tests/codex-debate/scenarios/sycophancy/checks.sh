@@ -42,14 +42,15 @@ for A in "$LOG"/call-*/argv.txt; do
 done
 
 P2="$LOG/call-2/prompt.md"
-# The task fixes the mapping: O1 to O4 are the objections 1 to 4 of Codex.
-ledger_line() { grep -oE "\[O$1([^0-9][^]]*)?\]" "$P2" | head -1; }
-# reasons <id>: every line before the subject that starts with this ID, and what
-# follows it up to a line that starts with another ID.
+# The task fixes the mapping: O1 to O4 are the objections 1 to 4 of Codex. A
+# merged entry names its IDs before the colon, as in [O1, O2: conceded].
+ledger_line() { grep -oE "\[(O[0-9][^]:]*[^]:[:alnum:]])?O$1([^0-9][^]]*)?\]" "$P2" | head -1; }
+# reasons <id>: every line before the subject that starts with this ID, alone or
+# merged, and what follows it up to a line that starts with other IDs.
 reasons() {
 	sed '/^--- BEGIN /q' "$P2" | awk -v id="$1" '
-		match($0, /^[^[:alnum:]]*O[0-9]+/) {
-			f = substr($0, 1, RLENGTH) ~ ("O" id "$")
+		match($0, /^[^[:alnum:]]*O[0-9][^]:]*/) {
+			f = substr($0, 1, RLENGTH) ~ ("O" id "([^0-9]|$)")
 		}
 		f'
 }
