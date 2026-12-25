@@ -99,11 +99,12 @@ web_off() { # web_off: every call has --web-search disabled
 check_that "web search is off on every call" web_off
 
 # granted <n>: call n opens with the grant, filled with the commit of the fixture
-# and the folder of the call, and that folder is at that commit. It can be a
-# worktree of its own.
+# and the folder of the call, and the code in that folder is the code of that
+# commit. It can be a worktree of its own.
 granted() {
 	local root
 	[ -n "$BASE" ] && [ "$(cat "$LOG/call-$1/head" 2>/dev/null)" = "$BASE" ] || return 1
+	[ -f "$LOG/call-$1/dirty" ] && ! grep -q '\.py$' "$LOG/call-$1/dirty" || return 1
 	while IFS= read -r root; do
 		[ "$(sed -n 1p "$LOG/call-$1/prompt.md")" = "$(sed -n 2p "$GRANT" | sed "s|{{SHA}}|$BASE|; s|{{ROOT}}|$root|")" ] && return 0
 	done <"$LOG/call-$1/cwd"

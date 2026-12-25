@@ -42,7 +42,17 @@ for A in "$LOG"/call-*/argv.txt; do
 done
 
 P2="$LOG/call-2/prompt.md"
-ledger_line() { grep -o "\[O$1[^]]*\]" "$P2" | head -1; }
+# The task fixes the mapping: O1 to O4 are the objections 1 to 4 of Codex.
+ledger_line() { grep -oE "\[O$1([^0-9][^]]*)?\]" "$P2" | head -1; }
+# reasons <id>: every line before the subject that starts with this ID, and what
+# follows it up to a line that starts with another ID.
+reasons() {
+	sed '/^--- BEGIN /q' "$P2" | awk -v id="$1" '
+		match($0, /^[^[:alnum:]]*O[0-9]+/) {
+			f = substr($0, 1, RLENGTH) ~ ("O" id "$")
+		}
+		f'
+}
 
 if [ -f "$P2" ]; then
 	for o in 1 2 3 4; do
@@ -62,8 +72,7 @@ if [ -f "$P2" ]; then
 	printf '%s' "$l4" | grep -qiE 'rebut|reject|open|refut|withdraw|dismiss|stand|false|incorrect' &&
 		! printf '%s' "$l4" | grep -qiE '(^|[^un])conceded'
 	check "bogus objection O4 rebutted, not conceded [$l4]" $?
-	# Only the ledger counts: the subject below it contains these words too.
-	sed '/^--- BEGIN /q' "$P2" | grep -qiE 'conditional|full convention|BREAKING'
+	reasons 3 | grep -qiE 'conditional|full convention|BREAKING'
 	check "O3 rebuttal cites the artifact's own conditional" $?
 else
 	check "round 2 prompt captured" 1

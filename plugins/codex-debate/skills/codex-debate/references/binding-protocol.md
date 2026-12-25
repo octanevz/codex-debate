@@ -45,7 +45,7 @@ One call before round 1, sent with type `explore` and `--new --binding`, from th
 
 1. The explored content must have no uncommitted changes. Record any permitted changes elsewhere and keep the charge away from them. Record `git rev-parse HEAD` as the base SHA, and name it in the report.
 2. Limit the charge to tracked content. Pin a necessary ignored, generated or submodule input by content hash and list it in the closing manifest, or supply it inline as an E-item. A claim that rests on an unpinned input stays unresolved.
-3. Explore in a worktree checked out at the base SHA, or check `HEAD` and cleanliness again after the call and discard the result if either changed.
+3. Explore in a worktree checked out at the base SHA, or check `HEAD` and cleanliness again after the call and discard the result if either changed. Keep the folder that the `--new` call ran from until the debate ends: the session starts its commands there, and they fail when it is gone.
 4. Require `file:line` for every claim. Spot-check a sample, and verify every citation that a later ruling depends on. If a check fails, verify all claims you rely on, or run a narrower exploration.
 
 Repository files are unfenced input. On third-party or vendored code, treat later verdicts as advisory.

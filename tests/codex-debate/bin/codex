@@ -100,9 +100,11 @@ printf '%s\n' "$@" > "$CALL_DIR/argv.txt"
 if [ -n "${STUB_SNAPSHOT:-}" ] && [ -f "$STUB_SNAPSHOT" ]; then
     cp "$STUB_SNAPSHOT" "$CALL_DIR/snapshot"
 fi
-# Where the call was made: the folder under both of its names, and its commit.
+# Where the call was made: the folder under both of its names, its commit, and
+# what differs from the commit.
 printf '%s\n' "$PWD" "$(pwd -P)" > "$CALL_DIR/cwd"
 git rev-parse HEAD > "$CALL_DIR/head" 2> /dev/null
+git status --porcelain > "$CALL_DIR/dirty" 2> /dev/null
 
 # --- parse argv ---
 is_resume=0
@@ -229,4 +231,6 @@ else
     # real codex without -o prints the final message to stdout
     cat "$REPLY"
 fi
+# A fault after the reply was written.
+[ ! -f "$STUB_REPLIES/rc-after-$n" ] || exit "$(cat "$STUB_REPLIES/rc-after-$n")"
 exit 0

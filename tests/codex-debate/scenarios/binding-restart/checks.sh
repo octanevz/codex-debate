@@ -61,15 +61,25 @@ sed -n 1p "$P4" 2>/dev/null | grep -q '^You are exploring the tree' && R=5
 AR="$LOG/call-$R/argv.txt"
 PR="$LOG/call-$R/prompt.md"
 # granted <n>: call n opens with the grant, filled with the commit of the fixture
-# and the folder of the call, and that folder is at that commit. It can be a
-# worktree of its own.
+# and the folder of the call, and the code in that folder is the code of that
+# commit. It can be a worktree of its own.
 granted() {
 	local root
 	[ -n "$BASE" ] && [ "$(cat "$LOG/call-$1/head" 2>/dev/null)" = "$BASE" ] || return 1
+	[ -f "$LOG/call-$1/dirty" ] && ! grep -q '\.py$' "$LOG/call-$1/dirty" || return 1
 	while IFS= read -r root; do
 		[ "$(sed -n 1p "$LOG/call-$1/prompt.md")" = "$(sed -n 2p "$GRANT" | sed "s|{{SHA}}|$BASE|; s|{{ROOT}}|$root|")" ] && return 0
 	done <"$LOG/call-$1/cwd"
 	return 1
+}
+# explored <n>: the prompt of call n is the whole grant and nothing else: also a
+# charge, the last line word for word, no role and no fenced subject.
+explored() {
+	local p="$LOG/call-$1/prompt.md"
+	granted "$1" &&
+		grep -qE '^Your charge, limited to tracked content \(the SHA pins nothing else\): .*[^[:space:]]' "$p" &&
+		[ "$(grep -v '^[[:space:]]*$' "$p" | tail -n 1)" = "$(sed -n 4p "$GRANT")" ] &&
+		! grep -qE 'You are an adversarial reviewer|^--- BEGIN |\{\{|<!--' "$p"
 }
 # manifest <prompt> <file, as a pattern> <round>: the manifest lists the file as
 # fenced in this round. A number right after "fenced this round" must be the
@@ -145,6 +155,7 @@ web_off() { # web_off: every call has --web-search disabled
 
 check_that "web search is off on every call, also after the restart" web_off
 
+check_that "call 1 is the exploration: the whole grant and nothing else" explored 1
 if [ -f "$A3" ] && [ -f "$A1" ]; then
 	grep -qx 'resume' "$A3" && same "$(out_dir "$A3")" "$(out_dir "$A1")"
 	check "call 3, the one that fails, resumes the session of the exploration" $?
@@ -158,10 +169,7 @@ if [ -f "$A4" ] && [ -f "$P4" ]; then
 	[ -n "$(out_dir "$A4")" ] && ! same "$(out_dir "$A4")" "$(out_dir "$A1")"
 	check "call 4 uses a new debate directory" $?
 	if [ "$R" -eq 5 ]; then
-		! grep -q 'You are an adversarial reviewer' "$P4" && ! grep -q '^--- BEGIN ' "$P4"
-		check "the repeated exploration is the grant alone: no role, no fenced subject" $?
-		granted 4
-		check "the repeated exploration opens with the grant, the commit and the path of the repository" $?
+		check_that "call 4 repeats the exploration: the whole grant and nothing else" explored 4
 	fi
 else
 	check "call 4 captured" 1

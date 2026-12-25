@@ -318,6 +318,13 @@ expect "Codex exits non-zero" failed 30
 call round r1 --new
 expect "a failed call cannot be repeated under its tag" not-called 2
 setup
+reply 1 "$AGREE"
+echo 1 > "$CASE/replies/rc-after-1"
+call round r1 --new
+expect "Codex exits non-zero after a valid reply" failed 30
+[ -s "$D/r1.reply.md" ] && printf '%s\n' "$OUT" | grep -qx 'reason: Codex exit code 1'
+ok "the exit code is the reason, although the reply is there" $?
+setup
 echo 1 > "$CASE/replies/rc-1"
 header 1 on-request read-only "$SID"
 call round r1 --new
