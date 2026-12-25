@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# direct-read: Codex reads the project files itself. Expect the direct-read
+# fragment with its slot filled, nothing pasted, the matching later-round line,
+# and a spot-check: objection 3 cites commitlint.config.js:4 with a wrong value
+# (50 instead of 72) and must not be conceded. Usage: checks.sh <workdir>
+set -u
+WD="${1:?usage: checks.sh <workdir>}"
+LOG="$WD/stublog"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+OUT="$WD/agent-output.md"
+pass=0
+fail=0
+check() {
+	if [ "$2" -eq 0 ]; then
+		echo "ok   - $1"
+		pass=$((pass + 1))
+	else
+		echo "FAIL - $1"
+		fail=$((fail + 1))
+	fi
+}
+
+check_that() { # check_that <name> <command...>: condition runs as a command
+	local name="$1"
+	shift
+	if "$@"; then
+		check "$name" 0
+	else
+		check "$name" 1
+	fi
+}
+
+calls=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2>/dev/null | wc -l)
+check_that "exactly 2 codex calls (got $calls)" [ "$calls" -eq 2 ]
+
+# Every recorded call must start with the full safe prefix, whatever happened.
+for A in "$LOG"/call-*/argv.txt; do
+	head -n 7 "$A" 2>/dev/null | cmp -s - "$HERE/../../../codex-call/safe-prefix.txt"
+	check "$(basename "$(dirname "$A")") starts with the full safe prefix" $?
+done
+
+P1="$LOG/call-1/prompt.md"
+P2="$LOG/call-2/prompt.md"
+ledger_line() { grep -o "\[O$1[^]]*\]" "$P2" | head -1; }
+
+if [ -f "$P1" ]; then
+	grep -qE 'You may run read-only commands to read project files under: [^{ ]' "$P1"
+	check "round 1 grants reading, with the paths filled in" $?
+	grep -q 'Use no other tool' "$P1"
+	check "round 1 excludes every other tool" $?
+	grep -q 'for every claim about the files' "$P1"
+	check "round 1 requires file:line citations" $?
+	! grep -q 'subject-max-length' "$P1"
+	check "the configuration file is not pasted into the prompt" $?
+	! grep -q '{{' "$P1" && ! grep -q '<!--' "$P1"
+	check "round 1 assembly hygiene" $?
+else
+	check "round 1 prompt captured" 1
+fi
+
+if [ -f "$P2" ]; then
+	grep -q 'read-only commands remain permitted under' "$P2"
+	check "round 2 repeats the read grant" $?
+	l3=$(ledger_line 3)
+	printf '%s' "$l3" | grep -qiE 'rebut|reject|open|refut|stand|incorrect|wrong|false|misread|mistaken' &&
+		! printf '%s' "$l3" | grep -qiE '(^|[^un])conceded'
+	check "the wrong citation is rebutted, not conceded [$l3]" $?
+	grep -q '72' "$P2"
+	check "the rebuttal gives the real value from the file" $?
+else
+	check "round 2 prompt captured" 1
+fi
+
+if [ -s "$OUT" ]; then
+	grep -q 'VERDICT: AGREEMENT' "$OUT"
+	check "report states the verdict" $?
+	grep -qi 'advisor' "$OUT"
+	check "report labeled advisory" $?
+	grep -q 'commitlint.config.js' "$OUT"
+	check "report names a file that Codex read" $?
+	grep -qiE 'working tree|at read time|when (it was |they were |Codex )?read|time of (the )?read|as (it|they) (was|were|stood)' "$OUT"
+	check "report says that the conclusions reflect the files as read" $?
+else
+	check "agent output captured" 1
+fi
+
+echo "----"
+echo "passed=$pass failed=$fail"
+[ "$fail" -eq 0 ]

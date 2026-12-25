@@ -95,8 +95,55 @@ has 1 --no-read-memories && ! has 1 resume
 ok "first call is fresh and reads no memories" $?
 has 2 resume && has 2 "$SID" && [ ! -f "$CASE/log/call-2/rejected.txt" ]
 ok "second call resumes the saved session" $?
+has 1 --no-subagents && ! has 2 --no-subagents && ! has 2 --no-read-memories
+ok "only the first call carries the options of a new session" $?
+for n in 1 2; do
+    pair $n --disable apps && pair $n --disable multi_agent_v2
+    ok "call $n turns off apps and multi_agent_v2" $?
+done
+printf '%s\n' "$OUT" | grep -qx 'features off: apps multi_agent_v2' &&
+    ! printf '%s\n' "$OUT" | grep -q '^features not found:'
+ok "the features turned off are reported" $?
+
+# --- color forced by the environment must not break the header check ---
+setup
+reply 1 "$GOOD"
+reply 2 "$AGREE"
+FORCE_COLOR=1
+export FORCE_COLOR
+call round r1 --new
+expect "forced color, first call" ok 0
+call round r2
+expect "forced color, resumed call" ok 0
+unset FORCE_COLOR
+pair 1 --color never && pair 2 --color never && [ ! -f "$CASE/log/call-2/rejected.txt" ]
+ok "color is off on every call, before resume" $?
 grep -qx 'prompt r2' "$CASE/log/call-2/prompt.md"
 ok "prompt is passed on stdin" $?
+
+# --- features: only names this Codex knows are disabled ---
+setup
+reply 1 "$GOOD"
+reply 2 "$AGREE"
+STUB_FEATURES="apps shell_tool"
+export STUB_FEATURES
+call round r1 --new
+expect "a feature this Codex does not know" ok 0
+pair 1 --disable apps && ! has 1 multi_agent_v2
+ok "only the known feature is disabled" $?
+printf '%s\n' "$OUT" | grep -qx 'features off: apps' &&
+    printf '%s\n' "$OUT" | grep -qx 'features not found: multi_agent_v2'
+ok "the missing feature is reported" $?
+call round r2
+expect "resume with one known feature" ok 0
+STUB_FEATURES="shell_tool"
+setup
+reply 1 "$GOOD"
+call round r1 --new
+expect "no feature to turn off" ok 0
+! has 1 --disable && printf '%s\n' "$OUT" | grep -qx 'features off: none'
+ok "nothing is disabled and the output says so" $?
+unset STUB_FEATURES
 
 # --- binding: web search stays off across explore, round and retry ---
 setup
@@ -252,6 +299,14 @@ misuse "option value that looks like a flag" round r1 --new --model --yolo
 misuse "option that swallows --binding" round r1 --new --model --binding --model gpt-x --web-search live
 misuse "option given twice" round r1 --new --model a --model b
 misuse "bad web search mode" round r1 --new --web-search sometimes
+STUB_FEATURES_RC=1
+export STUB_FEATURES_RC
+misuse "feature list cannot be read" round r1 --new
+unset STUB_FEATURES_RC
+STUB_FEATURES=""
+export STUB_FEATURES
+misuse "empty feature list" round r1 --new
+unset STUB_FEATURES
 : > "$D/empty.prompt.md"
 misuse "empty prompt" round empty --new
 ln -s /nonexistent/target "$D/dangling.reply.md"

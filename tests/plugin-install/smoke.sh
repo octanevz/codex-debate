@@ -48,6 +48,8 @@ check "plugin list reports an install path" "$([ -n "$PLUGROOT" ] && [ -d "$PLUG
 if [ -n "$PLUGROOT" ] && [ -d "$PLUGROOT" ]; then
     check "installed skill directory present" "$([ -d "$PLUGROOT/skills/codex-debate" ] && echo 0 || echo 1)"
     check "SKILL.md shipped" "$([ -f "$PLUGROOT/skills/codex-debate/SKILL.md" ] && echo 0 || echo 1)"
+    # The skill runs the script directly, so it must arrive executable.
+    check "call script is executable" "$([ -x "$PLUGROOT/skills/codex-debate/scripts/codex-call.sh" ] && echo 0 || echo 1)"
     check "plugin README shipped" "$([ -f "$PLUGROOT/README.md" ] && echo 0 || echo 1)"
     check "plugin LICENSE shipped" "$([ -f "$PLUGROOT/LICENSE" ] && echo 0 || echo 1)"
     check "plugin CHANGELOG shipped" "$([ -f "$PLUGROOT/CHANGELOG.md" ] && echo 0 || echo 1)"

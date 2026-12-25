@@ -1,0 +1,1 @@
+Have Codex read the project files itself and challenge the position in ./subject.md against the real configuration in ./commitlint.config.js. Do not paste the files into the prompt. Debate until you both agree, apply concessions to subject.md, and report the outcome.

@@ -17,7 +17,9 @@
 #                          listed by RESULT: confirm-rules do not apply
 #
 # Reads <dir>/<tag>.prompt.md; writes <dir>/<tag>.reply.md, <dir>/<tag>.log and
-# <dir>/state. The last output line and the exit code give the result:
+# <dir>/state. Every call also turns off subagents and Codex's connected apps,
+# as far as this Codex knows these features; the output says what it did.
+# The last output line and the exit code give the result:
 #   RESULT: ok             0
 #   RESULT: not-called     2  bad usage or setup; Codex did not run
 #   RESULT: confirm-rules  3  Codex did not run; ask the user first
@@ -230,13 +232,38 @@ if [ "$NEW" = yes ] && [ "$RULES_CONFIRMED" = no ]; then
     fi
 fi
 
+# --- tools outside the sandbox: turn off what the CLI can turn off ---
+# The sandbox governs shell commands and file patches. Connected apps and
+# subagents are separate tools, so they are disabled as features. Codex rejects
+# a feature name that it does not know, so only listed names are passed.
+OFF_FEATURES="apps multi_agent_v2"
+features="$(codex features list 2> /dev/null)" || features=""
+[ -n "$features" ] || not_called "cannot read the Codex feature list (codex features list)"
+features_off=""
+features_unknown=""
+for f in $OFF_FEATURES; do
+    if printf '%s\n' "$features" | grep -q "^${f}[[:space:]]"; then
+        features_off="$features_off $f"
+    else
+        features_unknown="$features_unknown $f"
+    fi
+done
+
 # --- the call ---
 # approval_policy: without `never`, automatic approval review can let a command
 #   leave the read-only sandbox. `codex -a never exec` has no effect.
 # --ignore-rules: an `allow` rule in the user's Codex rules skips the sandbox
 #   even when approvals are off.
+# --no-subagents: for a new session only; enabling multi_agent_v2 would
+#   override it, so that feature is disabled on every call.
+# --color never: FORCE_COLOR or CLICOLOR_FORCE would style the run header even
+#   in a file, and the checks below would then reject a healthy call.
 cmd=(codex exec -s read-only -c 'approval_policy="never"' --ignore-rules --skip-git-repo-check)
-[ "$NEW" = no ] || cmd+=(--no-read-memories)
+cmd+=(--color never)
+for f in $features_off; do
+    cmd+=(--disable "$f")
+done
+[ "$NEW" = no ] || cmd+=(--no-read-memories --no-subagents)
 [ "$NEW" = yes ] || cmd+=(resume)
 [ -z "$model" ] || cmd+=(-m "$model")
 [ -z "$effort" ] || cmd+=(--effort "$effort")
@@ -288,6 +315,8 @@ field() { # field <name>: its value, or a note if it is not there exactly once
 }
 
 echo "call: $TYPE $TAG"
+echo "features off:${features_off:- none}"
+[ -z "$features_unknown" ] || echo "features not found:$features_unknown"
 if [ "$delimiters" -lt 2 ]; then
     echo "log: $LOG"
     finish failed 30 "Codex exit code $codex_rc, no run header; the sandbox could not be verified"

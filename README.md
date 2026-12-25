@@ -59,14 +59,15 @@ Your wording decides whether your file is changed:
 | a "second opinion" on a file, or only a review | Your file stays as it is; Claude edits a copy and shows you the diff |
 | a debate about a topic, without a file | Claude writes the outcome to a new file, the position file |
 
-Edits stay in place if the debate ends without agreement or stops because of an error.
+New files go to the working directory. Claude never overwrites an existing file, and its report names the path. Edits stay in place if the debate ends without agreement or stops because of an error.
 
 You can also choose:
 
 - the [autonomy mode](#autonomy-modes): whether Claude asks you during the debate (default: no);
 - the [rigor](#rigor-advisory-or-binding): an opinion (default) or a binding record;
 - the round cap: "max 3 rounds", "up to 10 rounds" (default: 5);
-- the [Codex model and effort](#codex-model-and-effort).
+- the [Codex model and effort](#codex-model-and-effort);
+- Codex's [web search](#web-search).
 
 Ready-to-copy requests: [technical examples](docs/examples-technical.md) and [non-technical examples](docs/examples-non-technical.md).
 
@@ -81,7 +82,9 @@ Ready-to-copy requests: [technical examples](docs/examples-technical.md) and [no
 
 At the cap, open points are reported as unresolved, never as agreed. A fix that Claude accepts from Codex's last reply is labeled "unreviewed by Codex".
 
-Allow several minutes per Codex call. Each round needs one; retries, repository exploration and late requests for evidence can add calls beyond the cap.
+Allow several minutes per Codex call. Each round needs one; retries, repository exploration and late requests for evidence can add calls beyond the cap. A call that takes longer than 10 minutes can continue in the background, and Claude waits for it. Claude Code may ask for your permission before each call; if you do not allow the script for the session, `auto` mode stops at every round.
+
+If a call fails because of a provider or network error, Claude restarts the debate once in a new Codex session and carries its rulings over. Any other failure ends the debate, and the report says why.
 
 ## Options
 
@@ -108,51 +111,36 @@ To break a deadlock, pick a side, add a constraint, or send both in another dire
 
 ### Codex model and effort
 
-Say "model gpt-6.3-astra" or "effort xhigh"; the choice applies to the whole debate. Which effort levels exist depends on the model. Otherwise Codex uses the defaults in your Codex configuration. The report tells you if they differ from the recommendation.
+Say "model gpt-6.3-astra" or "effort xhigh"; the choice applies to the whole debate. Which effort levels exist depends on the model. Otherwise Codex uses the defaults in your Codex configuration. If the model or effort is weaker than recommended, Claude tells you after the first call, and again in the report.
+
+### Web search
+
+In an advisory debate, Codex searches the web only if your Codex configuration allows it, and it must give a URL for every fact it takes from there. To set it for one debate, say "with live web search" or "without web search"; the modes are `disabled`, `cached`, `indexed` and `live`. Binding debates always turn web search off.
 
 ## Debate shapes
 
-How you phrase the request decides what the debate tests. These are prompt patterns, not separate modes; combine them with any mode and rigor.
+How you phrase the request decides what the debate tests. These are prompt patterns, not separate modes; combine them with any mode and rigor. The [technical](docs/examples-technical.md) and [non-technical](docs/examples-non-technical.md) examples have a request to copy for each shape; their "Selects" column names it.
 
 **Single prosecutor** (default). Codex attacks, Claude rules, as in the example under [Usage](#usage). Use it to stress-test your work.
 
 **Socratic interrogation.** Codex attacks with the questions the document should answer but doesn't. Use it for early drafts, policies and specs, where the main risk is what they leave unsaid. Good answers invite new questions, so expect some open questions at the cap.
 
-```text
-Have Codex interrogate `docs/data-retention.md`: attack it with the questions it fails to answer, and debate the gaps until you agree
-```
-
 **Devil's advocate.** Codex makes the strongest case against a decision you have already made, and Claude defends it. The aim is a joint verdict: the decision stands, with its remaining risks named, or it should be revisited.
-
-```text
-We decided to pin exact tool versions in CI rather than track latest. Have Codex play devil's advocate: it makes the strongest case against the decision, you defend it, and you debate to a joint verdict with residual risks named
-```
 
 **Pre-registered assessment.** Claude writes down its own findings before Codex speaks, so Codex cannot influence them. Codex then attacks them and fills the gaps.
 
-```text
-Assess `docs/incident-runbook.md` yourself first and write down your findings; then have Codex attack your assessment and fill any gaps, debating to agreement
-```
-
 **Blind review, then cross-attack.** Both sides review the subject without seeing the other's findings, then attack each other's lists to produce one joint list. Two independent reviews can find different problems, at extra cost.
 
-```text
-You and Codex both review `src/billing/` for defects independently. Lock in your findings blind, then cross-attack each other's lists and debate to a joint final list
-```
-
 **Add-on: fresh-eyes verdict.** After the agreement, a new Codex session without memory of it attacks the agreed result. This can reveal weaknesses that both debaters overlooked. Allow for an extra exchange or two.
-
-```text
-Debate `specs/auth-design.md` with Codex until you agree, then have a fresh Codex session attack the agreed result. Review its objections yourself and apply the fixes you accept
-```
 
 ## Security, data and cost
 
 - **Codex runs in a read-only sandbox.** One bundled script makes every call, turns approvals off, and checks the settings Codex reports. If they are wrong, Claude stops and warns you, because Codex may already have run with wider rights. Claude reviews every suggestion and makes all changes itself.
 - **Codex can still read.** The sandbox does not limit reading to the files you name. What Codex reads, and everything Claude sends it, goes to its model provider, normally OpenAI. In advisory debates Codex can also search the web if your configuration allows it; binding debates turn this off.
 - **Your Codex command rules do not apply.** These are the `.rules` files in `~/.codex/rules` and in a project's `.codex/rules`. An `allow` rule could let a command skip the sandbox, and Codex can only ignore all rules or none. If the skill finds rules that forbid a command or ask first, Claude shows them and starts the debate only after your yes. This search can miss unusual rules.
-- **Not covered by the sandbox:** MCP servers and hooks you have configured for Codex, and policy managed by your administrator. They stay active and are your own trust decision.
+- **The sandbox covers shell commands and file patches, not every tool.** The script also turns off subagents and Codex's connected apps for the debate. MCP servers, other connectors and hooks you have configured for Codex, and policy managed by your administrator, stay active and act outside the sandbox. They are your own trust decision.
 - **Documents can manipulate the review.** If you don't control the content, treat the verdict as advisory, even in a binding debate.
+- **Project instructions reach Codex.** Codex can also receive project instructions from `AGENTS.md` and follow references they contain, which can influence the review even when the subject is fenced.
 - **Both sides cost usage:** your Claude Code session and your OpenAI plan or API account.
 - **Local records:** the transcripts are in a temporary directory, which your system may clear. Codex keeps its session under `~/.codex` (or `$CODEX_HOME`) until you delete it. The report names both and offers to delete them.
 

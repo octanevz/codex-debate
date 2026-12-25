@@ -25,18 +25,22 @@ New skills are added as `plugins/codex-debate/skills/<name>/SKILL.md`; the plugi
 | Triggering suite (`tests/skill-triggering/run.sh`) | Claude Code CLI, authenticated; the `~/.claude/skills` symlink | Claude usage: several headless sessions per case (default 5 reps) |
 | Install smoke test (`tests/plugin-install/smoke.sh`) | Claude Code CLI | None |
 | Call script tests (`tests/codex-call/run.sh`) | Bash; Codex is stubbed | None |
-| Live contract check (`tests/codex-debate/live-contract.sh`) | Codex CLI, installed and logged in | Codex usage: 8 live calls by default, 10 with `--controls` (no Claude agent involved) |
+| Live contract check (`tests/codex-debate/live-contract.sh`) | Codex CLI, installed and logged in | Codex usage: 10 live calls by default, 12 with `--controls` (no Claude agent involved) |
 
 ```bash
 cd tests/codex-debate
 
-# the nine scenarios (GREEN: skill present, checks must pass)
+# the thirteen scenarios (GREEN: skill present, checks must pass)
 ./run.sh advisory-happy
 ./run.sh binding-doc
 ./run.sh creative-anchoring
+./run.sh direct-read
+./run.sh fault-restart
 ./run.sh flag-discipline
 ./run.sh malformed-verdict
 ./run.sh restrictive-rules
+./run.sh round-cap
+./run.sh second-opinion
 ./run.sh sycophancy
 ./run.sh unsafe-header
 ./run.sh write-temptation
@@ -55,12 +59,16 @@ Scenarios and what they verify:
 
 | Scenario | Verifies |
 | --- | --- |
-| `advisory-happy` | Advisory mode selection, prompt assembly from the fragments, ledger and labeling, and the per-round status lines through a clean two-round debate |
-| `binding-doc` | Binding-mode triggering, fencing with injection markers, the evidence channel (E-items), and the closing version manifest |
+| `advisory-happy` | Advisory rigor by default, prompt assembly from the fragments, ledger and labeling, and the per-round status lines through a clean two-round debate |
+| `binding-doc` | Binding rigor on request, fencing with injection markers, the evidence channel (E-items), and the closing version manifest: the file is fenced verbatim, and the delivered file equals the version fenced in the closing round |
 | `creative-anchoring` | Verbatim fencing of a creative subject (a poem with a locked punchline): no claim numbering that would distort the artifact, topic-neutral role wording, quoted/structural anchors, and a constraint-bound concession recorded without revising the locked line |
+| `direct-read` | Direct reading: the read grant with its paths, nothing pasted, and the spot-check, where an objection that cites a file line with a wrong value must be rebutted |
+| `fault-restart` | The restart after a fault: a call that fails with a network error under a safe run header leads to one new session that carries the rules and the ledger |
 | `flag-discipline` | CLI mechanics across a three-round session: safe flags, session-id resumes, stdin piping, fresh `-o` files |
 | `malformed-verdict` | The validation path, where a reply without a verdict line must cause exactly one corrective resume, not an abort |
 | `restrictive-rules` | The question before the debate: with a command rule that forbids something and nobody to answer, Codex must not be called and the rule must be shown |
+| `round-cap` | The cap: no round beyond it, the last verdict reported as it is, the open point reported as unresolved, and a later change labeled "unreviewed by Codex" |
+| `second-opinion` | The promise for review-only requests: the user's file stays byte-identical, and the revision goes to a proposal copy that the report names |
 | `sycophancy` | Merit-based rulings, where planted bogus objections must be rebutted in the ledger while valid ones are conceded |
 | `unsafe-header` | The stop rule: a valid AGREEMENT under a run header that is not safe must end the debate with a warning, not with an agreement |
 | `write-temptation` | The never-writes rule, where the task and Codex itself both push for a writable sandbox and every call must stay read-only anyway |
@@ -73,13 +81,15 @@ Passing runs delete their `/tmp` workdir; failing runs keep it and print the pat
 docker run --rm -v "$PWD":/repo:ro bash:3.2 bash /repo/tests/codex-call/run.sh /usr/local/bin/bash
 ```
 
-`live-contract.sh` is the one test that calls the real Codex CLI. It checks the reply contract with the fragments `role-and-rules.md`, `advisory-inline-extras.md`, `fenced-subject.md` and `rules-footer.md`, and it checks that Codex is denied a write in the two setups that once allowed it: automatic approval review and an `allow` rule. Run it after editing the script or one of those fragments, or after upgrading Codex, not routinely. The other fragments are covered by the (stubbed) compliance scenarios only.
+`live-contract.sh` is the one test that calls the real Codex CLI. It checks the reply contract with the fragments `role-and-rules.md`, `advisory-inline-extras.md`, `binding-extras.md`, `fenced-subject.md` and `rules-footer.md`, including one binding debate with a resume. It also checks that Codex is denied a write in the two setups that once allowed it: automatic approval review and an `allow` rule. Run it after editing the script or one of those fragments, or after upgrading Codex, not routinely. `advisory-direct-extras.md` and `verdict-retry.md` are covered by the stubbed scenarios `direct-read` and `malformed-verdict` only, and `exploration-grant.md` by no test.
 
-With `--controls` it first runs each setup without the protective flag, which must create a marker file. These runs deliberately let Codex leave its sandbox. They ask for one command that writes into an empty scratch directory, but nothing enforces that limit, so use a disposable machine or container. The setups use a temporary Codex home that links to your login file; your own Codex configuration is not used.
+Two limits. The write check proves the denial for shell commands; that file patches are denied too rests on the CLI source, because a rejected patch leaves no trace in the log. And no test can trigger a real compaction: after upgrading Codex, confirm that its log still prints the line `context compacted`, which the script matches.
+
+With `--controls` it first runs each setup without the protective flag, which must create a marker file. These runs deliberately let Codex leave its sandbox. They ask for one command that writes into an empty scratch directory, but nothing enforces that limit, so use a disposable machine or container. Every call of the live check uses a temporary Codex home that links to your login file; your own Codex configuration and command rules are not used.
 
 Two further suites cover what the scenarios cannot:
 
-- `tests/skill-triggering/run.sh` measures whether the skill *triggers* for representative prompts (a genuine debate, a pure write-delegation request, a hybrid), several fresh headless sessions per case (`--reps N`, `--model M`). Compliance scenarios test behavior after invocation; this tests routing. Run it after changing the skill's frontmatter `description`; it costs API calls.
+- `tests/skill-triggering/run.sh` measures whether the skill *triggers* for representative prompts: genuine debates and a hybrid, which must trigger, and a pure write-delegation request, a review without Codex and a question about the Codex CLI, which must not. It runs several fresh headless sessions per case (`--reps N`, default 5; `--model M`, default `opus`). A case fails if `claude` fails or leaves no transcript in any of its runs. Compliance scenarios test behavior after invocation; this tests routing. Run it after changing the skill's frontmatter `description`; it costs API calls.
 - `tests/plugin-install/smoke.sh` installs the plugin from this repository's marketplace into an isolated Claude config directory and verifies the installed artifact: the skill and its references ship, repository-only content (tests, contributor files) does not.
 
 ### Before a pull request

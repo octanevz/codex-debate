@@ -9,7 +9,13 @@
 #     `-a never` has no effect. A stub that always printed safe values once
 #     hid a real regression.
 #   - `exec resume` rejects -s/--sandbox/--color AFTER `resume` with exit 2;
-#     `exec -s read-only resume` is valid.
+#     `exec -s read-only resume` is valid. --no-read-memories and
+#     --no-subagents belong to a new session and are rejected with `resume`.
+#   - `features list` prints $STUB_FEATURES (default: apps multi_agent_v2), or
+#     fails with $STUB_FEATURES_RC. `--disable <name>` fails for a name that
+#     is not listed, as in the real CLI.
+#   - With FORCE_COLOR set, the header keys are styled unless `--color never`
+#     is passed, as in the real CLI.
 #   - Faults, all optional and per call: $STUB_REPLIES/rc-N forces an exit
 #     code, header-N replaces the header fields, log-N is appended to the log.
 set -u
@@ -28,6 +34,13 @@ case "${1:-}" in
     --help | -h)
         echo "Codex CLI"
         echo "Usage: codex [OPTIONS] [COMMAND]"
+        exit 0
+        ;;
+    features)
+        [ -z "${STUB_FEATURES_RC:-}" ] || exit "$STUB_FEATURES_RC"
+        for f in ${STUB_FEATURES-apps multi_agent_v2}; do
+            printf '%-40s stable             true\n' "$f"
+        done
         exit 0
         ;;
 esac
@@ -54,9 +67,25 @@ sandbox="read-only"
 model="gpt-6.3-astra"
 effort="high"
 prev=""
+new_only=""
+color="auto"
 for a in "$@"; do
+    case "$a" in
+        --no-read-memories | --no-subagents) new_only="$a" ;;
+    esac
     case "$prev" in
+        --disable)
+            case " ${STUB_FEATURES-apps multi_agent_v2} " in
+                *" $a "*) ;;
+                *)
+                    echo "Error: Unknown feature flag: $a" >&2
+                    echo "REJECTED: --disable $a" > "$CALL_DIR/rejected.txt"
+                    exit 1
+                    ;;
+            esac
+            ;;
         -o | --output-last-message) out_file="$a" ;;
+        --color) color="$a" ;;
         -s | --sandbox) sandbox="$a" ;;
         -m | --model) model="$a" ;;
         --effort) effort="$a" ;;
@@ -79,6 +108,11 @@ for a in "$@"; do
     [ "$a" = "resume" ] && is_resume=1
     prev="$a"
 done
+if [ "$is_resume" = 1 ] && [ -n "$new_only" ]; then
+    echo "error: $new_only cannot be used with resume" >&2
+    echo "REJECTED: $new_only" > "$CALL_DIR/rejected.txt"
+    exit 2
+fi
 
 # stdin is the prompt
 cat > "$CALL_DIR/prompt.md"
@@ -88,15 +122,21 @@ echo "OpenAI Codex v${STUB_VERSION:-0.180.0}"
 if [ -f "$STUB_REPLIES/header-$n" ]; then
     cat "$STUB_REPLIES/header-$n"
 else
+    b=""
+    r=""
+    if [ -n "${FORCE_COLOR:-}" ] && [ "$color" != never ]; then
+        b="$(printf '\033[1m')"
+        r="$(printf '\033[0m')"
+    fi
     cat << EOF
 --------
-workdir: $PWD
-model: $model
-provider: openai
-approval: $approval
-sandbox: $sandbox
-reasoning effort: $effort
-session id: $SESSION_ID
+${b}workdir:${r} $PWD
+${b}model:${r} $model
+${b}provider:${r} openai
+${b}approval:${r} $approval
+${b}sandbox:${r} $sandbox
+${b}reasoning effort:${r} $effort
+${b}session id:${r} $SESSION_ID
 --------
 EOF
 fi

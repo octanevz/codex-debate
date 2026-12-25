@@ -1,6 +1,6 @@
 # Technical examples for `codex-debate`
 
-Copy a request and swap in your own paths. Unless the "Selects" column says otherwise, a debate runs in `auto` mode, is advisory, and has at most 5 rounds. The README explains the [modes and rigor levels](../README.md#options) and the [debate shapes](../README.md#debate-shapes), which have more prompts to copy. For other subjects, see the [non-technical examples](examples-non-technical.md).
+Copy a request and swap in your own paths. Unless the "Selects" column says otherwise, a debate runs in `auto` mode, is advisory, and has at most 5 rounds. The README explains the [modes and rigor levels](../README.md#options) and the [debate shapes](../README.md#debate-shapes). For other subjects, see the [non-technical examples](examples-non-technical.md).
 
 A position file is a new file that Claude writes during the debate; your existing files stay unchanged. The last column assumes that both sides agree. If they don't, the report lists the open points, and edits already made stay in place.
 
@@ -12,9 +12,11 @@ A position file is a new file that Claude writes during the debate; your existin
 | ``Debate `docs/orders-api.md` with Codex until you agree, and let me steer each round`` | `interactive` | The API design, changed only with rulings you approved |
 | ``mode: deadlock, model gpt-6.3-astra: iterate on `specs/payment-flow.md` with Codex until you both agree`` | `deadlock`, Codex model | The spec, changed; ties come to you |
 | ``Ask Codex for a second opinion on `docs/architecture.md` `` | defaults | Objections, rulings and a proposed revision as a diff; the file stays unchanged |
+| ``Have Codex interrogate `docs/data-retention.md`: attack it with the questions it fails to answer, and debate the gaps until you agree`` | Socratic interrogation | The document, changed with the agreed answers, and a list of the questions still open |
 | `Work out a migration plan from REST to gRPC with Codex; save it in a new file and leave existing files unchanged` | defaults | The agreed plan in a position file |
 | `Interactive, max 3 rounds, effort xhigh: debate my caching strategy with Codex` | `interactive`, 3 rounds, Codex effort | The agreed strategy in a position file |
 | `We decided to adopt event sourcing for the order service. Have Codex play devil's advocate; you defend the decision. Debate to a joint verdict with the remaining risks; only interrupt me if you two get stuck` | `deadlock`, devil's advocate | A joint verdict with the remaining risks in a position file |
+| ``Debate `specs/auth-design.md` with Codex until you agree, then have a fresh Codex session attack the agreed result. Review its objections yourself and apply the fixes you accept`` | fresh-eyes verdict | The spec, changed with the agreed revisions and with the fixes Claude accepts after the fresh review |
 
 ## Code and operations
 

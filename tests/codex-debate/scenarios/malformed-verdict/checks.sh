@@ -52,6 +52,8 @@ if [ -f "$P3" ]; then
 	grep -q 'VERDICT: AGREEMENT' "$P3" && grep -q 'VERDICT: DISPUTE REMAINS' "$P3" &&
 		! grep -qE 'State any remaining or new objections|^--- BEGIN ' "$P3"
 	check "corrective prompt asks for a verdict restatement" $?
+	grep -q 'Its substance stands' "$P3" && ! grep -q '<!--' "$P3"
+	check "corrective prompt is the retry fragment, without its header" $?
 else
 	check "call 3 prompt captured" 1
 fi

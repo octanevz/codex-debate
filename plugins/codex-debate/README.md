@@ -11,7 +11,7 @@ Claude Code skills that get you a second opinion from an independent AI agent. C
 /plugin install codex-debate@octanevz
 ```
 
-The codex-debate skill additionally requires the `codex` CLI, version 0.180.0 or later, installed and logged in; Codex access requires a ChatGPT plan that includes Codex or a funded OpenAI API account.
+The codex-debate skill additionally requires Bash 3.2 or later with standard Unix tools, and the `codex` CLI, version 0.180.0 or later, installed and logged in; Codex access requires a ChatGPT plan that includes Codex or a funded OpenAI API account.
 
 ## Recommended models
 
@@ -19,8 +19,8 @@ The skill is meant for subjects where errors are expensive, with Claude Opus 5.6
 
 ## Security and cost notes for codex-debate
 
-- The skill runs Codex read-only: a bundled script fixes the read-only sandbox, turns approvals off, ignores your Codex command rules (`.rules` files), and stops the debate if Codex reports any other setting. The skill looks for rules that forbid a command or ask first; if it finds any, Claude asks you before the debate starts. Claude reviews every suggestion and applies accepted changes itself. MCP servers, hooks and administrator-managed policy you have configured for Codex work outside the sandbox and remain your own trust decision.
-- Debates call the external Codex CLI: OpenAI-side usage costs apply, and debated content (inlined subjects or files Codex reads from your repository) is sent to OpenAI.
+- The skill runs Codex read-only: a bundled script fixes the read-only sandbox, turns approvals off, ignores your Codex command rules (`.rules` files), and stops the debate if Codex reports any other setting. The skill looks for rules that forbid a command or ask first; if it finds any, Claude asks you before the debate starts. Claude reviews every suggestion and applies accepted changes itself. The sandbox covers shell commands and file patches; the script also turns off subagents and Codex's connected apps. MCP servers, other connectors, hooks and administrator-managed policy you have configured for Codex work outside the sandbox and remain your own trust decision.
+- Debates call the external Codex CLI: OpenAI-side usage costs apply, and debated content (inlined subjects or files Codex reads from your repository) is sent to Codex's model provider, normally OpenAI.
 - Debate transcripts are written to a temporary directory, and Codex durably stores its session under the active Codex home (`$CODEX_HOME`, default `~/.codex`) until deleted; the skill discloses both and cleans them up on request.
 
 Full documentation, worked examples, and the compliance test suite live in the [repository](https://github.com/octanevz/codex-debate).

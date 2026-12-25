@@ -2,13 +2,13 @@
 
 Read this before the first prompt of a binding debate. Every rule serves one invariant: **AGREEMENT covers only pinned content: bytes fenced in a prompt, or trees pinned by SHA. When provenance is unclear, report unresolved, never agreed.** If a case is not covered here, derive the answer from the invariant.
 
-Pass `--binding` on the first call. It turns Codex's web search off for the whole debate. The ban on MCP servers and subagents is only a prompt rule in `prompts/binding-extras.md`; the script cannot enforce it.
+Pass `--binding` on the first call. It turns Codex's web search off for the whole debate. In every debate the script also turns off subagents and Codex's connected apps. The ban on MCP servers and other connectors is only a prompt rule in `prompts/binding-extras.md`; the script cannot enforce it.
 
 Fencing and the sandbox do not make a hostile artifact safe: it can still manipulate the review or bait a false AGREEMENT. On material the user does not control, treat the verdict as advisory.
 
 ## Fencing and the manifest
 
-The artifact is a durable file, updated between rounds. Codex judges the fenced bytes and does not read files during the debate.
+The artifact is a durable file, updated between rounds. Codex judges the fenced bytes and does not read files during the debate. Fence each file verbatim, so that the agreed bytes are the bytes of the file. If its claims need numbers for citation, add them to the file first.
 
 **Manifest.** Every debate prompt, round 1 and single-file debates included, carries a manifest that maps each file to the round in which its current version was last fenced: `manifest: docs/spec.md -> fenced this round (round 3)`. Any reply may be the closing AGREEMENT, and it covers exactly the versions in the manifest.
 
@@ -18,7 +18,7 @@ The artifact is a durable file, updated between rounds. Codex judges the fenced 
 - Round 1 fences every file in full. Later rounds fence each revised file in full; an unrevised file may be listed as `<path>: unchanged since round <k>`.
 - Announce every added, removed or renamed file in the ledger and update `<n>`. A removed file is not part of any later agreement.
 
-**Lost context.** Codex can compact a long session and lose the exact text of an earlier file. Fence every file again when the script reports `compacted: yes`, when Codex cannot quote a file, or when in doubt. If the round that returned AGREEMENT, its retry included, reports `compacted: yes` and its prompt used `unchanged since`, that agreement does not count: fence all files again and get a new verdict. If the cap is reached and the user does not extend it, report unresolved.
+**Lost context.** Codex can compact a long session and lose the exact text of an earlier file. Fence every file again when the script reports `compacted: yes`, when Codex cannot quote a file, or when in doubt. The script reads compaction from a line in Codex's log, which a later CLI version can change, so `compacted: no` is no proof. If the round that returned AGREEMENT, its retry included, reports `compacted: yes` and its prompt used `unchanged since`, that agreement does not count: fence all files again and get a new verdict. If the cap is reached and the user does not extend it, report unresolved.
 
 ## Evidence channel
 

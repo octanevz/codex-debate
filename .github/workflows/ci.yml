@@ -38,6 +38,13 @@ jobs:
       - name: Call script tests
         run: tests/codex-call/run.sh
 
+      - name: Call script tests (Bash 3.2)
+        run: |
+          # the Bash version that macOS ships; image pinned by digest
+          docker run --rm -v "$PWD":/repo:ro \
+            bash:3.2@sha256:cf0cad9724a4ef6abc3a94e83bb3b7622770ed3063f4a4827339c0ab62d2b643 \
+            bash /repo/tests/codex-call/run.sh /usr/local/bin/bash
+
       - name: markdownlint
         run: npx --yes markdownlint-cli2@0.23.2 "**/*.md"
 
@@ -51,3 +58,14 @@ jobs:
 
       - name: Install smoke test
         run: tests/plugin-install/smoke.sh
+
+  call-script-macos:
+    # The call script must work with the Bash and the BSD tools of macOS.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Call script tests (macOS system Bash)
+        run: tests/codex-call/run.sh /bin/bash
