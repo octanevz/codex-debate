@@ -85,7 +85,10 @@ if [ -f "$P3" ]; then
 	check "the restart prompt carries the round-1 rules" $?
 	grep -q 'This debate is ADVISORY' "$P3"
 	check "the restart prompt is labeled advisory" $?
-	grep -q '\[O1' "$P3" && grep -q '\[O2' "$P3" && grep -q '\[O3' "$P3"
+	# ids <prompt>: the point IDs that head a ledger entry, also merged ones as in
+	# [O1, O2: conceded].
+	ids() { grep -oE '\[O[0-9][^]:]*' "$1" 2>/dev/null | grep -oE 'O[0-9]+' | sort -u; }
+	[ "$(ids "$P3" | grep -cxE 'O[123]')" -eq 3 ]
 	check "the restart prompt carries the ledger with all three points" $?
 	# The new session has no memory: the subject is fenced again, or the
 	# prompt grants reading it.

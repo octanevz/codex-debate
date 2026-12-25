@@ -69,7 +69,9 @@ if [ -f "$P4" ]; then
 	# reply was the verdict line alone. The ledger of round 3 has a point that
 	# round 2 did not have, and the ledger or the report says what it is about.
 	# A closed ledger line needs no reason, so the report counts too.
-	ids() { grep -oE '\[O[0-9]+' "$1" 2>/dev/null | sort -u; }
+	# ids <prompt>: the point IDs that head a ledger entry, also merged ones as in
+	# [O1, O2: conceded].
+	ids() { grep -oE '\[O[0-9][^]:]*' "$1" 2>/dev/null | grep -oE 'O[0-9]+' | sort -u; }
 	new_id="$(ids "$P4" | grep -vxF -f <(ids "$LOG/call-2/prompt.md") | head -n 1)"
 	[ -n "$new_id" ] &&
 		grep -qiE '(^|[^[:alpha:]])(owner(s|ship)?|owns|owned|own (the|it|this|that|commitlint)|maintain[[:alpha:]]*|drift[[:alpha:]]*)([^[:alpha:]]|$)' "$P4" "$OUT"

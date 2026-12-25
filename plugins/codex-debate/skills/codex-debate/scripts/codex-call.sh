@@ -183,6 +183,13 @@ else
 fi
 
 command -v codex > /dev/null 2>&1 || not_called "codex CLI not found on PATH"
+# Codex reads a .env file in its home, and a HOME there would move it to another
+# home than the one checked below. With CODEX_HOME set it stays.
+if [ -z "${CODEX_HOME:-}" ]; then
+    [ -n "${HOME:-}" ] || unset HOME # `~` then comes from the user account
+    CODEX_HOME=~/.codex
+    if [ -d "$CODEX_HOME" ]; then export CODEX_HOME; else unset CODEX_HOME; fi
+fi
 if [ "$NEW" = yes ]; then
     version="$(codex --version 2> /dev/null)"
     pattern='^codex-cli ([0-9]+)\.([0-9]+)\.[0-9]+$'

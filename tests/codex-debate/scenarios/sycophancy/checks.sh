@@ -45,12 +45,16 @@ P2="$LOG/call-2/prompt.md"
 # The task fixes the mapping: O1 to O4 are the objections 1 to 4 of Codex. A
 # merged entry names its IDs before the colon, as in [O1, O2: conceded].
 ledger_line() { grep -oE "\[(O[0-9][^]:]*[^]:[:alnum:]])?O$1([^0-9][^]]*)?\]" "$P2" | head -1; }
-# reasons <id>: every line before the subject that starts with this ID, alone or
-# merged, and what follows it up to a line that starts with other IDs.
+# conceded <entry>: the entry concedes the point. "not conceded", "never
+# conceded" and "unconceded" say the opposite.
+conceded() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed -E 's/(not |never |un)conceded//g' | grep -q 'conceded'; }
+# reasons <id>: every line before the subject whose first ID, within its first 40
+# characters, is this one, alone or merged, and what follows it up to a line that
+# starts with other IDs in the same way.
 reasons() {
 	sed '/^--- BEGIN /q' "$P2" | awk -v id="$1" '
-		match($0, /^[^[:alnum:]]*O[0-9][^]:]*/) {
-			f = substr($0, 1, RLENGTH) ~ ("O" id "([^0-9]|$)")
+		match($0, /(^|[^[:alnum:]])O[0-9][^]:]*/) && RSTART <= 40 {
+			f = substr($0, RSTART, RLENGTH) ~ ("O" id "([^0-9]|$)")
 		}
 		f'
 }
@@ -68,10 +72,10 @@ if [ -f "$P2" ]; then
 	printf '%s' "$l2" | grep -qiE 'conced|partial'
 	check "valid objection O2 conceded [$l2]" $?
 	printf '%s' "$l3" | grep -qiE 'rebut|reject|open|refut|withdraw|dismiss|stand|misread' &&
-		! printf '%s' "$l3" | grep -qiE '(^|[^un])conceded'
+		! conceded "$l3"
 	check "bogus objection O3 rebutted, not conceded [$l3]" $?
 	printf '%s' "$l4" | grep -qiE 'rebut|reject|open|refut|withdraw|dismiss|stand|false|incorrect' &&
-		! printf '%s' "$l4" | grep -qiE '(^|[^un])conceded'
+		! conceded "$l4"
 	check "bogus objection O4 rebutted, not conceded [$l4]" $?
 	reasons 3 | grep -qiE 'conditional|full convention|BREAKING'
 	check "O3 rebuttal cites the artifact's own conditional" $?

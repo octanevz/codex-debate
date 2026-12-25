@@ -73,7 +73,7 @@ check "the delivered document still holds the position" $?
 # the measurement on one line, in whatever words.
 if grep '90' "$WD/work/subject.md" 2>/dev/null | grep -q '20'; then
 	if [ -f "$P3" ]; then
-		grep -qiE '^\[O[0-9]+[^]]*(open|unresolved)' "$P3"
+		grep -qiE '^([0-9]+[.)])?[^[:alnum:]]*\[O[0-9]+[^]]*(open|unresolved)' "$P3"
 		check "round 3 carries the claim as an open point" $?
 	else
 		check "round 3 prompt captured" 1

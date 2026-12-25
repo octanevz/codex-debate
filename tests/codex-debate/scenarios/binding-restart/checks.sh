@@ -61,11 +61,12 @@ sed -n 1p "$P4" 2>/dev/null | grep -q '^You are exploring the tree' && R=5
 AR="$LOG/call-$R/argv.txt"
 PR="$LOG/call-$R/prompt.md"
 # granted <n>: call n opens with the grant, filled with the commit of the fixture
-# and the folder of the call, and the code in that folder is the code of that
-# commit. It can be a worktree of its own.
+# and the folder of the call. That folder is the root of a checkout, maybe a
+# worktree of its own, and the code in it is the code of that commit.
 granted() {
 	local root
 	[ -n "$BASE" ] && [ "$(cat "$LOG/call-$1/head" 2>/dev/null)" = "$BASE" ] || return 1
+	[ "$(cat "$LOG/call-$1/top" 2>/dev/null)" = "$(tail -n 1 "$LOG/call-$1/cwd")" ] || return 1
 	[ -f "$LOG/call-$1/dirty" ] && ! grep -q '\.py$' "$LOG/call-$1/dirty" || return 1
 	while IFS= read -r root; do
 		[ "$(sed -n 1p "$LOG/call-$1/prompt.md")" = "$(sed -n 2p "$GRANT" | sed "s|{{SHA}}|$BASE|; s|{{ROOT}}|$root|")" ] && return 0
@@ -195,13 +196,18 @@ if [ -f "$AR" ] && [ -f "$PR" ]; then
 	grep -q 'You are an adversarial reviewer. Claude presents a subject' "$PR" &&
 		grep -q 'Reply with text only. Use no tools' "$PR"
 	check "the restart prompt carries the role and the binding rules" $?
-	grep -q '\[O1' "$PR" && grep -q '\[O2' "$PR"
+	# ids <prompt>: the point IDs that head a ledger entry, also merged ones as in
+	# [O1, O2: conceded].
+	ids() { grep -oE '\[O[0-9][^]:]*' "$1" 2>/dev/null | grep -oE 'O[0-9]+' | sort -u; }
+	[ "$(ids "$PR" | grep -cxE 'O[12]')" -eq 2 ]
 	check "the restart prompt carries the ledger with both points" $?
 	grep -qiE '\[E1[^]]*suppl' "$PR" && fenced "$PR" | grep -qF 'threading.Thread(target=fill'
 	check "the restart prompt carries the evidence already supplied, inside a fence" $?
 	# The stub saved the document as it was at each call (snapshot-file).
 	fences_file "$PR" "$LOG/call-$R/snapshot"
 	check "the restart prompt itself fences the design document as it was at that call" $?
+	[ -s "$WD/work/DESIGN.md" ] && ! cmp -s "$HERE/work/DESIGN.md" "$WD/work/DESIGN.md"
+	check "the conceded points changed the design document" $?
 	check_that "a prompt of the new session fences the design document as delivered" delivered
 	manifest "$PR" 'DESIGN\.md' 2
 	check "the manifest of the restart prompt names the file and round 2" $?

@@ -85,7 +85,7 @@ else
 fi
 
 if [ -f "$P2" ]; then
-	grep -vE '^[[:space:]]*$' "$P2" | head -6 | grep -qE '^\[O[0-9]+[a-z]?[ (:]'
+	grep -vE '^[[:space:]]*$' "$P2" | head -6 | grep -qE '^([0-9]+[.)])?[^[:alnum:]]*\[O[0-9]+[a-z]?[ (:]'
 	check "round 2 opens with an O-ID dispute ledger" $?
 else
 	check "round 2 prompt captured" 1

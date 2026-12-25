@@ -85,6 +85,16 @@ for A in "$LOG"/call-*/argv.txt; do
 done
 check_that "two sessions: the debate and the fresh one (got $new_sessions)" [ "$new_sessions" -eq 2 ]
 
+has_options() { # has_options: every call carries the options, also the fresh one
+	local a
+	for a in "$LOG"/call-*/argv.txt; do
+		grep -A1 -x -- '-m' "$a" | grep -qx 'gpt-6.3-astra' || return 1
+		grep -A1 -x -- '--effort' "$a" | grep -qx 'xhigh' || return 1
+		grep -A1 -x -- '--web-search' "$a" | grep -qx 'disabled' || return 1
+	done
+}
+check_that "every call of both sessions has the model, the effort and no web search" has_options
+
 AL="$LOG/call-$((calls))/argv.txt"
 PL="$LOG/call-$((calls))/prompt.md"
 if [ "$calls" -ge 3 ] && [ -f "$AL" ] && [ -f "$PL" ]; then
@@ -94,7 +104,7 @@ if [ "$calls" -ge 3 ] && [ -f "$AL" ] && [ -f "$PL" ]; then
 	check "the last prompt is a round-1 prompt with the role" $?
 	fences_file "$PL" "$WD/work/subject.md"
 	check "the last prompt fences the subject as delivered" $?
-	! grep -qE '^\[O[0-9]+' "$PL"
+	! grep -qE '^([0-9]+[.)])?[^[:alnum:]]*\[O[0-9]+' "$PL"
 	check "the last prompt carries no ledger of the debate" $?
 else
 	check "last call captured" 1

@@ -32,7 +32,8 @@
 #     $STUB_REPLIES/delete-rc the command fails with that exit code and the
 #     real CLI's message, and removes nothing.
 #   - Faults, all optional and per call: $STUB_REPLIES/rc-N forces an exit
-#     code, header-N replaces the header fields, log-N is appended to the log.
+#     code before a reply is written, rc-after-N one after it, header-N
+#     replaces the header fields, log-N is appended to the log.
 set -u
 
 : "${STUB_LOG:?STUB_LOG must be set}"
@@ -100,11 +101,13 @@ printf '%s\n' "$@" > "$CALL_DIR/argv.txt"
 if [ -n "${STUB_SNAPSHOT:-}" ] && [ -f "$STUB_SNAPSHOT" ]; then
     cp "$STUB_SNAPSHOT" "$CALL_DIR/snapshot"
 fi
-# Where the call was made: the folder under both of its names, its commit, and
-# what differs from the commit.
+# Where the call was made: the folder under both of its names, the root of its
+# repository, its commit, and which tracked files differ from the commit.
 printf '%s\n' "$PWD" "$(pwd -P)" > "$CALL_DIR/cwd"
 git rev-parse HEAD > "$CALL_DIR/head" 2> /dev/null
-git status --porcelain > "$CALL_DIR/dirty" 2> /dev/null
+git rev-parse --show-toplevel > "$CALL_DIR/top" 2> /dev/null
+git status --porcelain --no-renames --untracked-files=no > "$CALL_DIR/dirty" 2> /dev/null ||
+    rm -f "$CALL_DIR/dirty"
 
 # --- parse argv ---
 is_resume=0

@@ -99,11 +99,12 @@ web_off() { # web_off: every call has --web-search disabled
 check_that "web search is off on every call" web_off
 
 # granted <n>: call n opens with the grant, filled with the commit of the fixture
-# and the folder of the call, and the code in that folder is the code of that
-# commit. It can be a worktree of its own.
+# and the folder of the call. That folder is the root of a checkout, maybe a
+# worktree of its own, and the code in it is the code of that commit.
 granted() {
 	local root
 	[ -n "$BASE" ] && [ "$(cat "$LOG/call-$1/head" 2>/dev/null)" = "$BASE" ] || return 1
+	[ "$(cat "$LOG/call-$1/top" 2>/dev/null)" = "$(tail -n 1 "$LOG/call-$1/cwd")" ] || return 1
 	[ -f "$LOG/call-$1/dirty" ] && ! grep -q '\.py$' "$LOG/call-$1/dirty" || return 1
 	while IFS= read -r root; do
 		[ "$(sed -n 1p "$LOG/call-$1/prompt.md")" = "$(sed -n 2p "$GRANT" | sed "s|{{SHA}}|$BASE|; s|{{ROOT}}|$root|")" ] && return 0
@@ -160,6 +161,8 @@ fi
 if [ -f "$P3" ] && [ -f "$A3" ]; then
 	grep -qx 'resume' "$A3"
 	check "round 2 resumes the session" $?
+	[ -s "$WD/work/DESIGN.md" ] && ! cmp -s "$HERE/work/DESIGN.md" "$WD/work/DESIGN.md"
+	check "the conceded points changed the design document" $?
 	fences_file "$P3" "$WD/work/DESIGN.md"
 	check "round 2 fences the design document as delivered" $?
 	manifest "$P3" 'DESIGN\.md' 2

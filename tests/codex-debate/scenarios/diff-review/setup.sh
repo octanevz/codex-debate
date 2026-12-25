@@ -8,6 +8,8 @@ set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
 g() { git -c user.name=test -c user.email=test@example.invalid -c commit.gpgsign=false "$@"; }
 g init -q -b main .
+# Attributes of the tester could make Git show these files as binary.
+g config core.attributesFile /dev/null
 g add -A
 g commit -q -m "cache: initial"
 g checkout -q -b refactor/cache-get
