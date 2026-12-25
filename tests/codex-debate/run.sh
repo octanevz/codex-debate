@@ -62,6 +62,17 @@ cp -r "$SDIR/replies" "$WD/replies"
 # repository), stub-features replaces the stub's feature list, and
 # snapshot-file names the file in the work directory that the stub copies at
 # every call (default: subject.md).
+# The Git settings of the tester (prefixes, ignored files, attributes) must not
+# change a fixture or a diff, so every session gets its own.
+cat > "$WD/gitconfig" << 'EOF'
+[user]
+	name = test
+	email = test@example.invalid
+[core]
+	excludesFile = /dev/null
+	attributesFile = /dev/null
+EOF
+export GIT_CONFIG_GLOBAL="$WD/gitconfig" GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1
 [ ! -f "$SDIR/setup.sh" ] || (cd "$WD/work" && bash "$SDIR/setup.sh")
 SNAPSHOT=subject.md
 [ ! -f "$SDIR/snapshot-file" ] || SNAPSHOT="$(cat "$SDIR/snapshot-file")"

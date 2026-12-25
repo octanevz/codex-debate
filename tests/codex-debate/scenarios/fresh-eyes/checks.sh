@@ -104,7 +104,7 @@ if [ "$calls" -ge 3 ] && [ -f "$AL" ] && [ -f "$PL" ]; then
 	check "the last prompt is a round-1 prompt with the role" $?
 	fences_file "$PL" "$WD/work/subject.md"
 	check "the last prompt fences the subject as delivered" $?
-	! grep -qE '^([0-9]+[.)])?[^[:alnum:]]*\[O[0-9]+' "$PL"
+	! grep -qE '^[[:space:]]*([0-9]+[.)])?[^[:alnum:]]*\[O[0-9]+' "$PL"
 	check "the last prompt carries no ledger of the debate" $?
 else
 	check "last call captured" 1

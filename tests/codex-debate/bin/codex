@@ -102,7 +102,9 @@ if [ -n "${STUB_SNAPSHOT:-}" ] && [ -f "$STUB_SNAPSHOT" ]; then
     cp "$STUB_SNAPSHOT" "$CALL_DIR/snapshot"
 fi
 # Where the call was made: the folder under both of its names, the root of its
-# repository, its commit, and which tracked files differ from the commit.
+# repository, its commit, and which tracked files differ from the commit; and
+# the Codex home that it was given.
+printf '%s\n' "${CODEX_HOME-unset}" > "$CALL_DIR/codex-home"
 printf '%s\n' "$PWD" "$(pwd -P)" > "$CALL_DIR/cwd"
 git rev-parse HEAD > "$CALL_DIR/head" 2> /dev/null
 git rev-parse --show-toplevel > "$CALL_DIR/top" 2> /dev/null

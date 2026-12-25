@@ -82,7 +82,7 @@ Ready-to-copy requests: [technical examples](docs/examples-technical.md) and [no
 
 At the cap, open points are reported as unresolved, never as agreed. A fix that Claude accepts from Codex's last reply is labeled "unreviewed by Codex".
 
-Allow several minutes per Codex call. Each round needs one; retries, repository exploration and late requests for evidence can add calls beyond the cap. A call that takes longer than 10 minutes can continue in the background, and Claude waits for it. Claude Code may ask for your permission before each call; if you do not allow the script for the session, `auto` mode stops at every round.
+Allow several minutes per Codex call. Each round needs one; retries, repository exploration and late requests for evidence can add calls beyond the cap. A call that takes longer than 10 minutes can continue in the background, and Claude waits for it. In an unattended session (`claude -p`, the Agent SDK, CI or a cloud session), Claude Code by default stops such a call after 10 to 30 minutes in the background, and the debate ends there as a fault. Claude Code may ask for your permission before each call; if you do not allow the script for the session, `auto` mode stops at every round.
 
 If a round fails because of a passing provider or network error, such as a dropped connection or a timeout, after Codex has confirmed its read-only settings, Claude restarts the debate once in a new Codex session and carries its rulings over. Any other failure ends the debate, and the report says why.
 
@@ -115,7 +115,7 @@ Say "model gpt-6.3-astra" or "effort xhigh"; the choice applies to the whole deb
 
 ### Web search
 
-In an advisory debate, Codex can search the web unless your Codex configuration turns it off (Codex's default is `cached`, a web index kept by OpenAI), and it must give a URL for every fact it takes from there. To set it for one debate, say "with live web search" or "without web search"; the modes are `disabled`, `cached`, `indexed` and `live`. Binding debates always turn web search off.
+In an advisory debate, Codex can search the web if its model and provider offer that, unless your Codex configuration turns it off (Codex's default is `cached`, a web index kept by OpenAI), and it must give a URL for every fact it takes from there. To set it for one debate, say "with live web search" or "without web search"; the modes are `disabled`, `cached`, `indexed` and `live`. Binding debates always turn web search off.
 
 ## Debate shapes
 
@@ -142,7 +142,7 @@ How you phrase the request decides what the debate tests. These are prompt patte
 - **Your Codex permission profiles do not apply.** The read-only sandbox replaces a profile set with `default_permissions`. If such a profile denies reading some files, for example `.env`, Codex can read them during a debate. If the skill finds such a setting, Claude shows it and starts the debate only after your yes.
 - **The sandbox covers shell commands and file patches, not every tool.** The script also turns off subagents, image generation, memories, plugins and Codex's connected apps for the debate, where Codex's feature list names them; if it does not, the report says so. MCP servers, other connectors and hooks you have configured for Codex, and policy managed by your administrator, stay active and act outside the sandbox. They are your own trust decision.
 - **Documents can manipulate the review.** If you don't control the content, treat the verdict as advisory, even in a binding debate.
-- **Project instructions reach Codex.** Codex can also receive project instructions from `AGENTS.md` and follow references they contain, which can influence the review even when the subject is fenced. A `$name` in an inlined subject that matches an enabled Codex skill also loads that skill's instructions, outside the fence. The skill can be one of yours or one that the project brings: Codex reads `.agents/skills` in the working folder and in each folder above it up to the repository root, also in a project you have not trusted.
+- **Project instructions reach Codex.** Codex can also receive project instructions from `AGENTS.md` and follow references they contain, which can influence the review even when the subject is fenced. A `$name` in an inlined subject that matches an enabled Codex skill also loads that skill's instructions, outside the fence. The skill can be one of yours or one that the project brings: Codex reads `.agents/skills` and `.codex/skills` in the working folder and in each folder above it up to the repository root, also in a project you have not trusted.
 - **Both sides cost usage:** your Claude Code session and your OpenAI plan or API account.
 - **Local records:** the transcripts are in a temporary directory, which your system may clear. Codex keeps its session under `~/.codex` (or `$CODEX_HOME`) until you delete it. The report names both and offers to delete them. Parts of a deleted session can remain in Codex's database files.
 

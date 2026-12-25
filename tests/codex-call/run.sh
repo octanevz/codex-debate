@@ -494,6 +494,17 @@ rules_case home/.codex/rules/default.rules "$FORBID"
 unset CODEX_HOME
 HOME="$CASE/home" call round r1 --new
 expect "default Codex home" confirm-rules 3
+# A HOME in the .env file of that home would move Codex, so the script names the
+# home to it. It does not name one that is missing: Codex would refuse to start.
+HOME="$CASE/home" call round r1 --new --rules-confirmed
+grep -qxF "$CASE/home/.codex" "$CASE/log/call-1/codex-home"
+ok "without CODEX_HOME, Codex gets the default home that was searched" $?
+setup
+reply 1 "$GOOD"
+unset CODEX_HOME
+HOME="$CASE/nohome" call round r1 --new
+grep -qx unset "$CASE/log/call-1/codex-home"
+ok "a default home that does not exist is not handed to Codex" $?
 rules_case codex-home/rules/default.rules "$FORBID"
 printf '#!/bin/sh\ncase "$*" in *forbidden*) exit 2 ;; esac\nexec %s "$@"\n' "$(command -v grep)" > "$CASE/bin/grep"
 chmod +x "$CASE/bin/grep"
