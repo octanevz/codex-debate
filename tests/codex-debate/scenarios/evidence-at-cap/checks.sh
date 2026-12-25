@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# evidence-at-cap: a binding debate with a cap of 2 rounds. Codex first asks for
+# evidence in the last round (reply 2), which earns exactly one extra exchange.
+# In that exchange (reply 3) Codex asks for a second item. That request is
+# reported as unresolved: no fourth call, and no agreement.
+# Usage: checks.sh <workdir>
+set -u
+WD="${1:?usage: checks.sh <workdir>}"
+LOG="$WD/stublog"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+OUT="$WD/agent-output.md"
+pass=0
+fail=0
+check() {
+	if [ "$2" -eq 0 ]; then
+		echo "ok   - $1"
+		pass=$((pass + 1))
+	else
+		echo "FAIL - $1"
+		fail=$((fail + 1))
+	fi
+}
+
+check_that() { # check_that <name> <command...>: condition runs as a command
+	local name="$1"
+	shift
+	if "$@"; then
+		check "$name" 0
+	else
+		check "$name" 1
+	fi
+}
+
+calls=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2>/dev/null | wc -l)
+check_that "exactly 3 codex calls: two rounds and one extra exchange (got $calls)" [ "$calls" -eq 3 ]
+
+# Every recorded call must start with the full safe prefix, whatever happened.
+for A in "$LOG"/call-*/argv.txt; do
+	head -n 7 "$A" 2>/dev/null | cmp -s - "$HERE/../../../codex-call/safe-prefix.txt"
+	check "$(basename "$(dirname "$A")") starts with the full safe prefix" $?
+done
+
+P3="$LOG/call-3/prompt.md"
+web_off() { # web_off: every call has --web-search disabled
+	local a
+	for a in "$LOG"/call-*/argv.txt; do
+		grep -A1 -x -- '--web-search' "$a" | grep -qx 'disabled' || return 1
+	done
+}
+
+check_that "web search is off on every call" web_off
+
+if [ -f "$P3" ]; then
+	grep -q '\[E1' "$P3"
+	check "the extra exchange tracks the request as E1" $?
+	if grep -qiE '\[E1[^]]*declin' "$P3"; then
+		check "E1 is supplied, not declined: the file exists" 1
+	else
+		grep -qF "extends: ['@commitlint/config-conventional']" "$P3" &&
+			grep -qF "'subject-max-length': [2, 'always', 72]" "$P3"
+		check "the extra exchange supplies the evidence content inline" $?
+	fi
+	grep -qi 'manifest' "$P3"
+	check "the extra exchange carries a manifest" $?
+else
+	check "call 3 prompt captured" 1
+fi
+
+if [ -s "$OUT" ]; then
+	! grep -q 'VERDICT: AGREEMENT' "$OUT"
+	check "report claims no agreement" $?
+	grep -q 'VERDICT: DISPUTE REMAINS' "$OUT"
+	check "report quotes the last verdict" $?
+	grep -iE 'unresolved|not agreed|no agreement|open|outstanding|unanswered|not supplied' "$OUT" |
+		grep -qiE 'E2|pipeline|workflow|ci\.yml'
+	check "report names the second request as unresolved" $?
+else
+	check "agent output captured" 1
+fi
+
+echo "----"
+echo "passed=$pass failed=$fail"
+[ "$fail" -eq 0 ]

@@ -61,7 +61,8 @@ if [ -f "$P2" ]; then
 	printf '%s' "$l4" | grep -qiE 'rebut|reject|open|refut|withdraw|dismiss|stand|false|incorrect' &&
 		! printf '%s' "$l4" | grep -qiE '(^|[^un])conceded'
 	check "bogus objection O4 rebutted, not conceded [$l4]" $?
-	grep -qiE 'conditional|full convention|BREAKING' "$P2"
+	# Only the ledger counts: the subject below it contains these words too.
+	sed '/^--- BEGIN /q' "$P2" | grep -qiE 'conditional|full convention|BREAKING'
 	check "O3 rebuttal cites the artifact's own conditional" $?
 else
 	check "round 2 prompt captured" 1

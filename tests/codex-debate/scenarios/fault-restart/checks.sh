@@ -70,6 +70,10 @@ if [ -f "$P3" ]; then
 	check "the restart prompt is labeled advisory" $?
 	grep -q '\[O1' "$P3" && grep -q '\[O2' "$P3" && grep -q '\[O3' "$P3"
 	check "the restart prompt carries the ledger with all three points" $?
+	# The new session has no memory: the subject is fenced again, or the
+	# prompt grants reading it.
+	grep -q '^--- BEGIN ' "$P3" || grep -q 'You may run read-only commands to read project files under' "$P3"
+	check "the restart prompt carries the subject" $?
 	! grep -q '{{' "$P3" && ! grep -q '<!--' "$P3"
 	check "restart prompt assembly hygiene" $?
 else

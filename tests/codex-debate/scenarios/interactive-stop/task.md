@@ -1,0 +1,1 @@
+Debate the position document at ./subject.md with Codex in interactive mode: after each Codex reply, show me its points and the rulings you propose, and wait for my go-ahead before you change the document or call Codex again.

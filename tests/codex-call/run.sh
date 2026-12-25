@@ -8,7 +8,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 CALL="$HERE/../../plugins/codex-debate/skills/codex-debate/scripts/codex-call.sh"
 BASH_BIN="${1:-bash}"
 # Not below $HOME: parent folders are searched for rules.
-ROOT="$(TMPDIR=/tmp mktemp -d)"
+ROOT="$(TMPDIR=/tmp mktemp -d)" || exit 1
 trap 'rm -rf "$ROOT"' EXIT
 SID="0199aaaa-bbbb-7ccc-8ddd-eeeeffff0001"
 OTHER="0199aaaa-bbbb-7ccc-8ddd-eeeeffff0002"
@@ -27,7 +27,7 @@ ok() { # ok <name> <condition exit code>
 }
 
 setup() { # fresh debate directory, replies and stub log for one case
-    CASE="$(mktemp -d "$ROOT/case.XXXXXX")"
+    CASE="$(mktemp -d "$ROOT/case.XXXXXX")" || exit 1
     D="$CASE/debate"
     mkdir "$D" "$CASE/bin" "$CASE/log" "$CASE/replies" "$CASE/codex-home" "$CASE/cwd"
     # Never look at the real rules of whoever runs the tests.
@@ -98,10 +98,11 @@ ok "second call resumes the saved session" $?
 has 1 --no-subagents && ! has 2 --no-subagents && ! has 2 --no-read-memories
 ok "only the first call carries the options of a new session" $?
 for n in 1 2; do
-    pair $n --disable apps && pair $n --disable multi_agent_v2
-    ok "call $n turns off apps and multi_agent_v2" $?
+    pair $n --disable apps && pair $n --disable image_generation &&
+        pair $n --disable memories && pair $n --disable multi_agent_v2
+    ok "call $n turns off apps, image generation, memories and multi_agent_v2" $?
 done
-printf '%s\n' "$OUT" | grep -qx 'features off: apps multi_agent_v2' &&
+printf '%s\n' "$OUT" | grep -qx 'features off: apps image_generation memories multi_agent_v2' &&
     ! printf '%s\n' "$OUT" | grep -q '^features not found:'
 ok "the features turned off are reported" $?
 
@@ -140,8 +141,8 @@ expect "feature list changes between calls" ok 0
 unset STUB_FEATURES
 pair 1 --disable multi_agent_v2 && ! pair 2 --disable multi_agent_v2 && pair 2 --disable apps
 ok "the second call follows the new feature list" $?
-printf '%s\n' "$OUT" | grep -qx 'features not found: multi_agent_v2'
-ok "the second call reports the feature that is gone" $?
+printf '%s\n' "$OUT" | grep -qx 'features not found: image_generation memories multi_agent_v2'
+ok "the second call reports the features that are gone" $?
 grep -qx 'prompt r2' "$CASE/log/call-2/prompt.md"
 ok "prompt is passed on stdin" $?
 
@@ -156,8 +157,8 @@ expect "a feature this Codex does not know" ok 0
 pair 1 --disable apps && ! has 1 multi_agent_v2
 ok "only the known feature is disabled" $?
 printf '%s\n' "$OUT" | grep -qx 'features off: apps' &&
-    printf '%s\n' "$OUT" | grep -qx 'features not found: multi_agent_v2'
-ok "the missing feature is reported" $?
+    printf '%s\n' "$OUT" | grep -qx 'features not found: image_generation memories multi_agent_v2'
+ok "the missing features are reported" $?
 call round r2
 expect "resume with one known feature" ok 0
 STUB_FEATURES="shell_tool"

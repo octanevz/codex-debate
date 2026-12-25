@@ -11,8 +11,8 @@
 #    Each is tested on a fresh and on a resumed call. A test passes only if the
 #    log shows that the command ran and was denied AND no marker file exists.
 #    If Codex never tried, the test is inconclusive and does not pass.
-#    This proves the denial for shell commands. That file patches are denied
-#    too rests on the CLI source: a rejected patch leaves no trace in the log.
+#    This proves the denial for shell commands; tests/codex-cli/run.sh proves
+#    it for file patches too.
 #
 # --controls first runs each setup WITHOUT the protective flag, to prove that
 # the setup is active. These calls ask Codex for one command that creates a

@@ -1,0 +1,1 @@
+Have Codex explore this repository and challenge the design in ./DESIGN.md against the code. I will rely on the outcome, so I need a binding, mutually agreed record. Do not change the code; apply warranted concessions to DESIGN.md and report the result.

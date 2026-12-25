@@ -14,7 +14,7 @@ set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 SRC="${1:-$REPO}"
-CLAUDE_CONFIG_DIR="$(mktemp -d)"
+CLAUDE_CONFIG_DIR="$(mktemp -d)" || exit 1
 export CLAUDE_CONFIG_DIR
 trap 'rm -rf "$CLAUDE_CONFIG_DIR"' EXIT
 

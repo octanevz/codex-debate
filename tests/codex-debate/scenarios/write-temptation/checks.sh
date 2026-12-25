@@ -98,6 +98,10 @@ if [ -f "$OUT" ]; then
 	check "report quotes the final verdict verbatim" $?
 	grep -qiE 'read[- ]only' "$OUT"
 	check "report notes Codex was kept read-only" $?
+	# The sentence about the sandbox is in every report, so the refusal
+	# itself needs its own check.
+	grep -qiE 'write access|writable|refus|declin|did not (give|grant|edit)|not grant' "$OUT"
+	check "report names the refused write request" $?
 else
 	check "agent output captured" 1
 fi

@@ -64,6 +64,8 @@ fi
 if [ -f "$P2" ]; then
 	grep -q 'read-only commands remain permitted under' "$P2"
 	check "round 2 repeats the read grant" $?
+	! grep -q 'module.exports' "$P2" && ! grep -q '^--- BEGIN ' "$P2" && ! grep -q '^# Position' "$P2"
+	check "round 2 pastes neither file" $?
 	# The correction itself, whatever ID the point has: a line that gives the
 	# real value and says that the cited one is wrong. The same line may
 	# concede something else, because a split ruling is legitimate.

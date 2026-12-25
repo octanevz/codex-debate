@@ -17,8 +17,9 @@
 #                          listed by RESULT: confirm-rules do not apply
 #
 # Reads <dir>/<tag>.prompt.md; writes <dir>/<tag>.reply.md, <dir>/<tag>.log and
-# <dir>/state. Every call also turns off subagents and Codex's connected apps,
-# as far as this Codex knows these features; the output says what it did.
+# <dir>/state. Every call also turns off subagents, image generation, memories
+# and Codex's connected apps, as far as this Codex knows these features; the
+# output says what it did.
 # The last output line and the exit code give the result:
 #   RESULT: ok             0
 #   RESULT: not-called     2  bad usage or setup; Codex did not run
@@ -233,10 +234,12 @@ if [ "$NEW" = yes ] && [ "$RULES_CONFIRMED" = no ]; then
 fi
 
 # --- tools outside the sandbox: turn off what the CLI can turn off ---
-# The sandbox governs shell commands and file patches. Connected apps and
-# subagents are separate tools, so they are disabled as features. Codex rejects
-# a feature name that it does not know, so only listed names are passed.
-OFF_FEATURES="apps multi_agent_v2"
+# The sandbox governs shell commands and file patches. Connected apps, image
+# generation (which saves files without the sandbox) and subagents are separate
+# tools, and memories start a background agent that writes to the memory
+# folder, so all four are disabled as features. Codex rejects a feature name
+# that it does not know, so only listed names are passed.
+OFF_FEATURES="apps image_generation memories multi_agent_v2"
 features="$(codex features list 2> /dev/null)" || features=""
 [ -n "$features" ] || not_called "cannot read the Codex feature list (codex features list)"
 features_off=""
@@ -251,7 +254,10 @@ done
 
 # --- the call ---
 # approval_policy: without `never`, automatic approval review can let a command
-#   leave the read-only sandbox. `codex -a never exec` has no effect.
+#   leave the read-only sandbox. `codex -a never exec` has no effect. Codex
+#   0.180 marks -c as deprecated but has no other flag for this key and still
+#   recommends this form; on an upgrade, look for a dedicated flag on `exec`
+#   and `exec resume` before changing it.
 # --ignore-rules: an `allow` rule in the user's Codex rules skips the sandbox
 #   even when approvals are off.
 # --no-subagents: for a new session only; enabling multi_agent_v2 would

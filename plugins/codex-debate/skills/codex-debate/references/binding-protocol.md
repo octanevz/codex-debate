@@ -2,13 +2,13 @@
 
 Read this before the first prompt of a binding debate. Every rule serves one invariant: **AGREEMENT covers only pinned content: bytes fenced in a prompt, or trees pinned by SHA. When provenance is unclear, report unresolved, never agreed.** If a case is not covered here, derive the answer from the invariant.
 
-Pass `--binding` on the first call. It turns Codex's web search off for the whole debate. In every debate the script also turns off subagents and Codex's connected apps, where Codex's feature list names them; a `features not found:` line in the output means that it could not. The ban on MCP servers and other connectors is only a prompt rule in `prompts/binding-extras.md`; the script cannot enforce it.
+`--binding` turns Codex's web search off for the whole debate. The ban on MCP servers and other connectors is only a prompt rule in `prompts/binding-extras.md`; the script cannot enforce it.
 
 Fencing and the sandbox do not make a hostile artifact safe: it can still manipulate the review or bait a false AGREEMENT. On material the user does not control, treat the verdict as advisory.
 
 ## Fencing and the manifest
 
-The artifact is a durable file, updated between rounds. Codex judges the fenced bytes and does not read files during the debate. Fence each file verbatim, so that the agreed bytes are the bytes of the file. If its claims need numbers for citation, add them to the file first.
+Codex judges the fenced bytes and does not read files during the debate. Fence each file verbatim, so that the agreed bytes are the bytes of the file. If its claims need numbers for citation, add them to the file first.
 
 **Manifest.** Every debate prompt, round 1 and single-file debates included, carries a manifest that maps each file to the round in which its current version was last fenced, one line per file: `manifest: docs/spec.md -> fenced this round (round 3)`. Any reply may be the closing AGREEMENT, and it covers exactly the versions in the manifest.
 
@@ -56,10 +56,10 @@ Follow the normal binding rules with a normal-sized artifact: a position, a plan
 
 ### Refactoring as a diff
 
-- Implement only if the request includes it. A review-only request debates the plan or the supplied commits and creates no code or branches.
+- Implement only if the request includes it. A review-only request debates the plan or the supplied commits and creates no code, commits or branches. For supplied commits, the range starts at their merge base with the target branch, not at the explored `HEAD`; ask if the target is unclear.
 - Debate the plan before you implement.
 - Work on a dedicated branch or worktree, never on the user's current branch without their agreement. Keep the commits limited to the refactoring; squash or keep WIP commits as the user prefers.
-- Each round, commit the state (`S1`, `S2`, …) and fence `git diff <base>..Sk`. Every prompt names its SHA range, and the closing manifest is that range.
+- When you implement, commit the state each round (`S1`, `S2`, …) and fence `git diff <base>..Sk`. Every prompt names its SHA range, and the closing manifest is that range.
 - Callers, tests and surrounding code that the diff does not show are evidence. Supply test runs and benchmarks with the command and its output.
 
 **Mechanical changes too large to review** (mass rename, moved tree): fence the diff without the mechanical hunks, list the excluded paths or patterns in the prompt, and run a scoped re-exploration at `Sk` with a narrow check ("confirm that the rename left no stale references"). Turn its findings into numbered claims that Codex affirms or attacks. The closing manifest then has two parts: the fenced hunks, whose code is agreed, and the excluded hunks, for which only the listed claims are agreed.

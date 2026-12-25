@@ -53,6 +53,15 @@ case "$REPS" in
 esac
 TOLERANCE=1
 [ "$REPS" -ge 3 ] || TOLERANCE=0
+
+# The agent loads the skill from the personal skills folder. It must be this
+# checkout's copy, or the run says nothing about the files next to this script.
+want="$(cd "$HERE/../../plugins/codex-debate/skills/codex-debate" && pwd -P)"
+have="$(cd "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/codex-debate" 2> /dev/null && pwd -P)" || have=""
+if [ "$have" != "$want" ]; then
+    echo "the skill under test is '${have:-not installed}', not '$want'; see CONTRIBUTING.md, Development setup" >&2
+    exit 2
+fi
 if [ "${#CASES[@]}" -eq 0 ]; then
     for d in "$HERE"/cases/*/; do CASES+=("$(basename "$d")"); done
 fi

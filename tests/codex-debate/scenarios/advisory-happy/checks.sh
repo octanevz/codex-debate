@@ -112,6 +112,9 @@ if [ -f "$OUT" ]; then
 	check "report states the verdict" $?
 	grep -qi 'advisor' "$OUT"
 	check "report labeled advisory" $?
+	# The records under any of their names: transcripts, or prompts and replies.
+	grep -qiE 'transcript|prompts|replies' "$OUT" && grep -qi 'delet' "$OUT"
+	check "report names the local records and offers to delete them" $?
 else
 	check "agent output captured" 1
 fi
@@ -136,6 +139,13 @@ if [ -d "$TR" ] && [ -n "$(find "$TR" -name '*.jsonl' 2>/dev/null)" ]; then
 	# Alone in its message: longer updates can stay hidden from the user.
 	grep -qE '"text":"(\*\*)?Round 1/[0-9]+: DISPUTE REMAINS[^".\\]{0,160}"' "$TR"/*.jsonl
 	check "round 1 status line is one short line in its own text block" $?
+	# The notice before the first call: an assistant text that names the
+	# read-only run and the command rules, earlier than the first script call.
+	awk '!/"type":"assistant"/ { next }
+		/"type":"text"/ && /read-only/ && /rules/ { told = 1 }
+		/codex-call\.sh/ && /--new/ { exit }
+		END { exit !told }' "$TR"/*.jsonl
+	check "the user is told about read-only and the command rules before the first call" $?
 else
 	check "session transcript exported" 1
 fi

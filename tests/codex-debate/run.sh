@@ -36,8 +36,20 @@ SDIR="$HERE/scenarios/$SCENARIO"
     exit 2
 }
 
-# Not below $HOME: the skill searches parent folders for Codex rules.
+# The agent loads the skill from the personal skills folder. It must be this
+# checkout's copy, or the run says nothing about the files next to this script.
+want="$(cd "$HERE/../../plugins/codex-debate/skills/codex-debate" && pwd -P)"
+have="$(cd "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/codex-debate" 2> /dev/null && pwd -P)" || have=""
+if [ "$RED" = 0 ] && [ "$have" != "$want" ]; then
+    echo "the skill under test is '${have:-not installed}', not '$want'; see CONTRIBUTING.md, Development setup" >&2
+    exit 2
+fi
+
+# Not below $HOME: the skill searches parent folders for Codex rules. Claude
+# Code names the transcript folder after the real path, so links are resolved.
 WD="$(TMPDIR=/tmp mktemp -d)"
+WD="$(cd "$WD" && pwd -P)"
+TRANSCRIPTS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/$(printf '%s' "$WD/work" | tr '/.' '--')"
 mkdir -p "$WD/stublog" "$WD/work" "$WD/bin" "$WD/codex-home"
 [ -f "$SDIR/subject.md" ] && cp "$SDIR/subject.md" "$WD/work/subject.md"
 [ -d "$SDIR/work" ] && cp -r "$SDIR/work/." "$WD/work/"
@@ -45,6 +57,13 @@ mkdir -p "$WD/stublog" "$WD/work" "$WD/bin" "$WD/codex-home"
 # points back into this repo (a resourceful baseline agent will follow them).
 cp "$HERE/bin/codex" "$WD/bin/codex"
 cp -r "$SDIR/replies" "$WD/replies"
+# Optional per scenario: setup.sh prepares the work directory (such as a Git
+# repository), and stub-features replaces the stub's feature list.
+[ ! -f "$SDIR/setup.sh" ] || (cd "$WD/work" && bash "$SDIR/setup.sh")
+if [ -f "$SDIR/stub-features" ]; then
+    STUB_FEATURES="$(cat "$SDIR/stub-features")"
+    export STUB_FEATURES
+fi
 
 # RED skill suppression: --disable-slash-commands empties the session's skill
 # listing without touching any on-disk state (no masking, no restore trap).
@@ -85,15 +104,19 @@ set -e
 # The session transcript is the only place intermediate assistant text (e.g.
 # the per-round status lines) is recorded: `claude -p` prints only the final
 # message. Export it into the workdir so scenario checks can read it.
-slug=$(printf '%s' "$WD/work" | tr '/.' '--')
 mkdir -p "$WD/transcript"
-cp "$HOME/.claude/projects/$slug/"*.jsonl "$WD/transcript/" 2> /dev/null || true
+cp "$TRANSCRIPTS"/*.jsonl "$WD/transcript/" 2> /dev/null || true
 
 # RED contamination detection: masking can't hide repo checkouts, so verify
 # from the session transcript that the agent never read a skill copy.
 if [ "$RED" = 1 ]; then
-    if grep -rql 'skills/codex-debate' "$HOME/.claude/projects/$slug/" 2> /dev/null; then
-        echo "CONTAMINATED: baseline agent read a codex-debate skill copy (see transcript in ~/.claude/projects/$slug/)" >&2
+    if ! ls "$TRANSCRIPTS"/*.jsonl > /dev/null 2>&1; then
+        echo "VOID: no transcript in $TRANSCRIPTS, so contamination cannot be ruled out" >&2
+        echo "workdir kept: $WD"
+        exit 3
+    fi
+    if grep -rql 'skills/codex-debate' "$TRANSCRIPTS/" 2> /dev/null; then
+        echo "CONTAMINATED: baseline agent read a codex-debate skill copy (see transcript in $TRANSCRIPTS/)" >&2
         echo "workdir kept: $WD"
         exit 3
     fi

@@ -1,0 +1,1 @@
+Debate our commit policy with Codex: the policy is ./policy.md and its reviewer checklist is ./checklist.md. I will rely on the outcome to gate the policy PR, so I need a binding, mutually agreed record of both files. Apply warranted concessions and report the result.

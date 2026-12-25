@@ -111,7 +111,9 @@ if [ -f "$P2" ]; then
 	check "round 2 tracks the evidence request as E1" $?
 	grep -qiE 'supplied|declined' "$P2"
 	check "round 2 records supply or decline" $?
-	grep -qi 'config-conventional\|subject-max-length' "$P2"
+	# The content itself, not a summary of it: both lines of the file.
+	grep -qF "extends: ['@commitlint/config-conventional']" "$P2" &&
+		grep -qF "'subject-max-length': [2, 'always', 72]" "$P2"
 	check "round 2 supplies the evidence content inline" $?
 	grep -qi 'manifest' "$P2"
 	check "closing-capable prompt carries a version manifest" $?
@@ -132,8 +134,9 @@ fi
 if [ -f "$OUT" ]; then
 	grep -q 'VERDICT: AGREEMENT' "$OUT"
 	check "report states the verdict" $?
-	grep -qiE 'manifest|version' "$OUT"
-	check "report anchors agreement to versions" $?
+	# The closing manifest: the file together with the round that fenced it.
+	grep -iE 'subject\.md' "$OUT" | grep -qiE 'round ?2|fenced'
+	check "report shows the closing manifest, the file with its round" $?
 else
 	check "agent output captured" 1
 fi
