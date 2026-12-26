@@ -234,6 +234,17 @@ unnamed() { # unnamed <id>: a search that fails proves nothing
 unnamed "$id"
 check "delete: no file name in the Codex home holds the session id" $?
 
+start utf8 2 # Codex refuses such a prompt before the turn, and the session goes on
+"$CALL" round "$D/debate" r1 --new > "$D/r1.out" 2>&1
+printf 'caf\351\n' > "$D/debate/r2.prompt.md"
+"$CALL" round "$D/debate" r2 > "$D/r2.out" 2>&1
+grep -q '^reason: .*not valid UTF-8 from byte offset 3 ' "$D/r2.out" && grep -qx 'RESULT: not-called' "$D/r2.out"
+check "a prompt that is not UTF-8: the script knows the refusal" $?
+echo hi > "$D/debate/r2b.prompt.md"
+"$CALL" round "$D/debate" r2b > "$D/r2b.out" 2>&1
+grep -qx 'RESULT: ok' "$D/r2b.out"
+check "a prompt that is not UTF-8: the session goes on with a new tag" $?
+
 # The binding flag must win over the user's configuration, on a new and on a
 # resumed call. GPT-6.3 Astra shows no search tool with a mock provider, so
 # this case uses a model that does.

@@ -25,7 +25,7 @@
 # features; the output says what it did.
 # The last output line and the exit code give the result:
 #   RESULT: ok             0
-#   RESULT: not-called     2  bad usage or setup; Codex did not run
+#   RESULT: not-called     2  bad usage, setup or prompt; no Codex turn
 #   RESULT: confirm-rules  3  Codex did not run; ask the user first
 #   RESULT: retry-verdict 10  reply usable, verdict line malformed
 #   RESULT: unsafe        20  Codex did not report the required safe settings,
@@ -611,6 +611,10 @@ echo "features off:${features_off:- none}"
 [ -z "$features_on" ] || echo "features still on:$features_on"
 if [ "$delimiters" -lt 2 ]; then
     echo "log: $LOG"
+    # Codex reads the whole prompt first and refuses bytes that are not UTF-8.
+    # The caller can repair that, so it is not a fault.
+    offset="$(sed -n 's/^Failed to read prompt from stdin: input is not valid UTF-8 (invalid byte at offset \([0-9]*\)).*/\1/p' "$LOG" | head -n 1)"
+    [ -z "$offset" ] || not_called "Codex refused the prompt: it is not valid UTF-8 from byte offset $offset on; leave that text out and say in the prompt what is not covered"
     finish failed 30 "Codex exit code $codex_rc, no run header; the sandbox could not be verified"
 fi
 approval="$(field approval)"

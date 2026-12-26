@@ -437,6 +437,16 @@ ok "missing header says the sandbox is unverified" $?
 says "log: $D/r1.log"
 ok "missing header: the log is named" $?
 setup
+reply 2 "$GOOD"
+echo 1 > "$CASE/replies/rc-1"
+echo 'Failed to read prompt from stdin: input is not valid UTF-8 (invalid byte at offset 98). Convert it to UTF-8 and retry.' > "$CASE/replies/header-1"
+call round r1 --new
+expect "a prompt that is not UTF-8" not-called 2
+printf '%s\n' "$OUT" | grep -q '^reason: .*not valid UTF-8 from byte offset 98 '
+ok "a prompt that is not UTF-8: the reason names the offset" $?
+call round r1b --new
+expect "the first call again, without that text" ok 0
+setup
 reply 1 ' \n\n'
 call round r1 --new
 expect "blank reply" failed 30
@@ -1232,7 +1242,24 @@ if command -v git > /dev/null; then # not in the images of the containers
     same_patch "a text conversion" . diff.upper.textconv 'tr a-z A-Z <'
     git replace "$TIP:data.cfg" "$BASE:data.cfg"
     same_patch "a local replacement"
-    unset BASE TIP
+    # So does the search for evidence. Only a basic pattern matches this one.
+    SHA="$(commit 'cache.get(key)' 3)" && export SHA || exit 1
+    SEARCH="$(grep -o 'git grep [^`]*' "$HERE/../../plugins/codex-debate/skills/codex-debate/references/binding-protocol.md" | head -n 1)"
+    SEARCH="${SEARCH/<pattern>/get(k[e]y)}"
+    want="$SHA:data.cfg:cache.get(key)
+$SHA:dir/text:cache.get(key)"
+    same_hits() { # same_hits <name> [<key> <value>]
+        [ $# -eq 1 ] || git config "$2" "$3"
+        [ "$(cd dir && eval "$SEARCH" 2>&1)" = "$want" ]
+        ok "the search for evidence finds both lines $1" $?
+        [ $# -eq 1 ] || git config --unset "$2"
+    }
+    same_hits "from a subfolder"
+    same_hits "with forced colors" color.ui always
+    same_hits "with fixed patterns" grep.patternType fixed
+    same_hits "with Perl patterns" grep.patternType perl
+    same_hits "with extended patterns" grep.extendedRegexp true
+    unset BASE TIP SHA
 fi
 
 # --- a full disk must not empty the list of settings to ask about ---
