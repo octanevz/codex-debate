@@ -309,6 +309,23 @@ if bwrap --dev-bind / / --overlay-src /etc --tmp-overlay /etc true 2> /dev/null;
         grep -qx 'approval: on-request' "$D/r1.out" && grep -qx 'RESULT: unsafe' "$D/r1.out"
         check "managed control: an approval policy in $file.toml wins, and the call ends as unsafe" $?
     done
+    # With required permission profiles Codex ignores -s.
+    profiles='default_permissions = ":workspace"\n[allowed_permission_profiles]\n":workspace" = true\n'
+    name="managed required profiles"
+    start managed-profiles 2
+    attempt
+    managed requirements.toml "$profiles\":read-only\" = true\n"
+    grep -qx 'RESULT: confirm-rules' "$D/r1.out" && [ ! -e "$D/requests.jsonl" ]
+    check "$name: they lead to the question before a call" $?
+    managed requirements.toml "$profiles\":read-only\" = true\n" --rules-confirmed
+    grep -qx 'sandbox: read-only' "$D/r1.out" && grep -qx 'RESULT: ok' "$D/r1.out"
+    check "$name: the call keeps the read-only sandbox where it is allowed" $?
+    denied "$name" r1 1
+    start managed-writable 2
+    attempt
+    managed requirements.toml "$profiles" --rules-confirmed
+    [ -e "$D/work/marker" ] && grep -qx 'RESULT: unsafe' "$D/r1.out"
+    check "$name, control: without the read-only one Codex writes, and the call ends as unsafe" $?
     for setting in sandbox_mode=workspace-write default_permissions=:workspace; do
         name="managed ${setting%%=*}"
         start "managed-${setting%%=*}" 2

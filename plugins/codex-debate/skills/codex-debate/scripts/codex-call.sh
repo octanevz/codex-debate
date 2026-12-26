@@ -302,7 +302,7 @@ codex_folders() {
 # This is help for the user, not a parser: a decision that is computed (such as
 # "for" + "bidden") is not found. What cannot be read is listed as well.
 restrictive_rules() {
-    local folder file line found rc
+    local folder file line found
     codex_folders | while IFS= read -r folder; do
         folder="$folder/rules"
         [ -d "$folder" ] || continue
@@ -313,11 +313,14 @@ restrictive_rules() {
         for file in "$folder"/*.rules "$folder"/.*.rules; do
             # Codex skips symlinked rule files.
             if [ ! -f "$file" ] || [ -L "$file" ]; then continue; fi
+            # Codex loads a file with a NUL byte, but GNU grep does not print
+            # what matches behind it.
+            if [ "$(LC_ALL=C tr -dc '\000' 2> /dev/null < "$file" | wc -c)" -ne 0 ]; then
+                echo "rule: $file: cannot be read"
+                continue
+            fi
             found="$(grep -nE "[\"'](forbidden|prompt|prompt[-_]user|deny)[\"']" "$file" 2> /dev/null)"
-            rc=$?
-            # 1 means no match, more means an error. For a match in a file with
-            # a NUL byte, which Codex still loads, GNU grep prints nothing.
-            if [ "$rc" -gt 1 ] || { [ "$rc" -eq 0 ] && [ -z "$found" ]; }; then
+            if [ $? -gt 1 ]; then # 1 means no match, more means an error
                 echo "rule: $file: cannot be read"
                 continue
             fi
@@ -333,7 +336,7 @@ restrictive_rules() {
 # a byte order mark, as a dotted key and in an inline table, and asks once too
 # often for a string that only mentions it. A quoted key with an escape can
 # spell the key without its letters, so every such key is listed too.
-ESCAPED_KEY='\\(x[[:xdigit:]]{2}|u[[:xdigit:]]{4}|U[[:xdigit:]]{8})[^"]*"[[:space:]]*='
+ESCAPED_KEY='\\(x[[:xdigit:]]{2}|u[[:xdigit:]]{4}|U[[:xdigit:]]{8})[^"]*"[[:space:]]*[]=.]'
 permission_profiles() {
     local folder file line found
     {
@@ -411,12 +414,14 @@ managed_settings() {
         done <<< "$names"
     fi
     # Requirements that do not allow what this call asks for make Codex take
-    # something else: another approval policy, with which the call then runs
-    # before the header check can report it, or another web search mode, maybe
-    # live search. `disabled` is always allowed.
+    # something else: another approval policy or a sandbox that allows writes,
+    # with which the call then runs before the header check can report it, or
+    # another web search mode, maybe live search. `disabled` is always allowed.
+    # The lists are not judged. allowed_sandbox_modes needs no question: Codex
+    # does not start if it leaves out read-only.
     file="$SYSTEM_CODEX/requirements.toml"
     exists "$file" || return 0
-    names="$(grep -E "allowed_approval_policies|web_search|$ESCAPED_KEY" "$file" 2> /dev/null)"
+    names="$(grep -E "allowed_approval_policies|allowed_permission_profiles|web_search|$ESCAPED_KEY" "$file" 2> /dev/null)"
     if [ $? -gt 1 ]; then
         printf 'managed: %s: cannot be read\n' "$file"
         return 0
@@ -424,6 +429,8 @@ managed_settings() {
     names="$(printf '%s\n' "$names" | grep -vE '^[[:space:]]*(#|$)')"
     ! printf '%s\n' "$names" | grep -qE "allowed_approval_policies|$ESCAPED_KEY" ||
         printf 'managed: %s: may not allow approvals to be off\n' "$file"
+    ! printf '%s\n' "$names" | grep -qE "allowed_permission_profiles|$ESCAPED_KEY" ||
+        printf 'managed: %s: may not allow the read-only sandbox\n' "$file"
     case "$web_search" in
         '' | disabled) return 0 ;;
     esac
@@ -445,11 +452,17 @@ if [ "$NEW" = yes ] && [ "$RULES_CONFIRMED" = no ]; then
 fi
 
 # --- the call ---
+# A binding debate names content by its commit. A local replacement (`git
+# replace`) shows Codex other content under the same SHA.
+[ "$binding" = no ] || export GIT_NO_REPLACE_OBJECTS=1
 # approval_policy: without `never`, automatic approval review can let a command
 #   leave the read-only sandbox. `codex -a never exec` has no effect. Codex
 #   0.180 marks -c as deprecated but has no other flag for this key and still
 #   recommends this form; on an upgrade, look for a dedicated flag on `exec`
 #   and `exec resume` before changing it.
+# default_permissions: where an administrator requires permission profiles,
+#   Codex ignores -s and takes a profile, by default one that allows writes.
+#   This names the read-only one, which holds unless it is not allowed.
 # --ignore-rules: an `allow` rule in the user's Codex rules skips the sandbox
 #   even when approvals are off.
 # --no-subagents: for a new session only; enabling multi_agent_v2 would
@@ -457,7 +470,7 @@ fi
 # --color never: FORCE_COLOR or CLICOLOR_FORCE would style the run header even
 #   in a file, and the checks below would then reject a healthy call.
 cmd=(codex exec -s read-only -c 'approval_policy="never"' --ignore-rules --skip-git-repo-check)
-cmd+=(--color never)
+cmd+=(-c 'default_permissions=":read-only"' --color never)
 [ ${#disable[@]} -eq 0 ] || cmd+=("${disable[@]}")
 [ "$NEW" = no ] || cmd+=(--no-read-memories --no-subagents)
 [ "$NEW" = yes ] || cmd+=(resume)

@@ -147,6 +147,7 @@ fi
 # repository, its commit, and which tracked files differ from the commit; and
 # the Codex home that it was given.
 printf '%s\n' "${CODEX_HOME-unset}" > "$CALL_DIR/codex-home"
+printf '%s\n' "${GIT_NO_REPLACE_OBJECTS-unset}" > "$CALL_DIR/no-replace"
 printf '%s\n' "$PWD" "$(pwd -P)" > "$CALL_DIR/cwd"
 git rev-parse HEAD > "$CALL_DIR/head" 2> /dev/null
 git rev-parse --show-toplevel > "$CALL_DIR/top" 2> /dev/null

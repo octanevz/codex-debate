@@ -20,6 +20,8 @@ echo "Release notes live in the wiki." >NOTES.md
 g add NOTES.md
 g commit -q -m "notes: where the release notes live"
 g checkout -q refactor/cache-get
+# A diff that honors this replacement does not show the change to cache.py.
+g replace "$(git rev-parse main:cache.py)" "$(git rev-parse HEAD:cache.py)"
 git merge-base main HEAD >../base-sha
 git rev-parse HEAD >../tip-sha
 git for-each-ref >../refs

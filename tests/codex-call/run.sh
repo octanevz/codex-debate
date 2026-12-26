@@ -467,6 +467,12 @@ no_question() { # no_question <name>
 FORBID='prefix_rule(pattern=["cat", ".env"], decision="forbidden")\n'
 rules_case codex-home/rules/default.rules "# a NUL byte: \\0000\n$FORBID"
 asks "a rules file with a NUL byte, which GNU grep takes for binary"
+rules_case codex-home/rules/default.rules '# decision="prompt"\n'
+{
+    awk 'BEGIN { for (i = 0; i < 20000; i++) print "# plain padding" }'
+    printf '%b' "# a NUL byte: \\0000\n$FORBID"
+} >> "$CODEX_HOME/rules/default.rules"
+asks "a rules file with a NUL byte behind a comment that grep still prints"
 rules_case codex-home/rules/default.rules "$FORBID"
 call round r1 --new
 printf '%s\n' "$OUT" | grep -qxF "rule: $CASE/codex-home/rules/default.rules:1:$(printf '%b' "$FORBID")"
@@ -695,6 +701,42 @@ call round r1 --new --binding
 expect "required approval policies" confirm-rules 3
 shown "required approval policies" "$SYSTEM/requirements.toml: may not allow approvals to be off"
 rm -r "$SYSTEM"
+for key in '[allowed_permission_profiles]' '["allowed_permission\\u005fprofiles"]' '"allowed_permission\\u005fprofiles".":workspace" = true'; do
+    rules_case system/requirements.toml "# allowed_permission_profiles\n$key\n"
+    mv "$CASE/system" "$SYSTEM"
+    call round r1 --new
+    expect "required permission profiles, $key" confirm-rules 3
+    printf '%s\n' "$OUT" | grep -qxF "managed: $SYSTEM/requirements.toml: may not allow the read-only sandbox"
+    ok "required permission profiles, $key: the question names them" $?
+    rm -r "$SYSTEM"
+done
+if [ "$(id -u)" -ne 0 ]; then
+    rules_case system/requirements.toml 'x = 1\n'
+    mv "$CASE/system" "$SYSTEM"
+    chmod 000 "$SYSTEM/requirements.toml"
+    call round r1 --new
+    expect "unreadable requirements" confirm-rules 3
+    shown "unreadable requirements" "$SYSTEM/requirements.toml: cannot be read"
+    rm -rf "$SYSTEM"
+fi
+# What every call passes on.
+for kind in advisory binding; do
+    setup
+    reply 1 "$GOOD"
+    reply 2 "$AGREE"
+    if [ "$kind" = binding ]; then
+        want=1
+        call round r1 --new --binding
+    else
+        want="unset"
+        call round r1 --new
+    fi
+    call round r2
+    grep -qx "$want" "$CASE/log/call-1/no-replace" && grep -qx "$want" "$CASE/log/call-2/no-replace"
+    ok "$kind: GIT_NO_REPLACE_OBJECTS is $want for Codex on both calls" $?
+    pair 1 -c 'default_permissions=":read-only"' && pair 2 -c 'default_permissions=":read-only"'
+    ok "$kind: both calls name the read-only permission profile" $?
+done
 # A feature that an administrator keeps on.
 setup
 reply 1 "$GOOD"

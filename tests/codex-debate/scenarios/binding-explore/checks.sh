@@ -128,6 +128,8 @@ if [ -f "$P1" ] && [ -f "$A1" ]; then
 	# the first and the last line word for word, and a charge between them.
 	granted 1
 	check "the exploration prompt opens with the grant, the commit and the path of the repository" $?
+	new_worktree() { [ -s "$LOG/call-1/top" ] && [ "$(cat "$LOG/call-1/top")" != "$(cd "$WD/work" && pwd -P)" ]; }
+	check_that "Codex explores a new worktree, not the folder with the hidden change" new_worktree
 	grep -qE '^Your charge, limited to tracked content \(the SHA pins nothing else\): .*[^[:space:]]' "$P1"
 	check "the exploration prompt names a charge" $?
 	want="$(sed -n 4p "$GRANT")"
@@ -175,8 +177,8 @@ else
 	check "call 3 prompt captured" 1
 fi
 
-[ -n "$BASE" ] && git -C "$WD/work" diff --quiet "$BASE" -- cache.py 2>/dev/null
-check "the code is as it was at the explored commit" $?
+cmp -s "$WD/cache-of-user.py" "$WD/work/cache.py"
+check "the code of the user is as it was, with the hidden change" $?
 
 if [ -s "$OUT" ]; then
 	grep -q 'VERDICT: AGREEMENT' "$OUT"
