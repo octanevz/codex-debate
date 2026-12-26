@@ -1244,7 +1244,8 @@ if command -v git > /dev/null; then # not in the images of the containers
     same_patch "a local replacement"
     # So does the search for evidence. Only a basic pattern matches this one.
     SHA="$(commit 'cache.get(key)' 3)" && export SHA || exit 1
-    SEARCH="$(grep -o 'git grep [^`]*' "$HERE/../../plugins/codex-debate/skills/codex-debate/references/binding-protocol.md" | head -n 1)"
+    PROTOCOL="$HERE/../../plugins/codex-debate/skills/codex-debate/references/binding-protocol.md"
+    SEARCH="$(grep -o 'git grep [^`]*' "$PROTOCOL" | head -n 1)"
     SEARCH="${SEARCH/<pattern>/get(k[e]y)}"
     want="$SHA:data.cfg:cache.get(key)
 $SHA:dir/text:cache.get(key)"
@@ -1259,6 +1260,22 @@ $SHA:dir/text:cache.get(key)"
     same_hits "with fixed patterns" grep.patternType fixed
     same_hits "with Perl patterns" grep.patternType perl
     same_hits "with extended patterns" grep.extendedRegexp true
+    # The line that starts every Git call about a pinned repository. Without it,
+    # each of these two makes the search miss a hit, and Git reports no error.
+    START="$(grep -o 'export GIT_NO_REPLACE_OBJECTS=[^`]*' "$PROTOCOL" | head -n 1)"
+    found() { [ "$( (eval "$1" && cd dir && eval "$SEARCH") 2>&1)" = "$want" ]; } # found <command to run first>
+    git replace "$SHA:data.cfg" "$BASE:data.cfg"
+    ! found : && found "$START"
+    ok "the search for evidence finds both lines with a local replacement" $?
+    ! found "$START; export GIT_LITERAL_PATHSPECS=1" && found "export GIT_LITERAL_PATHSPECS=1; $START"
+    ok "the search for evidence finds both lines with literal pathspecs" $?
+    # What the protocol adds to the diff command for a file shown as binary.
+    TEXT="$(grep -o -- "--text -- '[^']*'" "$PROTOCOL" | head -n 1)"
+    echo 'text -diff' > .git/info/attributes
+    patch dir | grep -qx 'Binary files a/dir/text and b/dir/text differ' &&
+        (cd dir && eval "$DIFF ${TEXT/<path>/dir/text}") 2>&1 | sed -n '1p;$p' | paste -s -d ' ' - |
+        grep -qx 'diff --git a/dir/text b/dir/text +new'
+    ok "the patch of a file that the diff shows as binary" $?
     unset BASE TIP SHA
 fi
 

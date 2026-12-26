@@ -614,7 +614,7 @@ if [ "$delimiters" -lt 2 ]; then
     # Codex reads the whole prompt first and refuses bytes that are not UTF-8.
     # The caller can repair that, so it is not a fault.
     offset="$(sed -n 's/^Failed to read prompt from stdin: input is not valid UTF-8 (invalid byte at offset \([0-9]*\)).*/\1/p' "$LOG" | head -n 1)"
-    [ -z "$offset" ] || not_called "Codex refused the prompt: it is not valid UTF-8 from byte offset $offset on; leave that text out and say in the prompt what is not covered"
+    [ -z "$offset" ] || not_called "Codex refused the prompt: it is not valid UTF-8 from byte offset $offset on; leave that text out of a binding debate and name it as not covered; in an advisory one, send it converted and say so"
     finish failed 30 "Codex exit code $codex_rc, no run header; the sandbox could not be verified"
 fi
 approval="$(field approval)"
