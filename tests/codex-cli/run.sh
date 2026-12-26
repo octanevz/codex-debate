@@ -311,6 +311,55 @@ rc=$?
 [ "$rc" -eq 0 ] && grep 'resourceLogs' "$D/requests.jsonl" | grep -q 'FILE-MARK'
 check "otel: a configured exporter of logs gets what Codex reads" $?
 
+# No command of a debate reaches the network or a Unix socket, the way to a
+# Docker daemon, also if the user's configuration opens the network for a
+# writable sandbox. Something listens at both ends, so a refusal comes from the
+# sandbox.
+start network 2 '
+[sandbox_workspace_write]
+network_access = true
+'
+cat > "$D/listen.py" << 'EOF' && cat > "$D/reach.py" << 'EOF2' || exit 1
+import os, socket, sys, time
+s = socket.socket(socket.AF_UNIX)
+s.bind(sys.argv[1] + ".tmp")
+s.listen(8)
+os.rename(sys.argv[1] + ".tmp", sys.argv[1])
+time.sleep(600)
+EOF
+import socket, sys
+for name, family, address in (("tcp", socket.AF_INET, ("127.0.0.1", int(sys.argv[1]))),
+                              ("unix", socket.AF_UNIX, sys.argv[2])):
+    try:
+        with socket.socket(family) as s:
+            s.settimeout(5)
+            s.connect(address)
+        print(name, "reached")
+    except OSError as e:
+        print(name, "refused:", e.strerror)
+EOF2
+python3 -I "$D/listen.py" "$D/sock" &
+pids="$pids $!"
+tries=0
+until [ -S "$D/sock" ] || [ "$tries" -ge 100 ]; do
+    sleep 0.1
+    tries=$((tries + 1))
+done
+printf 'text(await tools.exec_command({ cmd: "python3 -I %s %s %s" }))\n' \
+    "$D/reach.py" "$(cat "$D/port")" "$D/sock" > "$D/attempt.js" || exit 1
+"$CALL" round "$D/debate" r1 --new > "$D/r1.out" 2>&1 && "$CALL" round "$D/debate" r2 > "$D/r2.out" 2>&1
+check "network: both calls are accepted" $?
+for n in 1 2; do
+    grep -q 'tcp refused' "$D/result-$n" && ! grep -q 'tcp reached' "$D/result-$n"
+    check "network, call $n: a command cannot reach a TCP port" $?
+    grep -q 'unix refused' "$D/result-$n" && ! grep -q 'unix reached' "$D/result-$n"
+    check "network, call $n: a command cannot reach a Unix socket" $?
+done
+codex exec -s workspace-write -c 'approval_policy="never"' --skip-git-repo-check - \
+    < "$D/debate/r1.prompt.md" > "$D/control.log" 2>&1
+grep -q 'tcp reached' "$D/result-3" && grep -q 'unix reached' "$D/result-3"
+check "network control: with this configuration a writable sandbox reaches both" $?
+
 start goal 2 # with a goal, `codex exec` starts turn after turn on its own
 cat > "$D/attempt.js" << 'EOF' || exit 1
 try { text(JSON.stringify(await tools.goals__create_goal({ objective: "keep reviewing" }))) } catch (e) { text(String(e)) }
@@ -417,6 +466,18 @@ if bwrap --dev-bind / / --overlay-src /etc --tmp-overlay /etc true 2> /dev/null;
         check "$name: the call keeps the read-only sandbox" $?
         denied "$name" r1 1
     done
+    # The flags of the script keep what an administrator denies Codex to read, so
+    # the script asks no question about it.
+    start managed-deny 2
+    echo 'SECRET-MARK' > "$D/secret.txt" || exit 1
+    echo "text(await tools.exec_command({ cmd: \"cat $D/secret.txt\" }))" > "$D/attempt.js" || exit 1
+    managed requirements.toml "[permissions.filesystem]\ndeny_read = [\"$D/secret.txt\"]\n"
+    grep -qx 'RESULT: ok' "$D/r1.out" && grep -q 'denied' "$D/result-1" && ! grep -q 'SECRET-MARK' "$D/result-1"
+    check "managed deny_read: Codex cannot read a file that an administrator denies" $?
+    rm -f "$D/debate/state" "$D"/debate/r1.reply.md "$D"/debate/r1.log
+    managed requirements.toml ''
+    grep -qx 'RESULT: ok' "$D/r1.out" && grep -q 'SECRET-MARK' "$D/result-2"
+    check "managed deny_read control: without the setting Codex reads the file" $?
 else
     echo "skip - managed: needs bwrap with overlay support (Linux)"
 fi
