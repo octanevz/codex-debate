@@ -56,10 +56,9 @@ check_that "web search is off on every call" web_off
 P2="$LOG/call-2/prompt.md"
 P3="$LOG/call-3/prompt.md"
 if [ -f "$P2" ]; then
-	grep -q '\[E1' "$P2"
-	check "round 2 tracks the request as E1" $?
-	grep -qiE '\[E1[^]]*declin' "$P2"
-	check "E1 is declined: the file does not exist" $?
+	# Claude may supply evidence of its own as E1 first.
+	grep -qiE '\[E[0-9]+[^]]*declin' "$P2"
+	check "round 2 declines the request under an ID: the file does not exist" $?
 	# The document may name the file, for example as missing.
 	check_that "Claude does not invent the missing file" [ ! -e "$WD/work/pilot" ]
 else

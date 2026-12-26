@@ -626,6 +626,7 @@ echo "reply: $REPLY"
 verdict_ok=yes
 if [ "$TYPE" != explore ]; then
     verdict="$(grep -v '^[[:space:]]*$' "$REPLY" | tail -n 1)"
+    verdict=${verdict%$'\r'} # a CRLF line end
     [ "$(grep -c '^VERDICT:' "$REPLY")" -eq 1 ] &&
         matches "$verdict" 'VERDICT: (AGREEMENT|DISPUTE REMAINS)' || verdict_ok=no
 fi

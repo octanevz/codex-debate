@@ -277,6 +277,12 @@ for body in 'VERDICT: AGREEMENT\nVERDICT: AGREEMENT\n' 'VERDICT: AGREEMENT\nmore
     call round r1 --new
     expect "verdict grammar: $body" retry-verdict 10
 done
+setup
+reply 1 '1. Point.\r\n\r\nVERDICT: DISPUTE REMAINS\r\n'
+call round r1 --new
+expect "a verdict with a CRLF line end" ok 0
+printf '%s\n' "$OUT" | grep -qx 'verdict: DISPUTE REMAINS'
+ok "a verdict with a CRLF line end is printed without it" $?
 
 # --- unsafe headers ---
 unsafe() { # unsafe <name> <approval> <sandbox> <session> [extra line]
@@ -469,6 +475,10 @@ printf -- '--- BEGIN DOC v2 %s\nText.\n--- END DOC ---\n--- BEGIN X %s\n--- END 
 misuse "an empty block behind a subject with marker lines" round behind --new
 printf '%s\n' "$OUT" | grep -q 'this block of the prompt is empty.*BEGIN E1 '
 ok "an empty block behind a subject with marker lines: the output names it" $?
+printf -- '--- BEGIN FILE 1 of 2: a.md %s\ntext\n--- END FILE 1 of 2 ---\n--- BEGIN FILE 2 of 2: b.py %s\n--- END FILE 2 of 2 ---\n' "$FENCE" "$FENCE" > "$D/short.prompt.md"
+misuse "an empty block behind a block with a short END line" round short --new
+printf '%s\n' "$OUT" | grep -q 'this block of the prompt is empty.*BEGIN FILE 2 of 2'
+ok "an empty block behind a block with a short END line: the output names it" $?
 printf -- '--- BEGIN FILE a %s\n \t \n--- END FILE a ---\n' "$FENCE" > "$D/blank.prompt.md"
 misuse "a block that holds only spaces and tabs" round blank --new
 printf -- '--- BEGIN FILE a %s\r\n\r\n--- END FILE a ---\r\n' "$FENCE" > "$D/crlf.prompt.md"
@@ -607,6 +617,7 @@ no_question "a commented rule"
 rules_case store/default.rules "$FORBID"
 mkdir -p "$CODEX_HOME/rules"
 ln -s "$CASE/store/default.rules" "$CODEX_HOME/rules/default.rules"
+[ -L "$CODEX_HOME/rules/default.rules" ] && [ -s "$CODEX_HOME/rules/default.rules" ] || exit 1
 no_question "a rule file that is a symbolic link"
 rules_case codex-home/rules/b.rules "$FORBID"
 awk 'BEGIN { for (i = 0; i < 100; i++) printf "prefix_rule(pattern=[\"git\", \"show\", \"file%03d\"], decision=\"prompt\")\n", i }' |

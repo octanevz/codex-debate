@@ -8,7 +8,7 @@ Fencing and the sandbox do not make a hostile artifact safe: it can still manipu
 
 ## Fencing and the manifest
 
-Codex judges the fenced bytes and does not read files during the debate. Fence each file verbatim, so that the agreed bytes are the bytes of the file. A file that is empty or holds only whitespace gets no fence: say so on its manifest line, with its size in bytes, and leave a claim that depends on the exact whitespace unresolved. If its claims need numbers for citation, add them to the file first.
+Codex judges the fenced bytes and does not read files during the debate. Fence each file verbatim, so that the agreed bytes are the bytes of the file. If its claims need numbers for citation, add them to the file first. A file that is empty or holds only whitespace gets no fence: say so on its manifest line, with its size in bytes, and leave a claim that depends on the exact whitespace unresolved.
 
 **Manifest.** Every debate prompt, round 1 and single-file debates included, carries a manifest that maps each file to the round in which its current version was last fenced, one line per file: `manifest: docs/spec.md -> fenced this round (round 3)`. Any reply may be the closing AGREEMENT, and it covers exactly the versions in the manifest.
 

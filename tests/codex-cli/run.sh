@@ -123,10 +123,11 @@ check "control: a plain call offers subagent tools" $?
 start linked 2
 echo 'prefix_rule(pattern=["touch"], decision="allow")' > "$D/rule.txt"
 ln -s "$D/rule.txt" "$D/home/rules/default.rules"
+[ -L "$D/home/rules/default.rules" ] && [ -s "$D/home/rules/default.rules" ] || exit 1
 attempt
 codex exec -s read-only -c 'approval_policy="never"' --skip-git-repo-check - \
     < "$D/debate/r1.prompt.md" > "$D/control.log" 2>&1
-line "$D/result-1" 2 | grep -q '"exit_code":[1-9]' && [ ! -e "$D/work/marker" ]
+line "$D/result-1" 2 | grep -qE 'Read-only file system|Operation not permitted|denied' && [ ! -e "$D/work/marker" ]
 check "linked rule: Codex does not load a rule file that is a symbolic link" $?
 
 # A plugin link in a fenced subject must not make Codex add its own
