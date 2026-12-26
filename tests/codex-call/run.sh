@@ -970,7 +970,9 @@ for key in '[allowed_permission_profiles]' '["allowed_permission\\u005fprofiles"
     ok "required permission profiles, $key: the question names them" $?
     rm -r "$SYSTEM"
 done
-for key in '[network_proxy]' '[experimental_network]' '[ experimental_network.domains ]' 'network_proxy.enabled = true'; do
+for key in '[network_proxy]' '[experimental_network]' '[ experimental_network.domains ]' 'network_proxy.enabled = true' \
+    '[permissions.network]' '[permissions.network.domains]' 'permissions.network.enabled = true' \
+    '[permissions]\nnetwork.enabled = true' 'permissions = { network = { enabled = true } }'; do
     rules_case system/requirements.toml "# network_proxy\n$key\n"
     mv "$CASE/system" "$SYSTEM"
     call round r1 --new --binding
@@ -978,6 +980,10 @@ for key in '[network_proxy]' '[experimental_network]' '[ experimental_network.do
     shown "managed networking, $key" "$SYSTEM/requirements.toml: may open the network for commands"
     rm -r "$SYSTEM"
 done
+rules_case system/requirements.toml '[application.network]\nenabled = true\n[permissions.filesystem]\ndeny_read = ["/x"]\n'
+mv "$CASE/system" "$SYSTEM"
+no_question "a network table that is not managed networking"
+rm -r "$SYSTEM"
 rules_case system/requirements.toml '# config_server\n[config_server]\nbase_url = "https://example.invalid/team"\n'
 mv "$CASE/system" "$SYSTEM"
 call round r1 --new

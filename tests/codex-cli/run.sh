@@ -515,15 +515,17 @@ EOF2
     done
     printf 'text(await tools.exec_command({ cmd: "python3 -I %s http://127.0.0.1:%s/ %s" }))\n' \
         "$D/reach.py" "$(cat "$D/port")" "$D/sock" > "$D/attempt.js" || exit 1
-    network='[network_proxy]\nenabled = true\nallow_local_binding = true\ndangerously_allow_all_unix_sockets = true\n[network_proxy.domains]\n"127.0.0.1" = "allow"\n'
-    managed requirements.toml "$network"
-    grep -qx 'RESULT: confirm-rules' "$D/r1.out" && [ ! -e "$D/requests.jsonl" ]
-    check "managed network: it leads to the question before a call" $?
-    rm -f "$D/debate/state" "$D"/debate/r1.reply.md "$D"/debate/r1.log "$D"/result-*
-    managed requirements.toml "$network" --rules-confirmed
-    grep -qx 'sandbox: read-only' "$D/r1.out" && grep -qx 'RESULT: ok' "$D/r1.out" &&
-        cat "$D"/result-* | grep -q 'http reached.*unix reached'
-    check "managed network, control: a command reaches the network and a Unix socket, and the header still says read-only" $?
+    for table in network_proxy permissions.network; do
+        rm -f "$D/debate/state" "$D"/debate/r1.reply.md "$D"/debate/r1.log "$D"/result-* "$D/requests.jsonl"
+        network="[$table]\nenabled = true\nallow_local_binding = true\ndangerously_allow_all_unix_sockets = true\n[$table.domains]\n\"127.0.0.1\" = \"allow\"\n"
+        managed requirements.toml "$network"
+        grep -qx 'RESULT: confirm-rules' "$D/r1.out" && [ ! -e "$D/requests.jsonl" ]
+        check "managed network, $table: it leads to the question before a call" $?
+        managed requirements.toml "$network" --rules-confirmed
+        grep -qx 'sandbox: read-only' "$D/r1.out" && grep -qx 'RESULT: ok' "$D/r1.out" &&
+            cat "$D"/result-* | grep -q 'http reached.*unix reached'
+        check "managed network control, $table: a command reaches the network and a Unix socket, and the header still says read-only" $?
+    done
     # The flags of the script keep what an administrator denies Codex to read, so
     # the script asks no question about it.
     start managed-deny 2

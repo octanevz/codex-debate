@@ -132,6 +132,7 @@ STATE="$DIR/state"
 # those that look like a marker. The first pass finds the END lines. Without any
 # END line, only a block with nothing behind its BEGIN line counts as empty: a
 # finished block can have an END line with another label.
+# awk gets no [[:space:]] here and below: mawk 1.3.3 (Debian 10) does not know it.
 empty="$(LC_ALL=C awk '
     { sub(/\r$/, ""); end = "" }
     /^--- END .+ ---$/ { end = substr($0, 9, length($0) - 12) }
@@ -150,7 +151,7 @@ empty="$(LC_ALL=C awk '
         label = ""
         next
     }
-    /[^[:space:]]/ { filled = 1 }
+    /[^ \t\r\f\v]/ { filled = 1 }
     END { if (label != "" && !filled) print head }
 ' "$PROMPT" "$PROMPT")" || not_called "cannot read $PROMPT"
 [ -z "$empty" ] || not_called "this block of the prompt is empty; insert the content, or if there is none, leave out the block and say so: $empty"
@@ -433,20 +434,20 @@ system_rules() {
 managed_names() { # managed_names <file>: what the file sets, one name per line
     awk '
         function first(s) {
-            sub(/^[[:space:]]*/, "", s)
-            sub(/[].=[:space:]].*/, "", s)
+            sub(/^[ \t]*/, "", s)
+            sub(/[].= \t].*/, "", s)
             gsub(/["\047]/, "", s)
             return s
         }
         NR == 1 { sub(/^\357\273\277/, "") } # a byte order mark
-        /^[[:space:]]*(#|$)/ { next }
-        /^[[:space:]]*\[/ {
+        /^[ \t]*(#|$)/ { next }
+        /^[ \t]*\[/ {
             s = $0
-            sub(/^[[:space:]]*\[+/, "", s)
+            sub(/^[ \t]*\[+/, "", s)
             table = first(s)
             name = table
         }
-        !/^[[:space:]]*\[/ { name = (table == "") ? first($0) : table }
+        !/^[ \t]*\[/ { name = (table == "") ? first($0) : table }
         name ~ /^(model_providers?|openai_base_url)$/ { next }
         name !~ /^(agents|approval_policy|default_permissions|features|hooks|mcp_servers|model|model_reasoning_effort|permissions|sandbox_mode|tools|web_search)$/ { name = "other settings" }
         !seen[name]++ { print name }
@@ -455,6 +456,9 @@ managed_names() { # managed_names <file>: what the file sets, one name per line
 # `[gateway]` is a short form for a configuration server and a model provider.
 # Only the top-level key counts, not a provider with that name.
 GATEWAY_KEY="^[^[:alnum:]_#]*gateway[\"'[:space:]]*[].=]"
+# Managed networking has three names; the third is the table `network` in
+# `permissions`. A profile whose name starts with it asks once too often.
+NETWORK_KEY="network_proxy|experimental_network|permissions.*network|^[^[:alnum:]_#]*network[\"'[:space:]]*[.=]"
 managed_settings() {
     local f file="$SYSTEM_CODEX/managed_config.toml" name names
     for f in $features_on; do
@@ -474,7 +478,7 @@ managed_settings() {
     # does not start if it leaves out read-only.
     file="$SYSTEM_CODEX/requirements.toml"
     exists "$file" || return 0
-    names="$(grep -E "allowed_approval_policies|allowed_permission_profiles|config_server|$GATEWAY_KEY|network_proxy|experimental_network|web_search|$ESCAPED_KEY" "$file" 2> /dev/null)"
+    names="$(grep -E "allowed_approval_policies|allowed_permission_profiles|config_server|$GATEWAY_KEY|$NETWORK_KEY|web_search|$ESCAPED_KEY" "$file" 2> /dev/null)"
     if [ $? -gt 1 ]; then
         printf 'managed: %s: cannot be read\n' "$file"
         return 0
@@ -486,7 +490,7 @@ managed_settings() {
         printf 'managed: %s: may replace the read-only sandbox\n' "$file"
     # Managed networking lets commands out through a proxy, and through Unix
     # sockets where it allows them, although the header still says read-only.
-    ! printf '%s\n' "$names" | grep -qE "network_proxy|experimental_network|$ESCAPED_KEY" ||
+    ! printf '%s\n' "$names" | grep -qE "$NETWORK_KEY|$ESCAPED_KEY" ||
         printf 'managed: %s: may open the network for commands\n' "$file"
     # Codex gets more requirements from such a server, and no local file shows them.
     ! printf '%s\n' "$names" | grep -qE "config_server|$GATEWAY_KEY|$ESCAPED_KEY" ||

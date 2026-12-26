@@ -144,6 +144,12 @@ Behavior that no scenario covers yet (ideas for new ones; each costs a session p
 docker run --rm -v "$PWD":/repo:ro bash:3.2 bash /repo/tests/codex-call/run.sh /usr/local/bin/bash
 ```
 
+It must also work with the `awk` of Debian 10, mawk 1.3.3, which does not know classes such as `[[:space:]]`:
+
+```bash
+docker run --rm -v "$PWD":/repo:ro debian:10 bash /repo/tests/codex-call/run.sh
+```
+
 `live-contract.sh` is the one test that calls Codex with a real model. It checks the reply contract with the fragments `role-and-rules.md`, `advisory-inline-extras.md`, `binding-extras.md`, `fenced-subject.md` and `rules-footer.md`, including one binding debate with a resume. It also checks that Codex is denied a write in the two setups that once allowed it: automatic approval review and an `allow` rule. Run it after editing the script or one of those fragments, or after upgrading Codex, not routinely. The other three fragments are covered by stubbed scenarios only: `advisory-direct-extras.md` by `direct-read`, `verdict-retry.md` by `malformed-verdict` and `retry-fails`, and `exploration-grant.md` by `binding-explore` and `binding-restart`.
 
 With `--controls`, `live-contract.sh` first runs each setup without the protective flag, which must create a marker file. These runs deliberately let Codex leave its sandbox. They ask for one command that writes into an empty scratch directory, but nothing enforces that limit, so use a disposable machine or container. Every call of the live check uses a temporary Codex home that links to your login file; your own Codex configuration and command rules are not used.

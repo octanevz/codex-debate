@@ -59,7 +59,7 @@ if [ -n "$PLUGROOT" ] && [ -d "$PLUGROOT" ]; then
     # SKILL.md sends Claude to are named here, and files of the repository
     # that must not ship.
     needed=0
-    for f in references/binding-protocol.md references/prompts/role-and-rules.md \
+    for f in references/binding-protocol.md references/managed-settings.md references/prompts/role-and-rules.md \
         references/prompts/advisory-inline-extras.md references/prompts/advisory-direct-extras.md \
         references/prompts/binding-extras.md references/prompts/fenced-subject.md \
         references/prompts/rules-footer.md references/prompts/verdict-retry.md \
@@ -69,12 +69,13 @@ if [ -n "$PLUGROOT" ] && [ -d "$PLUGROOT" ]; then
             echo "       missing or empty: $f"
         }
     done
-    check "the reference file and all eight prompt fragments shipped" "$needed"
+    check "both reference files and all eight prompt fragments shipped" "$needed"
     stray="$(cd "$PLUGROOT" && find . -path ./.in_use -prune -o \( -name tests -o -name CLAUDE.md -o -name AGENTS.md -o -name CONTRIBUTING.md -o -name '.review*' -o -name '.markdownlint*' \) -print)" && [ -z "$stray" ]
     check "no contributor file shipped${stray:+: $stray}" $?
-    # Exact shipment fidelity: the installed file set must equal the source
-    # plugin directory's — nothing missing, nothing extra (so repo-only files
-    # like tests/ or CLAUDE.md can never ship unnoticed). The CLI's own
+    # Exact shipment fidelity: the installed files must equal those of the source
+    # plugin directory, names and contents — nothing missing, nothing extra (so
+    # repo-only files like tests/ or CLAUDE.md can never ship unnoticed) and
+    # nothing from an older version. The CLI's own
     # .in_use/ install-tracking metadata (created for git-sourced installs)
     # is not shipped content and is excluded.
     want="$CLAUDE_CONFIG_DIR/source-files"
@@ -87,6 +88,12 @@ if [ -n "$PLUGROOT" ] && [ -d "$PLUGROOT" ]; then
         check "installed file set equals source plugin exactly" 1
         printf '%s\n' "${set_diff-}" | sed 's/^/       /'
     fi
+    changed=0
+    while IFS= read -r f; do
+        cmp "$REPO/plugins/codex-debate/$f" "$PLUGROOT/$f" || changed=1
+    done < "$want"
+    [ -s "$want" ] && [ "$changed" = 0 ]
+    check "installed files have the contents of the source plugin" $?
 fi
 
 echo "----"
