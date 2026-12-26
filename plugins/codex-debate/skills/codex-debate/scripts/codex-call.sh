@@ -289,13 +289,19 @@ codex_folders() {
     home=~/.codex
     home="${CODEX_HOME:-$home}"
     printf '%s\n' "$home"
-    dir="$(pwd -P)"
-    dir="${dir%/}" # the root folder becomes the empty prefix of /.codex
-    while :; do
-        [ "$dir/.codex" = "$home" ] || printf '%s\n' "$dir/.codex"
-        [ -n "$dir" ] || break
-        dir="${dir%/*}"
-    done
+    # A worktree, as a binding exploration uses it, holds only tracked files.
+    # What Git ignores is in the main checkout, which Codex can read as well.
+    {
+        pwd -P
+        git worktree list --porcelain 2> /dev/null | sed -n '1s/^worktree //p'
+    } | while IFS= read -r dir; do
+        dir="${dir%/}" # the root folder becomes the empty prefix of /.codex
+        while :; do
+            [ "$dir/.codex" = "$home" ] || printf '%s\n' "$dir/.codex"
+            [ -n "$dir" ] || break
+            dir="${dir%/*}"
+        done
+    done | awk '!seen[$0]++'
 }
 # A decision may be written with or without `decision=`, so the quoted value
 # itself is matched; a command word with the same name asks once too often.
@@ -430,7 +436,7 @@ managed_settings() {
     ! printf '%s\n' "$names" | grep -qE "allowed_approval_policies|$ESCAPED_KEY" ||
         printf 'managed: %s: may not allow approvals to be off\n' "$file"
     ! printf '%s\n' "$names" | grep -qE "allowed_permission_profiles|$ESCAPED_KEY" ||
-        printf 'managed: %s: may not allow the read-only sandbox\n' "$file"
+        printf 'managed: %s: may replace the read-only sandbox\n' "$file"
     case "$web_search" in
         '' | disabled) return 0 ;;
     esac
@@ -462,7 +468,8 @@ fi
 #   and `exec resume` before changing it.
 # default_permissions: where an administrator requires permission profiles,
 #   Codex ignores -s and takes a profile, by default one that allows writes.
-#   This names the read-only one, which holds unless it is not allowed.
+#   This names the read-only one, which holds unless it is not allowed or
+#   managed_config.toml names another.
 # --ignore-rules: an `allow` rule in the user's Codex rules skips the sandbox
 #   even when approvals are off.
 # --no-subagents: for a new session only; enabling multi_agent_v2 would

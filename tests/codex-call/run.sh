@@ -616,6 +616,18 @@ if [ "$(id -u)" -ne 0 ]; then # root can read everything
     chmod 000 "$CODEX_HOME/config.toml"
     asks "unreadable configuration file"
 fi
+if command -v git > /dev/null; then # not in the image with Bash 3.2
+    rules_case proj/.codex/config.toml "$PROFILE"
+    git init -q "$CASE/proj" &&
+        git -C "$CASE/proj" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false \
+            commit -q --allow-empty -m x &&
+        git -C "$CASE/proj" worktree add -q --detach "$CASE/elsewhere/wt" &&
+        cd "$CASE/elsewhere/wt" || exit 1
+    call round r1 --new
+    printf '%s\n' "$OUT" | grep -qxF "permissions: $(cd "$CASE/proj" && pwd -P)/.codex/config.toml:1: may set a permission profile"
+    ok "an untracked profile of the main checkout is found from a worktree" $?
+    asks "untracked profile of the main checkout"
+fi
 rules_case codex-home/config.toml '# default_permissions = "locked"\nmodel = "x"\nsandbox_mode = "read-only"\n'
 no_question "a commented profile line and other settings"
 
@@ -706,7 +718,7 @@ for key in '[allowed_permission_profiles]' '["allowed_permission\\u005fprofiles"
     mv "$CASE/system" "$SYSTEM"
     call round r1 --new
     expect "required permission profiles, $key" confirm-rules 3
-    printf '%s\n' "$OUT" | grep -qxF "managed: $SYSTEM/requirements.toml: may not allow the read-only sandbox"
+    printf '%s\n' "$OUT" | grep -qxF "managed: $SYSTEM/requirements.toml: may replace the read-only sandbox"
     ok "required permission profiles, $key: the question names them" $?
     rm -r "$SYSTEM"
 done
@@ -720,6 +732,7 @@ if [ "$(id -u)" -ne 0 ]; then
     rm -rf "$SYSTEM"
 fi
 # What every call passes on.
+unset GIT_NO_REPLACE_OBJECTS # the setting of the tester
 for kind in advisory binding; do
     setup
     reply 1 "$GOOD"

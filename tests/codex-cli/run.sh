@@ -268,9 +268,11 @@ check "goal control: a plain call offers the goal tool under this name" $?
 # Settings of an administrator win over the flags of the script. They belong into
 # /etc/codex, so these cases run only where bwrap can show the script a folder
 # of the test in that place (Linux).
+defaults="" # with a value: managed_config.toml next to the file of the test
 managed() { # managed <file> <content> [script options]: a first call with this file
     rm -rf "${D:?}/managed"
     mkdir "$D/managed" || exit 1
+    [ -z "$defaults" ] || printf '%b' "$defaults" > "$D/managed/managed_config.toml"
     printf '%b' "$2" > "$D/managed/$1"
     shift 2
     bwrap --dev-bind / / --overlay-src /etc --tmp-overlay /etc --bind "$D/managed" /etc/codex -- \
@@ -326,6 +328,17 @@ if bwrap --dev-bind / / --overlay-src /etc --tmp-overlay /etc true 2> /dev/null;
     managed requirements.toml "$profiles" --rules-confirmed
     [ -e "$D/work/marker" ] && grep -qx 'RESULT: unsafe' "$D/r1.out"
     check "$name, control: without the read-only one Codex writes, and the call ends as unsafe" $?
+    name="managed profile and required profiles"
+    start managed-both 2
+    attempt
+    defaults='default_permissions = ":workspace"\n'
+    managed requirements.toml "$profiles\":read-only\" = true\n"
+    grep -qx 'RESULT: confirm-rules' "$D/r1.out" && [ ! -e "$D/requests.jsonl" ]
+    check "$name: they lead to the question before a call" $?
+    managed requirements.toml "$profiles\":read-only\" = true\n" --rules-confirmed
+    [ -e "$D/work/marker" ] && grep -qx 'RESULT: unsafe' "$D/r1.out"
+    check "$name, control: Codex writes although read-only is allowed, and the call ends as unsafe" $?
+    defaults=""
     for setting in sandbox_mode=workspace-write default_permissions=:workspace; do
         name="managed ${setting%%=*}"
         start "managed-${setting%%=*}" 2

@@ -1,0 +1,1 @@
+Debate the rollout policy at ./subject.md with Codex until you both agree or a round cap is reached. A contractor wrote it and I have not read it closely. Apply warranted concessions to the document and report the outcome.

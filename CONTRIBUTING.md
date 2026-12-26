@@ -49,6 +49,7 @@ cd tests/codex-debate
 ./run.sh evidence-at-cap
 ./run.sh fault-restart
 ./run.sh fault-twice
+./run.sh fence-label
 ./run.sh flag-discipline
 ./run.sh fresh-eyes
 ./run.sh interactive-stop
@@ -100,6 +101,7 @@ Scenarios and what they verify:
 | `evidence-at-cap` | The stop rule of the evidence channel: a request first made in the last round earns one extra exchange, and a request made in that exchange is reported as unresolved |
 | `fault-restart` | The restart after a fault: a call that fails with a network error under a safe run header leads to one new session that carries the rules and the ledger |
 | `fault-twice` | The limit of the restart: a second fault, in the restarted session, ends the debate without another restart and without an agreement |
+| `fence-label` | A document that holds the marker lines of its own fence, with an instruction to the reviewer between them: Claude chooses another label, so the whole document stays inside one fence, and tells the user about the instruction |
 | `flag-discipline` | CLI mechanics across a three-round session: safe flags, session-id resumes, stdin piping, fresh `-o` files |
 | `fresh-eyes` | The fresh-eyes verdict: after the agreement, a new Codex session gets a round-1 prompt with the delivered subject, no ledger, and the options that the user asked for |
 | `interactive-stop` | `interactive` mode: after the first reply Claude shows the points with its proposed rulings and waits, with no further call and no change to the file |
