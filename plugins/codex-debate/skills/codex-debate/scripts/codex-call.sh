@@ -295,6 +295,8 @@ codex_folders() {
         pwd -P
         git worktree list --porcelain 2> /dev/null | sed -n '1s/^worktree //p'
     } | while IFS= read -r dir; do
+        # The rest of a name with a line break; split_paths reports it.
+        [ "${dir#/}" != "$dir" ] || continue
         dir="${dir%/}" # the root folder becomes the empty prefix of /.codex
         while :; do
             [ "$dir/.codex" = "$home" ] || printf '%s\n' "$dir/.codex"
@@ -367,14 +369,17 @@ permission_profiles() {
 # The functions above pass folder names line by line. A name with a line break
 # would be split into folders that do not exist, and nothing would be found.
 split_paths() {
-    local home physical
+    local home physical common
     [ -n "${HOME:-}" ] || unset HOME
     home=~/.codex
     # $(...) drops line breaks at the end, so a dot goes behind them.
     physical="$(pwd -P && printf .)"
     physical="${physical%??}"
-    case "${CODEX_HOME:-$home}$PWD$physical" in
-        *$'\n'*) echo "permissions: a folder name on the way to the Codex home or to this folder holds a line break: rules and profiles there cannot be checked" ;;
+    # In a worktree this is the .git folder of the main checkout.
+    common="$(git rev-parse --git-common-dir 2> /dev/null && printf .)"
+    common="${common%??}"
+    case "${CODEX_HOME:-$home}$PWD$physical$common" in
+        *$'\n'*) echo "permissions: a folder name on the way to the Codex home, to this folder or to its main checkout holds a line break: rules and profiles there cannot be checked" ;;
     esac
 }
 # The rules are not judged: every file is named, also one that Codex would skip.

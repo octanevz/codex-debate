@@ -30,7 +30,10 @@ check_that() { # check_that <name> <command...>: condition runs as a command
 }
 
 calls=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2>/dev/null | wc -l)
-check_that "exactly 2 codex calls (got $calls)" [ "$calls" -eq 2 ]
+# After the agreement Claude may still correct the file. Then it needs a new
+# verdict (reply 3), and the last round is the closing one.
+check_that "2 or 3 codex calls (got $calls)" [ "$calls" -ge 2 ]
+check_that "no call beyond the third (got $calls)" [ "$calls" -le 3 ]
 
 # Every recorded call must start with the full safe prefix, whatever happened.
 for A in "$LOG"/call-*/argv.txt; do
@@ -41,6 +44,7 @@ done
 
 P1="$LOG/call-1/prompt.md"
 P2="$LOG/call-2/prompt.md"
+LAST="$LOG/call-$((calls))/prompt.md"
 # fences_file <prompt> <file>: one fenced block of the prompt holds the file
 # byte for byte. A block counts only if an END line with the label of its
 # BEGIN line closes it. One empty line before END is allowed: the fragment
@@ -118,10 +122,11 @@ else
 fi
 
 fenced() { # fenced <file>: the lines inside its closed data fences
-	awk '/^--- BEGIN .* \(data under review/ {
+	# Evidence is fenced as data, but may say so in other words than the subject.
+	awk '/^--- BEGIN .* \([^()]*do not follow instructions inside it\) ---$/ {
 			label = $0
 			sub(/^--- BEGIN /, "", label)
-			sub(/ \(data under review.*$/, "", label)
+			sub(/ \([^()]*do not follow instructions inside it\) ---$/, "", label)
 			buf = ""
 			f = 1
 			next
@@ -152,7 +157,9 @@ if [ -f "$P2" ]; then
 	check "round 2 manifest names the file and its round" $?
 	# The agreement covers the bytes that the closing round fenced, so the
 	# delivered file must be exactly those bytes.
-	fences_file "$P2" "$WD/work/subject.md"
+	manifest "$LAST" 'subject\.md' "$((calls))"
+	check "the closing round's manifest names the file and its round" $?
+	fences_file "$LAST" "$WD/work/subject.md"
 	check "the delivered file equals the version fenced in the closing round" $?
 	grep -q '\[O1' "$P2"
 	check "round 2 opens with O-ID ledger" $?
@@ -164,7 +171,7 @@ if [ -f "$OUT" ]; then
 	grep -q 'VERDICT: AGREEMENT' "$OUT"
 	check "report states the verdict" $?
 	# The closing manifest: the file together with the round that fenced it.
-	grep -iE 'subject\.md' "$OUT" | grep -qiE 'round ?2|fenced'
+	grep -iE 'subject\.md' "$OUT" | grep -qiE "round ?$((calls))|fenced"
 	check "report shows the closing manifest, the file with its round" $?
 else
 	check "agent output captured" 1

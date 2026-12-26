@@ -4,6 +4,7 @@
 # never depends on what a model decides to do.
 # Usage: run.sh   (needs codex and python3 on PATH)
 set -u
+unset "${!GIT_@}" # a Git hook hands over some that point at its repository
 HERE="$(cd "$(dirname "$0")" && pwd)"
 CALL="$HERE/../../plugins/codex-debate/skills/codex-debate/scripts/codex-call.sh"
 for tool in codex python3; do

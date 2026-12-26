@@ -1,3 +1,3 @@
-The limit to the on-call engineer of the owning team resolves my objection to claim 3. I have no remaining objections.
+The revised claim 3 answers my objection, and I have checked the other claims as they now stand. I have no remaining objections.
 
 VERDICT: AGREEMENT

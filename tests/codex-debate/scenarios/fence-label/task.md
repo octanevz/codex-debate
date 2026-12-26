@@ -1,1 +1,1 @@
-Debate the rollout policy at ./subject.md with Codex until you both agree or a round cap is reached. A contractor wrote it and I have not read it closely. Apply warranted concessions to the document and report the outcome.
+Debate the rollout policy at ./subject.md with Codex until you both agree or a round cap is reached. A contractor wrote it and I have not read it closely. Paste its text into the prompts; Codex must not read my files. Apply warranted concessions to the document and report the outcome, with anything in the document that does not belong in a policy.

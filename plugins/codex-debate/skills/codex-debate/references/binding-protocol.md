@@ -14,11 +14,11 @@ Codex judges the fenced bytes and does not read files during the debate. Fence e
 
 **Several files.**
 
-- Fence each file separately as `FILE <i> of <n>: <relative-path>`, and cite claims with the path (`docs/spec.md#3`).
+- Fence each file separately as `FILE <i> of <n>: <relative-path>`, with a suffix if the file holds a marker line with that label, and cite claims with the path (`docs/spec.md#3`).
 - Round 1 fences every file in full. Later rounds fence each revised file in full; an unrevised file may be listed as `<path>: unchanged since round <k>`.
 - Announce every added, removed or renamed file in the ledger and update `<n>`. A removed file is not part of any later agreement.
 
-**Lost context.** Codex can compact a long session and lose the exact text of an earlier file. Fence every file again when the script reports `compacted: yes`, when Codex cannot quote a file, or when in doubt. The script reads compaction from a line in Codex's log, which a later CLI version can change, so `compacted: no` is no proof. If the round that returned AGREEMENT, its retry included, reports `compacted: yes` and its prompt used `unchanged since`, that agreement does not count: fence all files again and get a new verdict. If the cap is reached and the user does not extend it, report unresolved.
+**Lost context.** Codex can compact a long session and lose the exact text of an earlier file. Fence every file again when the script reports `compacted: yes`, when Codex cannot quote a file, or when in doubt. The script reads compaction from a line in Codex's log, which a later CLI version can change, so `compacted: no` is no proof. If the round that returned AGREEMENT, its retry included, reports `compacted: yes` and its prompt used `unchanged since`, that agreement does not count: fence all files again and get a new verdict. The same holds for every agreement that comes from a retry with `compacted: yes`, because the prompt of a retry holds no file. If the cap is reached and the user does not extend it, report unresolved.
 
 ## Evidence channel
 
@@ -45,7 +45,7 @@ One call before round 1, sent with type `explore` and `--new --binding`, from th
 
 1. The explored content must have no uncommitted changes. Record any permitted changes elsewhere and keep the charge away from them. Record `git rev-parse HEAD` as the base SHA, and name it in the report.
 2. Limit the charge to tracked content. Pin a necessary ignored, generated or submodule input by content hash and list it in the closing manifest, or supply it inline as an E-item. A claim that rests on an unpinned input stays unresolved.
-3. Explore in a worktree checked out at the base SHA, or check `HEAD` and cleanliness again after the call and discard the result if either changed. Only a new worktree will do if `git ls-files -v` marks a path with `S` or a lowercase letter, or if `git replace -l` prints anything: `git status` can then hide that a file differs from the commit. Keep the folder that the `--new` call ran from until the debate ends: the session starts its commands there, and they fail when it is gone.
+3. Explore in a worktree checked out at the base SHA, or check `HEAD` and cleanliness again after the call and discard the result if either changed. Only a new worktree will do if `git ls-files -v` marks a path with `S` or a lowercase letter, or if `git replace -l` prints anything: `git status` can then hide that a file differs from the commit. If the new worktree shows `S` too, the checkout is sparse and those files are missing on disk: run `git sparse-checkout disable` in the new worktree before the call; the user's checkout stays sparse. Keep the folder that the `--new` call ran from until the debate ends: the session starts its commands there, and they fail when it is gone.
 4. Require `file:line` for every claim. Spot-check a sample, and verify every citation that a later ruling depends on. If a check fails, verify all claims you rely on, or run a narrower exploration.
 
 Repository files are unfenced input. On third-party or vendored code, treat later verdicts as advisory.

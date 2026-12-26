@@ -3,6 +3,11 @@
 # Claude session, no Codex call.
 # Usage: run.sh [path-to-bash]   (default: bash; pass a 3.2 binary to test it)
 set -u
+# The Git variables and settings of the tester must play no part: a Git hook
+# hands over some that point at its repository, where the commit below would
+# then land, and a global hook could refuse it.
+unset "${!GIT_@}"
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$HERE/../../plugins/codex-debate/skills/codex-debate/scripts/codex-call.sh"
@@ -595,6 +600,12 @@ printf 'default_permissions = "locked"\n' > "$CASE/real"$'\n'"/.codex/config.tom
 ln -s "$CASE/real"$'\n' "$CASE/link"
 cd "$CASE/link" || exit 1
 asks "working directory behind a link, with a line break at the end of its name"
+setup
+reply 1 "$GOOD"
+mkdir -p "$CASE/one"$'\n'"two/.codex"
+printf 'default_permissions = "locked"\n' > "$CASE/one"$'\n'"two/.codex/config.toml"
+cd "$CASE/one"$'\n'"two" || exit 1
+asks "working directory with a line break inside its name"
 # No test can write to the root folder, so the walk itself is checked: from any
 # folder it ends with the .codex folder of the root.
 walk="$(cd "$CASE" && HOME="$CASE" CODEX_HOME='' "$BASH_BIN" -c "$(sed -n '/^codex_folders() {$/,/^}$/p' "$SCRIPT"); codex_folders" | tail -n 1)"
@@ -616,13 +627,18 @@ if [ "$(id -u)" -ne 0 ]; then # root can read everything
     chmod 000 "$CODEX_HOME/config.toml"
     asks "unreadable configuration file"
 fi
-if command -v git > /dev/null; then # not in the image with Bash 3.2
-    rules_case proj/.codex/config.toml "$PROFILE"
-    git init -q "$CASE/proj" &&
-        git -C "$CASE/proj" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false \
-            commit -q --allow-empty -m x &&
-        git -C "$CASE/proj" worktree add -q --detach "$CASE/elsewhere/wt" &&
+worktree_of() { # worktree_of <folder>: makes it a repository, enters a worktree of it
+    git init -q "$1" &&
+        git -C "$1" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m x &&
+        git -C "$1" worktree add -q --detach "$CASE/elsewhere/wt" &&
         cd "$CASE/elsewhere/wt" || exit 1
+}
+if command -v git > /dev/null; then # not in the image with Bash 3.2
+    rules_case "main"$'\n'"checkout/.codex/config.toml" "$PROFILE"
+    worktree_of "$CASE/main"$'\n'"checkout"
+    asks "main checkout with a line break in its name"
+    rules_case proj/.codex/config.toml "$PROFILE"
+    worktree_of "$CASE/proj"
     call round r1 --new
     printf '%s\n' "$OUT" | grep -qxF "permissions: $(cd "$CASE/proj" && pwd -P)/.codex/config.toml:1: may set a permission profile"
     ok "an untracked profile of the main checkout is found from a worktree" $?
@@ -732,7 +748,6 @@ if [ "$(id -u)" -ne 0 ]; then
     rm -rf "$SYSTEM"
 fi
 # What every call passes on.
-unset GIT_NO_REPLACE_OBJECTS # the setting of the tester
 for kind in advisory binding; do
     setup
     reply 1 "$GOOD"
