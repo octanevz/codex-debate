@@ -64,7 +64,8 @@ mkdir -p "$WD/stublog" "$WD/work" "$WD/bin" "$WD/codex-home"
 cp "$HERE/bin/codex" "$WD/bin/codex"
 cp -r "$SDIR/replies" "$WD/replies"
 # Optional per scenario: setup.sh prepares the work directory (such as a Git
-# repository), stub-features replaces the stub's feature list, and
+# repository), stub-features replaces the stub's feature list,
+# stub-features-managed names features that an administrator keeps on, and
 # snapshot-file names the file in the work directory that the stub copies at
 # every call (default: subject.md).
 # The Git settings of the tester (prefixes, ignored files, attributes) must not
@@ -77,9 +78,10 @@ cat > "$WD/gitconfig" << 'EOF'
 	excludesFile = /dev/null
 	attributesFile = /dev/null
 EOF
-# A Git hook hands over variables that point at its repository; with them the
-# setup would commit there.
-for var in $(git rev-parse --local-env-vars); do unset "$var"; done
+# So are the Git variables of the tester: a Git hook hands over some that point
+# at its repository, where the setup would then commit, and a template folder
+# can bring ignored files.
+unset "${!GIT_@}"
 export GIT_CONFIG_GLOBAL="$WD/gitconfig" GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1
 [ ! -f "$SDIR/setup.sh" ] || (cd "$WD/work" && bash "$SDIR/setup.sh")
 # The setup scripts write next to the work folder, so it moves only now. The
@@ -91,6 +93,10 @@ SNAPSHOT=subject.md
 if [ -f "$SDIR/stub-features" ]; then
     STUB_FEATURES="$(cat "$SDIR/stub-features")"
     export STUB_FEATURES
+fi
+if [ -f "$SDIR/stub-features-managed" ]; then
+    STUB_FEATURES_MANAGED="$(cat "$SDIR/stub-features-managed")"
+    export STUB_FEATURES_MANAGED
 fi
 
 # RED skill suppression: --disable-slash-commands empties the session's skill

@@ -21,6 +21,10 @@
 #     with $STUB_FEATURES_RC. `--disable <name>` fails for a name that is not
 #     listed, as in the real CLI, and lists the feature as off, unless
 #     $STUB_FEATURES_MANAGED names it: an administrator keeps that one on.
+#     With $STUB_FEATURES_DISABLE_RC only the list with --disable fails.
+#   - `login status` answers that the user is logged in. Other commands that
+#     start no session fail. Neither gets a call number, but everything else
+#     does, so that a forbidden direct call shows up in the checks.
 #   - With FORCE_COLOR set, an empty value included, the header keys are
 #     styled unless the value is 0 or false or `--color never` is passed, as
 #     in the real CLI.
@@ -42,6 +46,14 @@ set -u
 : "${STUB_REPLIES:?STUB_REPLIES must be set}"
 
 # --- version/help probes: answer like the real CLI, without consuming a call ---
+# The real CLI also takes --disable before the subcommand. For `features` it is
+# put behind it; every other command keeps its arguments as they are.
+at=1
+while [ "${!at:-}" = --disable ]; do at=$((at + 2)); done
+if [ "$at" -gt 1 ] && [ "${!at:-}" = features ]; then
+    next=$((at + 1))
+    set -- features "${!next:-}" "${@:1:at-1}" "${@:at+2}"
+fi
 case "${1:-}" in
     --version | -V)
         echo "codex-cli ${STUB_VERSION:-0.180.0}"
@@ -75,6 +87,7 @@ case "${1:-}" in
             shift 2
         done
         [ -z "${STUB_FEATURES_RC:-}" ] || exit "$STUB_FEATURES_RC"
+        [ "$off" = " " ] || [ -z "${STUB_FEATURES_DISABLE_RC:-}" ] || exit "$STUB_FEATURES_DISABLE_RC"
         for f in $known; do
             state=true
             case "$off" in *" $f "*) state=false ;; esac
@@ -82,6 +95,15 @@ case "${1:-}" in
             printf '%-40s stable             %s\n' "$f" "$state"
         done
         exit 0
+        ;;
+    login | logout | mcp | plugin | doctor | completion | update)
+        # Commands that start no session get no call number.
+        if [ "$*" = "login status" ]; then
+            echo "Logged in using ChatGPT"
+            exit 0
+        fi
+        echo "error: this stub does not know: codex $*" >&2
+        exit 2
         ;;
     delete)
         printf '%s\n' "$@" >> "$STUB_LOG/deleted.txt"

@@ -609,18 +609,47 @@ rules_case system/managed_config.toml "$PROFILE"
 mv "$CASE/system" "$SYSTEM"
 asks "permission profile in the managed defaults"
 rm -r "$SYSTEM"
-# A web search mode of an administrator wins, so it matters only if this debate
-# sets one.
-rules_case system/managed_config.toml '# web_search = "disabled"\nweb_search = "live"\n'
+# Managed defaults win over the flags of the call, so every setting is shown.
+shown() { # shown <name> <line>...: exactly these managed: lines
+    local name="$1"
+    shift
+    printf '%s\n' "$OUT" | grep '^managed: ' > "$CASE/shown"
+    printf 'managed: %s\n' "$@" | cmp -s - "$CASE/shown"
+    ok "$name: exactly the settings are shown" $?
+}
+rules_case system/managed_config.toml '# model = "x"\n\n[agents]\n  enabled = true\n"web\\u005fsearch" = "live"\n'
 mv "$CASE/system" "$SYSTEM"
+asks "managed defaults"
+rm -f "$D/state" "$D"/r1.*
+echo prompt > "$D/r1.prompt.md"
+call round r1 --new
+shown "managed defaults" "$SYSTEM/managed_config.toml:3:[agents]" "$SYSTEM/managed_config.toml:4:  enabled = true" \
+    "$SYSTEM/managed_config.toml:5:\"web\\u005fsearch\" = \"live\""
+if [ "$(id -u)" -ne 0 ]; then
+    chmod 000 "$SYSTEM/managed_config.toml"
+    call round r1 --new
+    shown "unreadable managed defaults" "$SYSTEM/managed_config.toml: cannot be read"
+fi
+rm -rf "$SYSTEM"
+rules_case system/managed_config.toml '# model = "x"\n \n'
+mv "$CASE/system" "$SYSTEM"
+no_question "managed defaults without a setting"
+rm -r "$SYSTEM"
+# Requirements can replace a search mode that they do not allow.
+rules_case system/requirements.toml 'model = "x"\nallowed_web_search_modes = ["live"]\n'
+mv "$CASE/system" "$SYSTEM"
+call round r1 --new --web-search cached
+expect "required search modes, debate that sets one" confirm-rules 3
+shown "required search modes" "$SYSTEM/requirements.toml:2:allowed_web_search_modes = [\"live\"]"
 call round r1 --new --binding
-expect "managed web search, binding debate" confirm-rules 3
-printf '%s\n' "$OUT" | grep '^managed: ' | grep -vcxF "managed: $SYSTEM/managed_config.toml:2:web_search = \"live\"" | grep -qx 0 &&
-    printf '%s\n' "$OUT" | grep -q '^managed: '
-ok "managed web search: the line is shown, the comment is not" $?
+expect "required search modes, binding debate" ok 0
+setup
+reply 1 "$GOOD"
+no_question "required search modes, debate without a mode"
+setup
+reply 1 "$GOOD"
 call round r1 --new --web-search disabled
-expect "managed web search, debate that sets a mode" confirm-rules 3
-no_question "managed web search, advisory debate without a mode"
+expect "required search modes, debate without search" ok 0
 rm -r "$SYSTEM"
 # A feature that an administrator keeps on.
 setup
@@ -635,6 +664,12 @@ call round r2
 printf '%s\n' "$OUT" | grep -qx 'features still on: memories' && [ "$(grep -cx -- --disable "$CASE/log/call-2/argv.txt")" = 7 ]
 ok "managed feature: also on a resumed call, which still asks for it to be off" $?
 unset STUB_FEATURES_MANAGED
+# Without the state that results, even a confirmed call must not start.
+setup
+reply 1 "$GOOD"
+export STUB_FEATURES_DISABLE_RC=1
+misuse "no feature list after --disable" round r1 --new --rules-confirmed
+unset STUB_FEATURES_DISABLE_RC
 rules_case system/rules/team.rules 'prefix_rule(pattern=["touch"], decision="allow")\n'
 mv "$CASE/system" "$SYSTEM"
 call round r1 --new

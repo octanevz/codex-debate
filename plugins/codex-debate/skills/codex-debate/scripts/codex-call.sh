@@ -275,7 +275,9 @@ fi
 #                  configuration. A rule there that allows a command (the
 #                  default decision) runs it outside the sandbox.
 #   managed:       a setting of an administrator wins over the flags of this
-#                  call: a feature stays on, or the web search mode is another.
+#                  call. The managed defaults can turn features and subagents
+#                  on and replace web search mode, model and effort, so all of
+#                  their settings are shown.
 # Codex reads its home and the .codex folders of a trusted project. Where a
 # project starts is configurable, so every parent folder is checked: at worst
 # this asks once too often.
@@ -327,14 +329,16 @@ restrictive_rules() {
 # a byte order mark, as a dotted key and in an inline table, and asks once too
 # often for a string that only mentions it. A quoted key with an escape can
 # spell the key without its letters, so every such key is listed too.
+ESCAPED_KEY='\\(x[[:xdigit:]]{2}|u[[:xdigit:]]{4}|U[[:xdigit:]]{8})[^"]*"[[:space:]]*='
 permission_profiles() {
     local folder file line found
     {
-        codex_folders | while IFS= read -r folder; do printf '%s\n' "$folder/config.toml"; done
-        printf '%s\n' "$SYSTEM_CODEX/config.toml" "$SYSTEM_CODEX/managed_config.toml"
-    } | while IFS= read -r file; do
+        codex_folders
+        printf '%s\n' "$SYSTEM_CODEX"
+    } | while IFS= read -r folder; do
+        file="$folder/config.toml"
         exists "$file" || continue
-        found="$(grep -nE 'default_permissions|\\(x[[:xdigit:]]{2}|u[[:xdigit:]]{4}|U[[:xdigit:]]{8})[^"]*"[[:space:]]*=' "$file" 2> /dev/null)"
+        found="$(grep -nE "default_permissions|$ESCAPED_KEY" "$file" 2> /dev/null)"
         if [ $? -gt 1 ]; then
             echo "permissions: $file: cannot be read"
             continue
@@ -365,15 +369,31 @@ system_rules() {
         ! exists "$file" || printf 'system rules: %s\n' "$file"
     done
 }
+managed_lines() { # managed_lines <file> <pattern>: matching lines, comments left out
+    local found line
+    exists "$1" || return 0
+    found="$(grep -nE "$2" "$1" 2> /dev/null)"
+    if [ $? -gt 1 ]; then
+        echo "managed: $1: cannot be read"
+        return 0
+    fi
+    [ -n "$found" ] || return 0
+    while IFS= read -r line; do
+        matches "$line" '[0-9]+:[[:space:]]*#.*' || printf 'managed: %s:%s\n' "$1" "$line"
+    done <<< "$found"
+}
 managed_settings() {
-    local file="$SYSTEM_CODEX/managed_config.toml" f line
+    local f
     for f in $features_on; do
         printf 'managed: the feature %s stays on although this call turns it off\n' "$f"
     done
-    [ "$binding" = yes ] || [ -n "$web_search" ] || return 0
-    grep -n 'web_search' "$file" 2> /dev/null | while IFS= read -r line; do
-        matches "$line" '[0-9]+:[[:space:]]*#.*' || printf 'managed: %s:%s\n' "$file" "$line"
-    done
+    managed_lines "$SYSTEM_CODEX/managed_config.toml" '[^[:space:]]'
+    # Requirements that do not allow the requested mode make Codex take another
+    # one, maybe live search. `disabled` is always allowed.
+    case "$web_search" in
+        '' | disabled) ;;
+        *) managed_lines "$SYSTEM_CODEX/requirements.toml" "web_search|$ESCAPED_KEY" ;;
+    esac
 }
 if [ "$NEW" = yes ] && [ "$RULES_CONFIRMED" = no ]; then
     ask="$(

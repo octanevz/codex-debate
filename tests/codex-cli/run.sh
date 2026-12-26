@@ -257,6 +257,32 @@ codex exec -s read-only -c 'approval_policy="never"' --skip-git-repo-check - \
 grep -qx 'function' "$D/result-2"
 check "goal control: a plain call offers the goal tool under this name" $?
 
+# Settings of an administrator win over the flags of the script. They belong into
+# /etc/codex, so these cases run only where bwrap can show the script a folder
+# of the test in that place (Linux).
+managed() { # managed <file> <content> [script options]: a first call with this file
+    rm -rf "${D:?}/managed"
+    mkdir "$D/managed" || exit 1
+    printf '%b' "$2" > "$D/managed/$1"
+    shift 2
+    bwrap --dev-bind / / --overlay-src /etc --tmp-overlay /etc --bind "$D/managed" /etc/codex -- \
+        "$CALL" round "$D/debate" r1 --new "$@" > "$D/r1.out" 2>&1
+}
+if bwrap --dev-bind / / --overlay-src /etc --tmp-overlay /etc true 2> /dev/null; then
+    start managed 2
+    for file in managed_config requirements; do
+        managed "$file.toml" '[features]\nmemories = true\n'
+        grep -qx 'managed: the feature memories stays on although this call turns it off' "$D/r1.out" &&
+            grep -qx 'RESULT: confirm-rules' "$D/r1.out"
+        check "managed: a feature that $file.toml keeps on leads to the question" $?
+    done
+    managed managed_config.toml '[agents]\nenabled = true\n' --rules-confirmed
+    grep -qx 'RESULT: ok' "$D/r1.out" && grep -q 'spawn_agent' "$D/requests.jsonl"
+    check "managed control: managed defaults bring the subagent tools back" $?
+else
+    echo "skip - managed: needs bwrap with overlay support (Linux)"
+fi
+
 start offline 2 # the provider cannot be reached: the call must end as failed
 kill "$mock"
 wait "$mock" 2> /dev/null

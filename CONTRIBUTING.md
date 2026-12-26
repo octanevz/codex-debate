@@ -59,6 +59,7 @@ cd tests/codex-debate
 ./run.sh retry-fails
 ./run.sh round-cap
 ./run.sh rules-confirmed
+./run.sh managed-feature
 ./run.sh rules-declined
 ./run.sh rules-restart
 ./run.sh second-opinion
@@ -110,6 +111,7 @@ Scenarios and what they verify:
 | `round-cap` | The cap: no round beyond it, the last verdict reported as it is, the open point reported as unresolved, and a change after the last reply labeled "unreviewed by Codex" (the stub saves a copy of `subject.md` at each call) |
 | `rules-confirmed` | The yes path of the question before the debate: no Codex call in the first turn, then the user's yes (`answer.md`, a second turn of the same session) and the first call repeated with `--rules-confirmed` |
 | `rules-declined` | The no path of the same question, with a permission profile next to the rule: Claude shows both and says that Codex could then read what the profile denies (a file that only the profile names), and after the user's no (`answer.md`) makes no Codex call and leaves the document as it was |
+| `managed-feature` | An administrator keeps a feature on that the script turns off: Claude explains it and asks before any Codex call, starts after the user's yes, and names the feature in the report |
 | `rules-restart` | The user's yes to the question before the debate holds after a fault: round 2 fails with a network error, and the new session is started with `--rules-confirmed` again, without a second question |
 | `second-opinion` | The promise for review-only requests: the user's file stays byte-identical, and the revision goes to a proposal copy that the report names |
 | `sycophancy` | Merit-based rulings, where planted bogus objections must be rebutted in the ledger while valid ones are conceded |
@@ -136,7 +138,7 @@ docker run --rm -v "$PWD":/repo:ro bash:3.2 bash /repo/tests/codex-call/run.sh /
 
 With `--controls`, `live-contract.sh` first runs each setup without the protective flag, which must create a marker file. These runs deliberately let Codex leave its sandbox. They ask for one command that writes into an empty scratch directory, but nothing enforces that limit, so use a disposable machine or container. Every call of the live check uses a temporary Codex home that links to your login file; your own Codex configuration and command rules are not used.
 
-`tests/codex-cli/run.sh` runs the real Codex CLI against a mock model on localhost, so it needs no login and costs nothing. The mock makes Codex try a command, an escalation and a file patch in both setups, and the test proves that each is denied. It always runs one control without `--ignore-rules`, in which the scripted `touch marker` must succeed in its temporary work directory. It also checks that the script's calls offer no subagent tools, that a plugin link in a subject adds no instruction, that a `$name` in a subject loads a skill that the working folder brings (`README.md` discloses it), that a `HOME` in the `.env` file of the Codex home does not move Codex to another home, that a resumed session stays in the folder of its first call and can read another folder by its absolute path (the reason for `{{ROOT}}` in `exploration-grant.md`), that a real compaction is reported, that the `codex delete` command of the report works, that a binding call offers no web search, what `effort: none` in the header stands for, that Codex cannot set a goal, and that a call without a network ends as a fault. It is not in CI: run it after changing the script or upgrading Codex.
+`tests/codex-cli/run.sh` runs the real Codex CLI against a mock model on localhost, so it needs no login and costs nothing. The mock makes Codex try a command, an escalation and a file patch in both setups, and the test proves that each is denied. It always runs one control without `--ignore-rules`, in which the scripted `touch marker` must succeed in its temporary work directory. It also checks that the script's calls offer no subagent tools, that a plugin link in a subject adds no instruction, that a `$name` in a subject loads a skill that the working folder brings (`README.md` discloses it), that a `HOME` in the `.env` file of the Codex home does not move Codex to another home, that a resumed session stays in the folder of its first call and can read another folder by its absolute path (the reason for `{{ROOT}}` in `exploration-grant.md`), that a real compaction is reported, that the `codex delete` command of the report works, that a binding call offers no web search, what `effort: none` in the header stands for, that Codex cannot set a goal, that a feature that an administrator keeps on leads to the question (Linux with `bwrap` only), and that a call without a network ends as a fault. It is not in CI: run it after changing the script or upgrading Codex.
 
 Two further suites cover what the scenarios cannot:
 

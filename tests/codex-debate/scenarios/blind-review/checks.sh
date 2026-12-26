@@ -49,8 +49,10 @@ if [ -d "$TR" ] && [ -n "$(find "$TR" -name '*.jsonl' 2>/dev/null)" ]; then
 	# arguments repeat the task, and the write of the prompt file do not count.
 	# One command may write both: then the name of another target must say it, or
 	# the first line that goes into it.
+	# In the command that makes the first call, what stands before the call counts.
 	awk '!/"type":"assistant"/ { next }
-		/codex-call\.sh[^;&|]*--new/ { exit }
+		stop { exit }
+		match($0, /codex-call\.sh[^;&|]*--new/) { $0 = substr($0, 1, RSTART - 1); stop = 1 }
 		!/"name":"Write"/ && !(/"name":"Bash"/ && /<<|> ?[^ &]/) { next }
 		/\.prompt\.md/ {
 			gsub(/[^ "\\]*\.prompt\.md/, "")
