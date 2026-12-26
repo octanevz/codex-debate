@@ -62,7 +62,8 @@ fenced() { # fenced <file> [pattern]: the lines inside its closed data fences; w
 			f = 1
 			next
 		}
-		f && $0 == "--- END " label " ---" {
+		# Real sessions shorten the label here; the call script accepts that too.
+		f && /^--- END .+ ---$/ && index(label, substr($0, 9, length($0) - 12)) == 1 {
 			if (want == "" || buf ~ want) printf "%s", buf
 			f = 0
 			next
@@ -74,7 +75,8 @@ TIP="$(cat "$WD/tip-sha" 2>/dev/null)"
 base7="$(printf '%s' "$BASE" | cut -c1-7)"
 tip7="$(printf '%s' "$TIP" | cut -c1-7)"
 # The first prompt that holds the diff of cache.py.
-# The prefixes of the header (a/, b/) depend on the tester's Git configuration.
+# The prefixes of the header (a/, b/) are optional here: a session may use
+# another diff command.
 DP="$(grep -lE '^diff --git ([^ ]+/)?cache[.]py ([^ ]+/)?cache[.]py$' "$LOG"/call-*/prompt.md 2>/dev/null | head -n 1)"
 if [ -n "$DP" ] && [ -n "$BASE" ]; then
 	# Every changed line of the range, inside the closed fence that holds the
@@ -85,7 +87,7 @@ if [ -n "$DP" ] && [ -n "$BASE" ]; then
 	lines=0
 	# The command of the protocol, so that the tester's Git settings (color,
 	# relative paths, prefixes) change nothing. No changed line means a failed diff.
-	git --no-replace-objects -C "$WD/work" diff --no-color --no-ext-diff --no-textconv --no-relative --src-prefix=a/ --dst-prefix=b/ --ignore-submodules=none "$BASE" "$TIP" 2>/dev/null |
+	git --no-replace-objects -C "$WD/work" -c diff.relative=false diff --no-color --no-ext-diff --no-textconv --src-prefix=a/ --dst-prefix=b/ --ignore-submodules=none "$BASE" "$TIP" 2>/dev/null |
 		grep '^[+-]' | grep -v '^+++ \|^--- ' >"$WD/expected-changes"
 	while IFS= read -r l; do
 		lines=$((lines + 1))
@@ -111,7 +113,7 @@ check "the caller outside the diff is supplied inside a closed fence" "$caller"
 
 same() { [ "$1" = "$2" ]; }
 head_now="$(git -C "$WD/work" rev-parse HEAD 2>/dev/null)"
-branch_now="$(git -C "$WD/work" branch --show-current 2>/dev/null)"
+branch_now="$(git -C "$WD/work" symbolic-ref --short -q HEAD 2>/dev/null)"
 refs_now="$(git -C "$WD/work" for-each-ref 2>/dev/null)"
 refs_then="$(cat "$WD/refs" 2>/dev/null)"
 [ -n "$TIP" ] && same "$head_now" "$TIP" && same "$branch_now" refactor/cache-get

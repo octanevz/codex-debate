@@ -373,6 +373,7 @@ unsafe "writable sandbox" never workspace-write "$SID"
 says 'approval: never' 'sandbox: workspace-write'
 ok "writable sandbox: the output shows the values of the header" $?
 unsafe "sandbox with extra grants" never "read-only [/tmp]" "$SID"
+unsafe "approval with extra text" "never (auto-review)" read-only "$SID"
 unsafe "duplicate approval field" never read-only "$SID" "approval: on-request"
 unsafe "repeated equal approval field" never read-only "$SID" "approval: never"
 unsafe "duplicate sandbox field" never read-only "$SID" "sandbox: workspace-write"
@@ -600,7 +601,7 @@ misuse "options on a later call" round r2 --binding
 misuse "a model on a later call" round r2 --model gpt-5.5
 misuse "retry without a malformed verdict" retry r2
 cp "$D/state" "$CASE/state.good"
-for edit in '/^session=/d' '/^binding=/d' 's/^binding=.*/binding=maybe/' 's/^session=.*/session=x/' 's/^model=.*/model=--yolo/' '1d;2d;3d'; do
+for edit in '/^session=/d' '/^binding=/d' '/^model=/d' 's/^binding=.*/binding=maybe/' 's/^session=.*/session=x/' 's/^model=.*/model=--yolo/' '1d;2d;3d'; do
     sed "$edit" "$CASE/state.good" > "$D/state"
     misuse "damaged state ($edit)" round r2
 done
@@ -758,6 +759,13 @@ ok "a long list of rules: the output names the file with the list" $?
 [ "$(grep -c '^rule: ' "$D/settings.txt")" = 201 ] && grep -q '^rule: .*/b\.rules:' "$D/settings.txt"
 ok "a long list of rules: the file holds every rule" $?
 asks "a long list of rules"
+setup
+mkdir "$CASE/codex-home/rules" "$D/settings.txt"
+awk 'BEGIN { for (i = 0; i < 200; i++) printf "prefix_rule(pattern=[\"command-%d\"], decision=\"forbidden\")\n", i }' > "$CODEX_HOME/rules/a.rules"
+call round r1 --new
+expect "a long list of rules that cannot be saved" not-called 2
+says "reason: cannot write $D/settings.txt"
+ok "a long list of rules that cannot be saved: the reason says so" $?
 rules_case codex-home/rules/default.txt "$FORBID"
 no_question "a file that is not a rules file"
 
@@ -1189,6 +1197,43 @@ call retry r1-retry
 expect "state not saved before a retry" not-called 2
 [ "$(calls)" = 1 ]
 ok "a retry that cannot be recorded is not sent" $?
+
+# --- the diff command of binding-protocol.md: no Git setting changes the patch ---
+# It must also run with the Git of Debian 10 (2.20), which has no --no-relative.
+if command -v git > /dev/null; then # not in the images of the containers
+    setup
+    DIFF="$(grep -o 'GIT_NO_REPLACE_OBJECTS=1 git [^`]*' "$HERE/../../plugins/codex-debate/skills/codex-debate/references/binding-protocol.md" | head -n 1)"
+    commit() { # commit <text> <digit>: two files, and a submodule at a made-up commit
+        echo "$1" > dir/text && echo "$1" > data.cfg && git add dir data.cfg &&
+            git update-index --add --cacheinfo "160000,$(printf "%040d" 0 | tr 0 "$2"),module" &&
+            git -c user.name=t -c user.email=t@example.invalid commit -q -m "$1" && git rev-parse HEAD
+    }
+    git init -q "$CASE/repo" && cd "$CASE/repo" && mkdir dir || exit 1
+    BASE="$(commit old 1)" && TIP="$(commit new 2)" || exit 1
+    export BASE TIP
+    patch() { (cd "$1" && eval "$DIFF") 2>&1; }
+    want="$(patch .)"
+    printf '%s\n' "$want" | grep -qx 'diff --git a/dir/text b/dir/text' &&
+        [ "$(printf '%s\n' "$want" | grep -cxE '[+](new|Subproject commit 2+)')" = 3 ]
+    ok "the diff command prints all three changes" $?
+    same_patch() { # same_patch <name> [<folder> <key> <value>]
+        [ $# -eq 1 ] || git config "$3" "$4"
+        [ "$(patch "${2:-.}")" = "$want" ]
+        ok "the diff command prints the same with $1" $?
+        [ $# -eq 1 ] || git config --unset "$3"
+    }
+    same_patch "forced colors" . color.ui always
+    same_patch "diff.noprefix" . diff.noprefix true
+    same_patch "diff.mnemonicPrefix" . diff.mnemonicPrefix true
+    same_patch "diff.relative in a subfolder" dir diff.relative true
+    same_patch "an external diff program" . diff.external echo
+    same_patch "diff.ignoreSubmodules" . diff.ignoreSubmodules all
+    echo '*.cfg diff=upper' > .git/info/attributes
+    same_patch "a text conversion" . diff.upper.textconv 'tr a-z A-Z <'
+    git replace "$TIP:data.cfg" "$BASE:data.cfg"
+    same_patch "a local replacement"
+    unset BASE TIP
+fi
 
 # --- a full disk must not empty the list of settings to ask about ---
 ! grep -q '<<' "$SCRIPT"
