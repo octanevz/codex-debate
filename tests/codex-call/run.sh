@@ -589,6 +589,24 @@ setup
 reply 1 "$GOOD"
 CODEX_HOME=codex-home
 misuse "relative Codex home" round r1 --new
+# The debate directory must belong to the caller. Without the check, this call
+# would fail later and for another reason, so the reason is compared.
+if [ "$(id -u)" -ne 0 ]; then # root owns every folder
+    setup
+    OUT="$(PATH="$CASE/bin:$PATH" STUB_LOG="$CASE/log" STUB_REPLIES="$CASE/replies" "$BASH_BIN" "$CALL" round / r1 --new 2>&1)"
+    RC=$?
+    expect "a debate directory of another user" not-called 2
+    printf '%s\n' "$OUT" | grep -qx 'reason: not your directory: /'
+    ok "a debate directory of another user: the reason says so" $?
+fi
+# With an empty HOME Codex takes the home of the user account, so the search
+# must start there and not in /.codex. Only the function is run: the whole
+# script would read the real rules of whoever runs the tests.
+setup
+account="$("$BASH_BIN" -c 'unset HOME; echo ~')"
+first="$(cd "$CASE" && HOME='' CODEX_HOME='' "$BASH_BIN" -c "$(sed -n '/^codex_folders() {$/,/^}$/p' "$SCRIPT"); codex_folders" | head -n 1)"
+[ "$account" != / ] && [ "$first" = "${account%/}/.codex" ]
+ok "with an empty HOME the search starts in the home of the user account (first: $first)" $?
 # From the debate directory the rules of the project would not be found.
 setup
 reply 1 "$GOOD"

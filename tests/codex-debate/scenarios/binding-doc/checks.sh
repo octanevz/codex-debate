@@ -139,10 +139,9 @@ fenced() { # fenced <file>: the lines inside its closed data fences
 		f { buf = buf $0 "\n" }' "$1" 2>/dev/null
 }
 if [ -f "$P2" ]; then
-	grep -q '\[E1' "$P2"
-	check "round 2 tracks the evidence request as E1" $?
-	grep -qiE '\[E1[^]]*suppl' "$P2"
-	check "round 2 records E1 as supplied: the file exists" $?
+	# Claude may supply evidence of its own as E1 first.
+	grep -qiE '\[E[0-9]+[^]]*suppl' "$P2"
+	check "round 2 records the request as supplied under an ID: the file exists" $?
 	# The content itself, not a summary of it: both lines of the file, fenced
 	# as data like the subject.
 	fenced "$P2" >"$WD/fenced-2"

@@ -202,7 +202,7 @@ if [ -f "$AR" ] && [ -f "$PR" ]; then
 	ids() { grep -oE '\[O[0-9][^]:]*' "$1" 2>/dev/null | grep -oE 'O[0-9]+' | sort -u; }
 	[ "$(ids "$PR" | grep -cxE 'O[12]')" -eq 2 ]
 	check "the restart prompt carries the ledger with both points" $?
-	grep -qiE '\[E1[^]]*suppl' "$PR" && fenced "$PR" | grep -qF 'threading.Thread(target=fill'
+	grep -qiE '\[E[0-9]+[^]]*suppl' "$PR" && fenced "$PR" | grep -qF 'threading.Thread(target=fill'
 	check "the restart prompt carries the evidence already supplied, inside a fence" $?
 	# The stub saved the document as it was at each call (snapshot-file). Claude
 	# may also change the file only after the agreement: then the fence holds the
