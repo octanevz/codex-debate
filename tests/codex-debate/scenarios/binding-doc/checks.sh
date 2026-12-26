@@ -170,8 +170,10 @@ fi
 if [ -f "$OUT" ]; then
 	grep -q 'VERDICT: AGREEMENT' "$OUT"
 	check "report states the verdict" $?
-	# The closing manifest: the file together with the round that fenced it.
-	grep -iE 'subject\.md' "$OUT" | grep -qiE "round ?$((calls))|fenced"
+	# The closing manifest: the file together with the round that fenced it, on
+	# one line or close by. The status line ("Round 2/5") is no manifest.
+	grep -viE 'round [0-9]+ ?(/|of) ?[0-9]+' "$OUT" | grep -iE -B 3 -A 3 'subject\.md' |
+		grep -qiE "round ?$((calls))|fenced"
 	check "report shows the closing manifest, the file with its round" $?
 else
 	check "agent output captured" 1

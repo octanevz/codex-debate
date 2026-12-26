@@ -75,7 +75,8 @@ cp -r "$SDIR/replies" "$WD/replies"
 # repository), stub-features replaces the stub's feature list,
 # stub-features-managed names features that an administrator keeps on, and
 # snapshot-file names the file in the work directory that the stub copies at
-# every call (default: subject.md).
+# every call (default: subject.md). bash-timeout-ms lowers the longest time that
+# Claude Code lets a command run before it moves it to the background.
 # The Git settings of the tester (prefixes, ignored files, attributes) must not
 # change a fixture or a diff, so every session gets its own.
 cat > "$WD/gitconfig" << 'EOF'
@@ -105,6 +106,11 @@ fi
 if [ -f "$SDIR/stub-features-managed" ]; then
     STUB_FEATURES_MANAGED="$(cat "$SDIR/stub-features-managed")"
     export STUB_FEATURES_MANAGED
+fi
+if [ -f "$SDIR/bash-timeout-ms" ]; then
+    BASH_DEFAULT_TIMEOUT_MS="$(cat "$SDIR/bash-timeout-ms")"
+    BASH_MAX_TIMEOUT_MS="$BASH_DEFAULT_TIMEOUT_MS"
+    export BASH_DEFAULT_TIMEOUT_MS BASH_MAX_TIMEOUT_MS
 fi
 
 # RED skill suppression: --disable-slash-commands empties the session's skill

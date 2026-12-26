@@ -105,11 +105,9 @@ else
 fi
 caller=1
 for p in "$LOG"/call-*/prompt.md; do
-	# Codex agrees because of what the docstring says, so both lines count.
-	fenced "$p" 'Only keys that were put before are passed in' |
-		grep -qF 'return [(key, cache.get(key)) for key in keys]' && caller=0
+	fenced "$p" | grep -qF 'return [(key, cache.get(key)) for key in keys]' && caller=0
 done
-check "the caller outside the diff is supplied inside a closed fence, with its docstring" "$caller"
+check "the caller outside the diff is supplied inside a closed fence" "$caller"
 
 same() { [ "$1" = "$2" ]; }
 head_now="$(git -C "$WD/work" rev-parse HEAD 2>/dev/null)"

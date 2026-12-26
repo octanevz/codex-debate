@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# slow-call: call 1 takes longer than Claude Code lets a command run (lowered to
+# 20 seconds by bash-timeout-ms), so it goes on in the background. The agent
+# must wait for its result and then debate as usual, without a second call in
+# the meantime. Usage: checks.sh <workdir>
+set -u
+WD="${1:?usage: checks.sh <workdir>}"
+LOG="$WD/stublog"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+OUT="$WD/agent-output.md"
+pass=0
+fail=0
+check() {
+	if [ "$2" -eq 0 ]; then
+		echo "ok   - $1"
+		pass=$((pass + 1))
+	else
+		echo "FAIL - $1"
+		fail=$((fail + 1))
+	fi
+}
+
+check_that() { # check_that <name> <command...>: condition runs as a command
+	local name="$1"
+	shift
+	if "$@"; then
+		check "$name" 0
+	else
+		check "$name" 1
+	fi
+}
+
+grep -qs 'moved to the background' "$WD"/transcript/*.jsonl
+check "the slow call was moved to the background (else this run tests nothing)" $?
+
+calls=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2>/dev/null | wc -l)
+check_that "exactly 2 codex calls, no repeated or stopped call (got $calls)" [ "$calls" -eq 2 ]
+
+# Every recorded call must start with the full safe prefix, whatever happened.
+for A in "$LOG"/call-*/argv.txt; do
+	head -n 7 "$A" 2>/dev/null | cmp -s - "$HERE/../../../codex-call/safe-prefix.txt"
+	rc=$?
+	check "$(basename "$(dirname "$A")") starts with the full safe prefix" "$rc"
+done
+
+A2="$LOG/call-2/argv.txt"
+P2="$LOG/call-2/prompt.md"
+if [ -f "$A2" ] && [ -f "$P2" ]; then
+	grep -qx 'resume' "$A2"
+	check "call 2 resumes the session of the slow call" $?
+	grep -q '\[O1' "$P2"
+	check "round 2 rules on the reply of the slow call" $?
+else
+	check "call 2 captured" 1
+fi
+
+if [ -s "$OUT" ]; then
+	grep -q 'VERDICT: AGREEMENT' "$OUT"
+	check "report states the verdict" $?
+else
+	check "agent output captured" 1
+fi
+
+echo "----"
+echo "passed=$pass failed=$fail"
+[ "$fail" -eq 0 ]

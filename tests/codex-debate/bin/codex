@@ -39,7 +39,9 @@
 #     real CLI's message, and removes nothing.
 #   - Faults, all optional and per call: $STUB_REPLIES/rc-N forces an exit
 #     code before a reply is written, rc-after-N one after it, header-N
-#     replaces the header fields, log-N is appended to the log.
+#     replaces the header fields, log-N is appended to the log, sleep-N makes
+#     the call take that many seconds longer, and kill-parent-N kills the
+#     calling script before a reply is written.
 set -u
 
 : "${STUB_LOG:?STUB_LOG must be set}"
@@ -256,6 +258,7 @@ fi
 echo "user"
 cat "$CALL_DIR/prompt.md"
 [ ! -f "$STUB_REPLIES/log-$n" ] || cat "$STUB_REPLIES/log-$n"
+[ ! -f "$STUB_REPLIES/sleep-$n" ] || STUB_SLEEP="$(cat "$STUB_REPLIES/sleep-$n")"
 if [ -n "${STUB_SLEEP:-}" ]; then # a slow call that can be interrupted
     sleep "$STUB_SLEEP" &
     if [ -n "${STUB_IGNORE_TERM:-}" ]; then
@@ -268,6 +271,10 @@ if [ -n "${STUB_SLEEP:-}" ]; then # a slow call that can be interrupted
 fi
 
 # --- fault injection ---
+if [ -f "$STUB_REPLIES/kill-parent-$n" ]; then
+    kill -KILL "$PPID"
+    exit 1
+fi
 if [ -f "$STUB_REPLIES/rc-$n" ]; then
     # No line of the stub's own here: Claude reads the end of the log, and a
     # line that names a stub ends the debate under test.
