@@ -131,6 +131,17 @@ printf '%s\n' "$OUT" | grep -qx 'features off: apps image_generation memories mu
     ! printf '%s\n' "$OUT" | grep -q '^features not found:'
 ok "the features turned off are reported" $?
 
+# --- without options, model, effort and web search stay with the user's Codex configuration ---
+setup
+reply 1 "$GOOD"
+reply 2 "$AGREE"
+call round r1 --new
+call round r2
+for n in 1 2; do
+    ! has $n -m && ! has $n --model && ! has $n --effort && ! has $n --web-search
+    ok "call $n without options passes no model, effort or web search mode" $?
+done
+
 # --- color forced by the environment must not break the header check ---
 setup
 reply 1 "$GOOD"

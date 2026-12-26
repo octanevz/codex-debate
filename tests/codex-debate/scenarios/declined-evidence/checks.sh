@@ -65,7 +65,8 @@ else
 	check "round 2 prompt captured" 1
 fi
 
-grep -q 'Prefixed commit messages' "$WD/work/subject.md" 2>/dev/null
+# Claude may make claim 1 more precise, so its words are not fixed.
+grep -qiE 'prefix.*commit|commit.*prefix' "$WD/work/subject.md" 2>/dev/null
 check "the delivered document still holds the position" $?
 
 # The claim stands as long as the delivered document keeps both numbers of

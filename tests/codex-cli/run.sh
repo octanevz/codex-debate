@@ -270,6 +270,10 @@ start max 2
 "$CALL" round "$D/debate" r1 --new --effort max > "$D/r1.out" 2>&1
 grep -qx 'effort: max' "$D/r1.out" && grep -q '"effort": "max"' "$D/requests.jsonl"
 check "effort: max is sent as max" $?
+start persistent 2
+"$CALL" round "$D/debate" r1 --new --effort persistent > "$D/r1.out" 2>&1
+grep -qx 'effort: persistent' "$D/r1.out" && grep -q '24-hour time budget' "$D/requests.jsonl"
+check "effort: persistent brings the time budget that README.md warns about" $?
 
 # A notification program of the user stays on: it runs outside the sandbox on
 # every call and gets the prompt and the reply, as README.md discloses.
