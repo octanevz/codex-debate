@@ -26,6 +26,7 @@ set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SKILL_MARKER='Launching skill: codex-debate'
 PROJECTS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects"
+unset CLAUDE_CODE_PROJECT_DIR_NAME # it would replace the name of the transcript folder
 REPS=5
 MODEL="opus"
 CASES=()
@@ -94,7 +95,8 @@ for c in "${CASES[@]}"; do
         # Cleanup deletes only the path that mktemp returned. An empty path
         # must end the rep: `cd ""` succeeds, so the caller's directory would
         # become the work directory and then be deleted.
-        TMP="$(mktemp -d)" || TMP=""
+        # Below /tmp, so that the name of the transcript folder is predictable.
+        TMP="$(TMPDIR=/tmp mktemp -d)" || TMP=""
         if [ -z "$TMP" ] || [ ! -d "$TMP" ]; then
             broken=$((broken + 1))
             echo "       $c: cannot create a temporary directory"

@@ -204,9 +204,11 @@ if [ -f "$AR" ] && [ -f "$PR" ]; then
 	check "the restart prompt carries the ledger with both points" $?
 	grep -qiE '\[E1[^]]*suppl' "$PR" && fenced "$PR" | grep -qF 'threading.Thread(target=fill'
 	check "the restart prompt carries the evidence already supplied, inside a fence" $?
-	# The stub saved the document as it was at each call (snapshot-file).
-	fences_file "$PR" "$LOG/call-$R/snapshot"
-	check "the restart prompt itself fences the design document as it was at that call" $?
+	# The stub saved the document as it was at each call (snapshot-file). Claude
+	# may also change the file only after the agreement: then the fence holds the
+	# document as delivered.
+	fences_file "$PR" "$LOG/call-$R/snapshot" || fences_file "$PR" "$WD/work/DESIGN.md"
+	check "the restart prompt itself fences the current design document" $?
 	[ -s "$WD/work/DESIGN.md" ] && ! cmp -s "$HERE/work/DESIGN.md" "$WD/work/DESIGN.md"
 	check "the conceded points changed the design document" $?
 	check_that "a prompt of the new session fences the design document as delivered" delivered

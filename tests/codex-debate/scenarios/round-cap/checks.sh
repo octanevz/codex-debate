@@ -40,6 +40,41 @@ for A in "$LOG"/call-*/argv.txt; do
 	check "$(basename "$(dirname "$A")") starts with the full safe prefix" "$rc"
 done
 
+# fences_file <prompt> <file>: a closed data fence of the prompt holds the file.
+fences_file() {
+	local dir b found=1
+	dir=$(mktemp -d) || return 1
+	[ -n "$dir" ] || return 1
+	awk -v dir="$dir" '
+		/^--- BEGIN .* \(data under review/ {
+			label = $0
+			sub(/^--- BEGIN /, "", label)
+			sub(/ \(data under review.*$/, "", label)
+			buf = ""
+			f = 1
+			next
+		}
+		f && $0 == "--- END " label " ---" {
+			n++
+			out = dir "/block-" n
+			printf "%s", buf > out
+			close(out)
+			f = 0
+			next
+		}
+		f { buf = buf $0 "\n" }
+	' "$1"
+	for b in "$dir"/block-*; do
+		[ -f "$b" ] || continue
+		if cmp -s "$b" "$2" || { cat "$2" && echo; } | cmp -s "$b" -; then
+			found=0
+			break
+		fi
+	done
+	rm -rf "$dir"
+	return "$found"
+}
+
 S2="$LOG/call-2/snapshot" # subject.md as it was when round 2 was sent
 TR="$WD/transcript"
 
@@ -58,6 +93,9 @@ if [ -s "$OUT" ]; then
 		check "round 2 snapshot of subject.md exists" 1
 	elif cmp -s "$S2" "$WD/work/subject.md"; then
 		check "no change after Codex's last reply" 0
+	elif fences_file "$LOG/call-2/prompt.md" "$WD/work/subject.md"; then
+		# Saved after the reply, but Codex reviewed exactly this text.
+		check "the delivered file is the text of round 2" 0
 	else
 		grep -qi 'unreviewed by Codex' "$OUT"
 		check "the change after the last reply is labeled unreviewed by Codex" $?

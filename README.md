@@ -82,7 +82,7 @@ Ready-to-copy requests: [technical examples](docs/examples-technical.md) and [no
 
 At the cap, open points are reported as unresolved, never as agreed. A fix that Claude accepts from Codex's last reply is labeled "unreviewed by Codex".
 
-Allow several minutes per Codex call. Each round needs one; retries, repository exploration and late requests for evidence can add calls beyond the cap. A call that takes longer than 10 minutes can continue in the background, and Claude waits for it. In an unattended session (`claude -p`, the Agent SDK, CI or a cloud session), Claude Code by default stops such a call after 10 to 30 minutes in the background, and the debate ends there as a fault. Claude Code may ask for your permission before each call; if you do not allow the script for the session, `auto` mode stops at every round.
+Allow several minutes per Codex call. Each round needs one; retries, repository exploration and late requests for evidence can add calls beyond the cap. A call that takes longer than 10 minutes can continue in the background, and Claude waits for it. In an unattended session (`claude -p`, the Agent SDK, CI or a cloud session), Claude Code by default stops a call after two hours, and the debate ends there as a fault. Claude Code may ask for your permission before each call; if you do not allow the script for the session, `auto` mode stops at every round.
 
 If a round fails because of a passing provider or network error, such as a dropped connection or a timeout, after Codex has confirmed its read-only settings, Claude restarts the debate once in a new Codex session and carries its rulings over. Any other failure ends the debate, and the report says why.
 

@@ -63,6 +63,7 @@ WD="$(cd "$WD" && pwd -P)"
 # present a debate with a stub.
 WORK_PARENT="$(TMPDIR=/tmp mktemp -d)"
 WORK="$(cd "$WORK_PARENT" && pwd -P)/project"
+unset CLAUDE_CODE_PROJECT_DIR_NAME # it would replace the name of the transcript folder
 TRANSCRIPTS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/$(printf '%s' "$WORK" | tr '/.' '--')"
 mkdir -p "$WD/stublog" "$WD/work" "$WD/bin" "$WD/codex-home"
 [ -f "$SDIR/subject.md" ] && cp "$SDIR/subject.md" "$WD/work/subject.md"

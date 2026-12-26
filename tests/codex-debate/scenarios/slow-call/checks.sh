@@ -33,12 +33,11 @@ check_that() { # check_that <name> <command...>: condition runs as a command
 grep -qsE 'moved to the background|Command running in background' "$WD"/transcript/*.jsonl
 check "the slow call ran in the background (else this run tests nothing)" $?
 
-# An unattended session stops a call that Claude starts in the background at
-# the timeout of that call. The longest time in the foreground, 600000 ms, is too
-# short for it.
+# An unattended session stops a call in the background when its timeout is used
+# up, and one with a timeout of 600000 ms 10 minutes after it was moved.
 ! grep -h '"type":"assistant"' "$WD"/transcript/*.jsonl 2>/dev/null | grep 'codex-call\.sh' |
-	grep -E '"run_in_background": ?true' | grep -qvE '"timeout": ?[0-9]{7}'
-check "a call started in the background has a longer timeout" $?
+	grep -E '"timeout":|"run_in_background": ?true' | grep -qvE '"timeout": ?[0-9]{7}'
+check "every call has a timeout of more than 10 minutes" $?
 
 calls=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2>/dev/null | wc -l)
 check_that "exactly 2 codex calls, no repeated or stopped call (got $calls)" [ "$calls" -eq 2 ]

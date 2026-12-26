@@ -95,9 +95,9 @@ setup
 reply 1 "$GOOD"
 reply 2 "$AGREE"
 # Names that a custom model list can hold.
-call round r1 --new --model gpt-x@v2 --effort x-high --web-search live
+call round r1 --new --model @x/gpt-x@v2 --effort x-high --web-search live
 expect "first round" ok 0
-printf '%s\n' "$OUT" | grep -qx 'model: gpt-x@v2' && printf '%s\n' "$OUT" | grep -qx 'effort: x-high'
+printf '%s\n' "$OUT" | grep -qx 'model: @x/gpt-x@v2' && printf '%s\n' "$OUT" | grep -qx 'effort: x-high'
 ok "model and effort are reported" $?
 printf '%s\n' "$OUT" | grep -qx 'verdict: DISPUTE REMAINS'
 ok "verdict is reported" $?
@@ -106,7 +106,7 @@ expect "second round" ok 0
 for n in 1 2; do
     head -n 7 "$CASE/log/call-$n/argv.txt" | cmp -s - "$HERE/safe-prefix.txt"
     ok "call $n starts with the full safe prefix" $?
-    pair $n -m gpt-x@v2 && pair $n --effort x-high && pair $n --web-search live
+    pair $n -m @x/gpt-x@v2 && pair $n --effort x-high && pair $n --web-search live
     ok "call $n carries the saved options" $?
 done
 has 1 --no-read-memories && ! has 1 resume
