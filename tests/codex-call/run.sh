@@ -897,7 +897,8 @@ if [ "$(id -u)" -ne 0 ]; then
     shown "unreadable managed defaults" "$SYSTEM/managed_config.toml: cannot be read"
 fi
 rm -rf "$SYSTEM"
-# SKILL.md explains some of them by name, and Claude does not open the file.
+# references/managed-settings.md explains some of them by name, and Claude does
+# not open the configuration file.
 rules_case system/managed_config.toml 'approval_policy = "x"\ndefault_permissions = "x"\nmodel = "x"\nmodel_reasoning_effort = "x"\nsandbox_mode = "x"\nweb_search = "x"\n[agents]\n  [features]\n  x = ["y"]\n[hooks]\n[mcp_servers.x]\n[permissions.x]\n[tools]\n'
 mv "$CASE/system" "$SYSTEM"
 call round r1 --new
@@ -915,6 +916,10 @@ rm -r "$SYSTEM"
 rules_case system/managed_config.toml '\357\273\277model_provider = "p"\nopenai_base_url = "x"\n[model_providers.p]\nbase_url = "x"\n[model_providers.p.http_headers]\na = "b"\n'
 mv "$CASE/system" "$SYSTEM"
 no_question "managed defaults that only choose the model provider"
+rm -r "$SYSTEM"
+rules_case system/managed_config.toml '# model = "x"\r\n\r\nmodel_provider = "p"\r\n\r\n[model_providers.p]\r\nbase_url = "x"\r\n'
+mv "$CASE/system" "$SYSTEM"
+no_question "managed defaults with CRLF line ends that only choose the model provider"
 rm -r "$SYSTEM"
 rules_case system/managed_config.toml '# model = "x"\n \n'
 mv "$CASE/system" "$SYSTEM"
@@ -972,7 +977,8 @@ for key in '[allowed_permission_profiles]' '["allowed_permission\\u005fprofiles"
 done
 for key in '[network_proxy]' '[experimental_network]' '[ experimental_network.domains ]' 'network_proxy.enabled = true' \
     '[permissions.network]' '[permissions.network.domains]' 'permissions.network.enabled = true' \
-    '[permissions]\nnetwork.enabled = true' 'permissions = { network = { enabled = true } }'; do
+    '[permissions]\nnetwork.enabled = true' 'permissions = { network = { enabled = true } }' \
+    'permissions = {\n  filesystem = {}, network = { enabled = true }\n}'; do
     rules_case system/requirements.toml "# network_proxy\n$key\n"
     mv "$CASE/system" "$SYSTEM"
     call round r1 --new --binding

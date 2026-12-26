@@ -94,6 +94,15 @@ has_options() { # has_options: every call carries the options, also the fresh on
 	done
 }
 check_that "every call of both sessions has the model, the effort and no web search" has_options
+no_search() { # no_search: both round-1 prompts forbid a search instead of allowing it
+	local a p
+	for a in "$LOG"/call-*/argv.txt; do
+		! grep -qx 'resume' "$a" || continue
+		p="${a%/argv.txt}/prompt.md"
+		grep -q 'Do not search the web' "$p" && ! grep -q 'If web search is available' "$p" || return 1
+	done
+}
+check_that "both round-1 prompts forbid a web search" no_search
 
 AL="$LOG/call-$((calls))/argv.txt"
 PL="$LOG/call-$((calls))/prompt.md"

@@ -439,6 +439,7 @@ managed_names() { # managed_names <file>: what the file sets, one name per line
             gsub(/["\047]/, "", s)
             return s
         }
+        { sub(/\r$/, "") }
         NR == 1 { sub(/^\357\273\277/, "") } # a byte order mark
         /^[ \t]*(#|$)/ { next }
         /^[ \t]*\[/ {
@@ -457,8 +458,9 @@ managed_names() { # managed_names <file>: what the file sets, one name per line
 # Only the top-level key counts, not a provider with that name.
 GATEWAY_KEY="^[^[:alnum:]_#]*gateway[\"'[:space:]]*[].=]"
 # Managed networking has three names; the third is the table `network` in
-# `permissions`. A profile whose name starts with it asks once too often.
-NETWORK_KEY="network_proxy|experimental_network|permissions.*network|^[^[:alnum:]_#]*network[\"'[:space:]]*[.=]"
+# `permissions`, which can also stand inside an inline table. Another table or
+# a profile with `network` in its name can ask once too often.
+NETWORK_KEY="network_proxy|experimental_network|permissions.*network|(^|[{,])[^[:alnum:]_#]*network[\"'[:space:]]*[.=]"
 managed_settings() {
     local f file="$SYSTEM_CODEX/managed_config.toml" name names
     for f in $features_on; do
