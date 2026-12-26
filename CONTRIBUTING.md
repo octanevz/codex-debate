@@ -26,7 +26,7 @@ New skills are added as `plugins/codex-debate/skills/<name>/SKILL.md`; the plugi
 | Install smoke test (`tests/plugin-install/smoke.sh`) | Claude Code CLI | None |
 | Call script tests (`tests/codex-call/run.sh`) | Bash; Codex is stubbed | None |
 | Real CLI test (`tests/codex-cli/run.sh`) | Codex CLI, `python3`; no `managed_config.toml` or `requirements.toml` with content in `/etc/codex`; the model is mocked | None |
-| Live contract check (`tests/codex-debate/live-contract.sh`) | Codex CLI, installed and logged in | Codex usage: 10 live calls by default, 12 with `--controls` (no Claude agent involved) |
+| Live contract check (`tests/codex-debate/live-contract.sh`) | Codex CLI, installed and logged in with a login file (`auth.json` in the Codex home; a login in the system keyring does not reach the test) | Codex usage: 10 live calls by default, 12 with `--controls` (no Claude agent involved) |
 
 ```bash
 cd tests/codex-debate

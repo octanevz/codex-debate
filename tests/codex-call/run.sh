@@ -1190,6 +1190,20 @@ expect "state not saved before a retry" not-called 2
 [ "$(calls)" = 1 ]
 ok "a retry that cannot be recorded is not sent" $?
 
+# --- a full disk must not empty the list of settings to ask about ---
+! grep -q '<<' "$SCRIPT"
+ok "no here-document or here-string, which older Bash writes to a file" $?
+
+# --- what the script and Codex write is for the user alone (last: it changes the umask) ---
+setup
+reply 1 "$GOOD"
+umask 022
+call round r1 --new
+expect "a caller with umask 022" ok 0
+[ -s "$D/r1.reply.md" ] && [ -s "$D/r1.log" ] && [ -s "$D/state" ] &&
+    ! find "$D" -type f ! -name r1.prompt.md \( -perm -040 -o -perm -004 \) | grep -q .
+ok "a caller with umask 022: only the user can read reply, log and state" $?
+
 echo "----"
 echo "passed=$pass failed=$fail"
 [ "$fail" -eq 0 ]

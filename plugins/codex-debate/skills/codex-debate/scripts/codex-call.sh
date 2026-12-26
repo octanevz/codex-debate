@@ -343,6 +343,8 @@ codex_folders() {
 # itself is matched; a command word with the same name asks once too often.
 # This is help for the user, not a parser: a decision that is computed (such as
 # "for" + "bidden") is not found. What cannot be read is listed as well.
+# The loops here and below read pipes: Bash before 5.1 writes a here-string to a
+# temporary file, and with a full disk the list would be empty.
 restrictive_rules() {
     local folder file line found
     codex_folders | while IFS= read -r folder; do
@@ -367,9 +369,9 @@ restrictive_rules() {
                 continue
             fi
             [ -n "$found" ] || continue
-            while IFS= read -r line; do
+            printf '%s\n' "$found" | while IFS= read -r line; do
                 matches "$line" '[0-9]+:[[:space:]]*#.*' || printf 'rule: %s:%s\n' "$file" "$line"
-            done <<< "$found"
+            done
         done
     done
 }
@@ -400,11 +402,11 @@ permission_profiles() {
                 continue
             fi
             [ -n "$found" ] || continue
-            while IFS= read -r line; do
+            printf '%s\n' "$found" | while IFS= read -r line; do
                 # Only the place: a configuration file can hold credentials.
                 matches "$line" '[0-9]+:[[:space:]]*#.*' ||
                     printf 'permissions: %s:%s: may set a permission profile\n' "$file" "${line%%:*}"
-            done <<< "$found"
+            done
         done
     done
 }
@@ -470,9 +472,9 @@ managed_settings() {
     done
     if exists "$file"; then
         names="$(managed_names "$file" 2> /dev/null)" || names="cannot be read"
-        [ -z "$names" ] || while IFS= read -r name; do
+        [ -z "$names" ] || printf '%s\n' "$names" | while IFS= read -r name; do
             printf 'managed: %s: %s\n' "$file" "$name"
-        done <<< "$names"
+        done
     fi
     # Requirements that do not allow what this call asks for make Codex take
     # something else: another approval policy or a sandbox that allows writes,

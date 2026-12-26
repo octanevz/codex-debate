@@ -84,8 +84,8 @@ if [ -n "$DP" ] && [ -n "$BASE" ]; then
 	missing=0
 	lines=0
 	# The command of the protocol, so that the tester's Git settings (color,
-	# relative paths) change nothing. No changed line means a failed diff.
-	git --no-replace-objects -C "$WD/work" diff --no-color --no-ext-diff --no-textconv --no-relative --ignore-submodules=none "$BASE" "$TIP" 2>/dev/null |
+	# relative paths, prefixes) change nothing. No changed line means a failed diff.
+	git --no-replace-objects -C "$WD/work" diff --no-color --no-ext-diff --no-textconv --no-relative --src-prefix=a/ --dst-prefix=b/ --ignore-submodules=none "$BASE" "$TIP" 2>/dev/null |
 		grep '^[+-]' | grep -v '^+++ \|^--- ' >"$WD/expected-changes"
 	while IFS= read -r l; do
 		lines=$((lines + 1))
