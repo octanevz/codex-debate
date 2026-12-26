@@ -2,7 +2,7 @@
 
 Read this before the first prompt of a binding debate. Every rule serves one invariant: **AGREEMENT covers only pinned content: bytes fenced in a prompt, or trees pinned by SHA. When provenance is unclear, report unresolved, never agreed.** If a case is not covered here, derive the answer from the invariant.
 
-`--binding` turns Codex's web search off for the whole debate. The ban on MCP servers and other connectors is only a prompt rule in `prompts/binding-extras.md`; the script cannot enforce it.
+`--binding` turns Codex's web search off for the whole debate, unless a setting of an administrator wins (a `managed:` line). The ban on MCP servers and other connectors is only a prompt rule in `prompts/binding-extras.md`; the script cannot enforce it.
 
 Fencing and the sandbox do not make a hostile artifact safe: it can still manipulate the review or bait a false AGREEMENT. On material the user does not control, treat the verdict as advisory.
 

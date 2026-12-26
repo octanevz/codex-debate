@@ -274,10 +274,11 @@ fi
 #   system rules:  --ignore-rules does not cover rule files next to the system
 #                  configuration. A rule there that allows a command (the
 #                  default decision) runs it outside the sandbox.
-#   managed:       a setting of an administrator wins over the flags of this
+#   managed:       a setting of an administrator can win over the flags of this
 #                  call. The managed defaults can turn features and subagents
-#                  on and replace web search mode, model and effort, so all of
-#                  their settings are shown.
+#                  on and replace web search mode and effort (a model or a
+#                  sandbox given as a flag stays), so whatever they set is
+#                  named, except for the model provider.
 # Codex reads its home and the .codex folders of a trusted project. Where a
 # project starts is configurable, so every parent folder is checked: at worst
 # this asks once too often.
@@ -345,7 +346,13 @@ permission_profiles() {
         fi
         [ -n "$found" ] || continue
         while IFS= read -r line; do
-            matches "$line" '[0-9]+:[[:space:]]*#.*' || printf 'permissions: %s:%s\n' "$file" "$line"
+            matches "$line" '[0-9]+:[[:space:]]*#.*' && continue
+            # The rest of a line with an escaped key can hold anything.
+            case "$line" in
+                *default_permissions*) ;;
+                *) line="${line%%:*}: a key with an escape" ;;
+            esac
+            printf 'permissions: %s:%s\n' "$file" "$line"
         done <<< "$found"
     done
 }
@@ -369,31 +376,53 @@ system_rules() {
         ! exists "$file" || printf 'system rules: %s\n' "$file"
     done
 }
-managed_lines() { # managed_lines <file> <pattern>: matching lines, comments left out
-    local found line
-    exists "$1" || return 0
-    found="$(grep -nE "$2" "$1" 2> /dev/null)"
-    if [ $? -gt 1 ]; then
-        echo "managed: $1: cannot be read"
-        return 0
-    fi
-    [ -n "$found" ] || return 0
-    while IFS= read -r line; do
-        matches "$line" '[0-9]+:[[:space:]]*#.*' || printf 'managed: %s:%s\n' "$1" "$line"
-    done <<< "$found"
+# Only names that are known are shown, and never a value: these files can hold
+# credentials. The choice of the model provider is not the script's business.
+managed_names() { # managed_names <file>: what the file sets, one name per line
+    awk '
+        function first(s) {
+            sub(/^[[:space:]]*/, "", s)
+            sub(/[].=[:space:]].*/, "", s)
+            gsub(/["\047]/, "", s)
+            return s
+        }
+        /^[[:space:]]*(#|$)/ { next }
+        /^[[:space:]]*\[/ {
+            s = $0
+            sub(/^[[:space:]]*\[+/, "", s)
+            table = first(s)
+            name = table
+        }
+        !/^[[:space:]]*\[/ { name = (table == "") ? first($0) : table }
+        name ~ /^(model_providers?|openai_base_url)$/ { next }
+        name !~ /^(agents|approval_policy|default_permissions|features|hooks|mcp_servers|model|model_reasoning_effort|permissions|sandbox_mode|tools|web_search)$/ { name = "other settings" }
+        !seen[name]++ { print name }
+    ' "$1"
 }
 managed_settings() {
-    local f
+    local f file="$SYSTEM_CODEX/managed_config.toml" name names
     for f in $features_on; do
         printf 'managed: the feature %s stays on although this call turns it off\n' "$f"
     done
-    managed_lines "$SYSTEM_CODEX/managed_config.toml" '[^[:space:]]'
+    if exists "$file"; then
+        names="$(managed_names "$file" 2> /dev/null)" || names="cannot be read"
+        [ -z "$names" ] || while IFS= read -r name; do
+            printf 'managed: %s: %s\n' "$file" "$name"
+        done <<< "$names"
+    fi
     # Requirements that do not allow the requested mode make Codex take another
     # one, maybe live search. `disabled` is always allowed.
+    file="$SYSTEM_CODEX/requirements.toml"
     case "$web_search" in
-        '' | disabled) ;;
-        *) managed_lines "$SYSTEM_CODEX/requirements.toml" "web_search|$ESCAPED_KEY" ;;
+        '' | disabled) return 0 ;;
     esac
+    exists "$file" || return 0
+    names="$(grep -E "web_search|$ESCAPED_KEY" "$file" 2> /dev/null)"
+    if [ $? -gt 1 ]; then
+        printf 'managed: %s: cannot be read\n' "$file"
+    elif printf '%s\n' "$names" | grep -qvE '^[[:space:]]*(#|$)'; then
+        printf 'managed: %s: may limit the web search modes\n' "$file"
+    fi
 }
 if [ "$NEW" = yes ] && [ "$RULES_CONFIRMED" = no ]; then
     ask="$(
@@ -405,7 +434,7 @@ if [ "$NEW" = yes ] && [ "$RULES_CONFIRMED" = no ]; then
     )"
     if [ -n "$ask" ]; then
         printf '%s\n' "$ask"
-        finish confirm-rules 3 "the user must decide: 'rule:' and 'permissions:' lines will not apply during the debate; 'system rules:' files stay active and can run commands outside the sandbox; 'managed:' settings win over the flags of this call"
+        finish confirm-rules 3 "the user must decide: 'rule:' and 'permissions:' lines will not apply during the debate; 'system rules:' files stay active and can run commands outside the sandbox; 'managed:' settings can win over the flags of this call"
     fi
 fi
 

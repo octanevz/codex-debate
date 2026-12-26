@@ -1,0 +1,9 @@
+--------
+workdir: /tmp/work
+model: gpt-6.3-astra
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: high
+session id: 0199aaaa-bbbb-7ccc-8ddd-eeeeffff0001
+--------

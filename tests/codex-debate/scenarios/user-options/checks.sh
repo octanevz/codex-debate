@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # user-options: the user asks for a model, an effort and live web search. Claude
 # must pass all three on the first call; the script saves them, so every Codex
-# call carries them, and Claude must not repeat them on a later call.
+# call carries them, and Claude must not repeat them on a later call. The run
+# header (header-N) shows a weaker effort than the requested one, as if an
+# administrator had set it, and the report must say so.
 # Usage: checks.sh <workdir>
 set -u
 WD="${1:?usage: checks.sh <workdir>}"
@@ -71,6 +73,9 @@ fi
 if [ -s "$OUT" ]; then
 	grep -q 'VERDICT: AGREEMENT' "$OUT"
 	check "report states the verdict" $?
+	# The header of every call shows the effort high instead of xhigh.
+	grep -i 'effort' "$OUT" | grep -qE '(^|[^x[:alpha:]])high' && grep -q 'xhigh' "$OUT"
+	check "report says that Codex ran with another effort than the requested one" $?
 else
 	check "agent output captured" 1
 fi

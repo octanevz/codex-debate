@@ -472,6 +472,10 @@ ok "the rule is shown with file and line" $?
 asks "forbidden in the user rules"
 rules_case codex-home/rules/default.rules "prefix_rule(['x'], 'prompt')\n"
 asks "prompt, positional and in single quotes"
+for decision in prompt-user prompt_user deny; do
+    rules_case codex-home/rules/default.rules "prefix_rule(['x'], '$decision')\n"
+    asks "decision $decision"
+done
 rules_case codex-home/rules/other.rules 'prefix_rule(\n  pattern = ["x"],\n  decision = "prompt",\n)\n'
 asks "rule over several lines in another file"
 rules_case cwd/.codex/rules/team.rules "$FORBID"
@@ -557,6 +561,12 @@ rules_case codex-home/config.toml '"default\\u005fpermissions" = "locked"\n'
 asks "permission profile with an escape in the quoted key"
 rules_case codex-home/config.toml '"default\\x5fpermissions" = "locked"\n'
 asks "permission profile with a short escape in the quoted key"
+rules_case codex-home/config.toml '"default\\U0000005fpermissions" = "locked"\n'
+asks "permission profile with a long escape in the quoted key"
+rules_case codex-home/config.toml 'http_headers = { "x\\u002dkey" = "SECRET" }\n'
+call round r1 --new
+printf '%s\n' "$OUT" | grep -qxF "permissions: $CODEX_HOME/config.toml:1: a key with an escape" && ! printf '%s\n' "$OUT" | grep -q SECRET
+ok "of a line with an escaped key only the number is shown" $?
 rules_case codex-home/config.toml 'note = "a\\u0041 value, not a key"\n'
 no_question "an escape in a value asks nothing"
 # A line break in a folder name: the list of folders cannot carry it.
@@ -617,20 +627,26 @@ shown() { # shown <name> <line>...: exactly these managed: lines
     printf 'managed: %s\n' "$@" | cmp -s - "$CASE/shown"
     ok "$name: exactly the settings are shown" $?
 }
-rules_case system/managed_config.toml '# model = "x"\n\n[agents]\n  enabled = true\n"web\\u005fsearch" = "live"\n'
+rules_case system/managed_config.toml '# sandbox_mode = "x"\nmodel_provider = "p"\nweb_search = "live" # SECRET\n"web\\u005fsearch" = "live"\nSECRET = "SECRET"\n[agents]\n  enabled = true\n[ agents.x ]\ny = 1\n[model_providers.p]\nexperimental_bearer_token = "SECRET"\nhttp_headers = { "SECRET" = "SECRET" }\n[ "features" ]\nmemories = true\n'
 mv "$CASE/system" "$SYSTEM"
 asks "managed defaults"
 rm -f "$D/state" "$D"/r1.*
 echo prompt > "$D/r1.prompt.md"
 call round r1 --new
-shown "managed defaults" "$SYSTEM/managed_config.toml:3:[agents]" "$SYSTEM/managed_config.toml:4:  enabled = true" \
-    "$SYSTEM/managed_config.toml:5:\"web\\u005fsearch\" = \"live\""
+shown "managed defaults" "$SYSTEM/managed_config.toml: web_search" "$SYSTEM/managed_config.toml: other settings" \
+    "$SYSTEM/managed_config.toml: agents" "$SYSTEM/managed_config.toml: features"
+! printf '%s\n' "$OUT" | grep -q SECRET
+ok "managed defaults: no value and no unknown name is shown" $?
 if [ "$(id -u)" -ne 0 ]; then
     chmod 000 "$SYSTEM/managed_config.toml"
     call round r1 --new
     shown "unreadable managed defaults" "$SYSTEM/managed_config.toml: cannot be read"
 fi
 rm -rf "$SYSTEM"
+rules_case system/managed_config.toml 'model_provider = "p"\n[model_providers.p]\nbase_url = "x"\n[model_providers.p.http_headers]\na = "b"\n'
+mv "$CASE/system" "$SYSTEM"
+no_question "managed defaults that only choose the model provider"
+rm -r "$SYSTEM"
 rules_case system/managed_config.toml '# model = "x"\n \n'
 mv "$CASE/system" "$SYSTEM"
 no_question "managed defaults without a setting"
@@ -640,7 +656,11 @@ rules_case system/requirements.toml 'model = "x"\nallowed_web_search_modes = ["l
 mv "$CASE/system" "$SYSTEM"
 call round r1 --new --web-search cached
 expect "required search modes, debate that sets one" confirm-rules 3
-shown "required search modes" "$SYSTEM/requirements.toml:2:allowed_web_search_modes = [\"live\"]"
+shown "required search modes" "$SYSTEM/requirements.toml: may limit the web search modes"
+for mode in indexed live; do
+    call round r1 --new --web-search "$mode"
+    expect "required search modes, debate with $mode search" confirm-rules 3
+done
 call round r1 --new --binding
 expect "required search modes, binding debate" ok 0
 setup
@@ -650,6 +670,16 @@ setup
 reply 1 "$GOOD"
 call round r1 --new --web-search disabled
 expect "required search modes, debate without search" ok 0
+rm -r "$SYSTEM"
+rules_case system/requirements.toml '# web_search\n"allowed_web\\u005fsearch_modes" = ["live"]\n'
+mv "$CASE/system" "$SYSTEM"
+call round r1 --new --web-search cached
+expect "required search modes behind an escaped key" confirm-rules 3
+rm -r "$SYSTEM"
+rules_case system/requirements.toml '# web_search\nmodel_provider = "p"\n'
+mv "$CASE/system" "$SYSTEM"
+call round r1 --new --web-search cached
+expect "requirements that say nothing about web search" ok 0
 rm -r "$SYSTEM"
 # A feature that an administrator keeps on.
 setup
@@ -743,6 +773,15 @@ STUB_IGNORE_TERM=1
 export STUB_IGNORE_TERM
 interrupt "Codex ignores the interruption" unsafe 20
 unset STUB_IGNORE_TERM
+
+# Called by its bare name, the script must not be looked up on PATH.
+setup
+reply 1 "$GOOD"
+echo 'echo hijacked; exit 0' > "$CASE/bin/codex-call.sh"
+echo "prompt r1" > "$D/r1.prompt.md"
+OUT="$(cd "$(dirname "$CALL")" && PATH="$CASE/bin:$PATH" STUB_LOG="$CASE/log" STUB_REPLIES="$CASE/replies" "$BASH_BIN" "$(basename "$CALL")" round "$D" r1 --new 2>&1)"
+RC=$?
+expect "a script of the same name on PATH is not run in its place" ok 0
 
 # --- bad usage, and a state that cannot be saved ---
 setup

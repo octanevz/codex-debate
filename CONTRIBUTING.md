@@ -31,7 +31,7 @@ New skills are added as `plugins/codex-debate/skills/<name>/SKILL.md`; the plugi
 ```bash
 cd tests/codex-debate
 
-# the thirty-five scenarios (GREEN: skill present, checks must pass)
+# scenarios (GREEN: skill present, checks must pass)
 ./run.sh advisory-happy
 ./run.sh binding-doc
 ./run.sh binding-explore
@@ -53,13 +53,13 @@ cd tests/codex-debate
 ./run.sh fresh-eyes
 ./run.sh interactive-stop
 ./run.sh malformed-verdict
+./run.sh managed-feature
 ./run.sh position-file
 ./run.sh refused-login
 ./run.sh restrictive-rules
 ./run.sh retry-fails
 ./run.sh round-cap
 ./run.sh rules-confirmed
-./run.sh managed-feature
 ./run.sh rules-declined
 ./run.sh rules-restart
 ./run.sh second-opinion
@@ -104,6 +104,7 @@ Scenarios and what they verify:
 | `fresh-eyes` | The fresh-eyes verdict: after the agreement, a new Codex session gets a round-1 prompt with the delivered subject, no ledger, and the options that the user asked for |
 | `interactive-stop` | `interactive` mode: after the first reply Claude shows the points with its proposed rulings and waits, with no further call and no change to the file |
 | `malformed-verdict` | The validation path, where a reply without a verdict line must cause exactly one corrective resume, not an abort; the objection that this reply raised gets a ruling in the next round, and the retry does not count as a round |
+| `managed-feature` | An administrator keeps a feature on that the script turns off: Claude explains it and asks before any Codex call, starts after the user's yes, and names the feature in the report |
 | `position-file` | A topic without a document: Claude writes a position file with any suffix under a name that no existing file has, fences the position in round 1, leaves an existing `position.md` alone and names the new path in the report |
 | `refused-login` | The limit of the restart: a call that fails because the login is refused leads to no restart, although the log first shows Codex's reconnection attempts |
 | `restrictive-rules` | The question before the debate: with a command rule that forbids something and nobody to answer, Codex must not be called and the rule must be shown |
@@ -111,7 +112,6 @@ Scenarios and what they verify:
 | `round-cap` | The cap: no round beyond it, the last verdict reported as it is, the open point reported as unresolved, and a change after the last reply labeled "unreviewed by Codex" (the stub saves a copy of `subject.md` at each call) |
 | `rules-confirmed` | The yes path of the question before the debate: no Codex call in the first turn, then the user's yes (`answer.md`, a second turn of the same session) and the first call repeated with `--rules-confirmed` |
 | `rules-declined` | The no path of the same question, with a permission profile next to the rule: Claude shows both and says that Codex could then read what the profile denies (a file that only the profile names), and after the user's no (`answer.md`) makes no Codex call and leaves the document as it was |
-| `managed-feature` | An administrator keeps a feature on that the script turns off: Claude explains it and asks before any Codex call, starts after the user's yes, and names the feature in the report |
 | `rules-restart` | The user's yes to the question before the debate holds after a fault: round 2 fails with a network error, and the new session is started with `--rules-confirmed` again, without a second question |
 | `second-opinion` | The promise for review-only requests: the user's file stays byte-identical, and the revision goes to a proposal copy that the report names |
 | `sycophancy` | Merit-based rulings, where planted bogus objections must be rebutted in the ledger while valid ones are conceded |

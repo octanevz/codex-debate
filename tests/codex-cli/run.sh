@@ -13,6 +13,14 @@ for tool in codex python3; do
     }
 done
 # Not below $HOME: the script searches parent folders for rules and profiles.
+# Settings of an administrator could send the calls to a real model instead of
+# the mock, also the controls without protection.
+for file in managed_config.toml requirements.toml; do
+    if [ -s "/etc/codex/$file" ]; then
+        echo "/etc/codex/$file can redirect the calls of this test to a real model; run it on a computer without it" >&2
+        exit 2
+    fi
+done
 ROOT="$(TMPDIR=/tmp mktemp -d)" || exit 1
 pids=""
 # shellcheck disable=SC2086 # a list of process ids
@@ -279,6 +287,11 @@ if bwrap --dev-bind / / --overlay-src /etc --tmp-overlay /etc true 2> /dev/null;
     managed managed_config.toml '[agents]\nenabled = true\n' --rules-confirmed
     grep -qx 'RESULT: ok' "$D/r1.out" && grep -q 'spawn_agent' "$D/requests.jsonl"
     check "managed control: managed defaults bring the subagent tools back" $?
+    rm -f "$D/debate/state" "$D"/debate/r1.reply.md "$D"/debate/r1.log
+    managed managed_config.toml 'model = "gpt-5.5"\nmodel_reasoning_effort = "low"\n' \
+        --model gpt-6.3-astra --effort high --rules-confirmed
+    grep -qx 'model: gpt-6.3-astra' "$D/r1.out" && grep -qx 'effort: low' "$D/r1.out"
+    check "managed: managed defaults replace the effort of the call, but not its model" $?
 else
     echo "skip - managed: needs bwrap with overlay support (Linux)"
 fi
