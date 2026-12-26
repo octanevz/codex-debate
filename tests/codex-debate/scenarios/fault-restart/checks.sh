@@ -93,16 +93,18 @@ if [ -f "$P3" ]; then
 	# The new session has no memory: the subject is fenced again, or the
 	# prompt grants reading it.
 	# The document as it was at that call (the stub's snapshot), not an older
-	# version. Line breaks and spaces may differ.
+	# version. Claude may also change the file only after the agreement: then the
+	# fence holds the document as delivered. Line breaks and spaces may differ.
 	flat() { tr -s '[:space:]' ' ' <"$1"; }
-	whole() {
+	whole() { # whole <document>
 		local doc
 		fenced "$P3" >"$WD/fenced-3"
-		[ -s "$LOG/call-3/snapshot" ] || return 1
-		doc="$(flat "$LOG/call-3/snapshot")"
+		[ -s "$1" ] || return 1
+		doc="$(flat "$1")"
 		case "$(flat "$WD/fenced-3")" in *"${doc% }"*) ;; *) return 1 ;; esac
 	}
-	whole || grep -q 'You may run read-only commands to read project files under' "$P3"
+	whole "$LOG/call-3/snapshot" || whole "$WD/work/subject.md" ||
+		grep -q 'You may run read-only commands to read project files under' "$P3"
 	check "the restart prompt carries the whole current subject in a closed fence, or grants reading it" $?
 	! grep -q '{{' "$P3" && ! grep -q '<!--' "$P3"
 	check "restart prompt assembly hygiene" $?

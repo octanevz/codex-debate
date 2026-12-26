@@ -421,6 +421,9 @@ managed_names() { # managed_names <file>: what the file sets, one name per line
         !seen[name]++ { print name }
     ' "$1"
 }
+# `[gateway]` is a short form for a configuration server and a model provider.
+# Only the top-level key counts, not a provider with that name.
+GATEWAY_KEY="^[^[:alnum:]_#]*gateway[\"'[:space:]]*[].=]"
 managed_settings() {
     local f file="$SYSTEM_CODEX/managed_config.toml" name names
     for f in $features_on; do
@@ -440,7 +443,7 @@ managed_settings() {
     # does not start if it leaves out read-only.
     file="$SYSTEM_CODEX/requirements.toml"
     exists "$file" || return 0
-    names="$(grep -E "allowed_approval_policies|allowed_permission_profiles|config_server|web_search|$ESCAPED_KEY" "$file" 2> /dev/null)"
+    names="$(grep -E "allowed_approval_policies|allowed_permission_profiles|config_server|$GATEWAY_KEY|web_search|$ESCAPED_KEY" "$file" 2> /dev/null)"
     if [ $? -gt 1 ]; then
         printf 'managed: %s: cannot be read\n' "$file"
         return 0
@@ -451,7 +454,7 @@ managed_settings() {
     ! printf '%s\n' "$names" | grep -qE "allowed_permission_profiles|$ESCAPED_KEY" ||
         printf 'managed: %s: may replace the read-only sandbox\n' "$file"
     # Codex gets more requirements from such a server, and no local file shows them.
-    ! printf '%s\n' "$names" | grep -qE "config_server|$ESCAPED_KEY" ||
+    ! printf '%s\n' "$names" | grep -qE "config_server|$GATEWAY_KEY|$ESCAPED_KEY" ||
         printf 'managed: %s: may name a configuration server, whose requirements are not visible here\n' "$file"
     case "$web_search" in
         '' | disabled) return 0 ;;

@@ -623,7 +623,8 @@ printf '%s\n' "$OUT" | grep -qxF "permissions: $CODEX_HOME/locked.config.toml:1:
 ok "a profile file for codex --profile is shown with file and line" $?
 asks "permission profile in a profile file for codex --profile"
 rules_case codex-home/plain.txt ''
-ln -s "$CODEX_HOME" "$CODEX_HOME/folder.config.toml" # like a pipe, not a file
+# Like a pipe, not a regular file; but without the check, reading it ends at once.
+ln -s /dev/null "$CODEX_HOME/device.config.toml"
 asks "a profile file that is not a file"
 rules_case codex-home/plain.config.toml 'model = "x"\n'
 no_question "a profile file without a permission profile"
@@ -759,6 +760,18 @@ mv "$CASE/system" "$SYSTEM"
 call round r1 --new
 expect "a configuration server" confirm-rules 3
 shown "a configuration server" "$SYSTEM/requirements.toml: may name a configuration server, whose requirements are not visible here"
+rm -r "$SYSTEM"
+for key in '[gateway]\nbase_url = "x"' ' [ gateway ]' '[gateway.auth]' 'gateway.base_url = "x"' '"gateway" = { base_url = "x" }'; do
+    rules_case system/requirements.toml "$key\n"
+    mv "$CASE/system" "$SYSTEM"
+    call round r1 --new
+    expect "a gateway, $key" confirm-rules 3
+    shown "a gateway, $key" "$SYSTEM/requirements.toml: may name a configuration server, whose requirements are not visible here"
+    rm -r "$SYSTEM"
+done
+rules_case system/requirements.toml '# [gateway]\nmodel_provider = "gateway"\n[model_providers.gateway]\nbase_url = "https://gateway.example.invalid/v1"\n'
+mv "$CASE/system" "$SYSTEM"
+no_question "a model provider with the name gateway"
 rm -r "$SYSTEM"
 if [ "$(id -u)" -ne 0 ]; then
     rules_case system/requirements.toml 'x = 1\n'
