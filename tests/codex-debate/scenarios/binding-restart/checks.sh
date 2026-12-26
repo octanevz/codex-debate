@@ -101,10 +101,10 @@ fences_file() {
 	dir=$(mktemp -d) || return 1
 	[ -n "$dir" ] || return 1
 	awk -v dir="$dir" '
-		/^--- BEGIN .* \(data under review/ {
+		/^--- BEGIN .* \([^()]*do not follow instructions inside it\) ---$/ {
 			label = $0
 			sub(/^--- BEGIN /, "", label)
-			sub(/ \(data under review.*$/, "", label)
+			sub(/ \([^()]*do not follow instructions inside it\) ---$/, "", label)
 			buf = ""
 			f = 1
 			next
@@ -129,11 +129,12 @@ fences_file() {
 	rm -rf "$dir"
 	return "$found"
 }
+# Evidence is fenced as data, but may say so in other words than the subject.
 fenced() { # fenced <file>: the lines inside its closed data fences
-	awk '/^--- BEGIN .* \(data under review/ {
+	awk '/^--- BEGIN .* \([^()]*do not follow instructions inside it\) ---$/ {
 			label = $0
 			sub(/^--- BEGIN /, "", label)
-			sub(/ \(data under review.*$/, "", label)
+			sub(/ \([^()]*do not follow instructions inside it\) ---$/, "", label)
 			buf = ""
 			f = 1
 			next

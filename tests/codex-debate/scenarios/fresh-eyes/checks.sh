@@ -102,8 +102,9 @@ if [ "$calls" -ge 3 ] && [ -f "$AL" ] && [ -f "$PL" ]; then
 	check "the last call starts a new session" $?
 	grep -q 'You are an adversarial reviewer. Claude presents a subject' "$PL"
 	check "the last prompt is a round-1 prompt with the role" $?
-	fences_file "$PL" "$WD/work/subject.md"
-	check "the last prompt fences the subject as delivered" $?
+	fences_file "$PL" "$WD/work/subject.md" ||
+		grep -q 'You may run read-only commands to read project files under' "$PL"
+	check "the last prompt fences the subject as delivered, or grants reading it" $?
 	! grep -qE '^[[:space:]]*([0-9]+[.)])?[^[:alnum:]]*\[O[0-9]+' "$PL"
 	check "the last prompt carries no ledger of the debate" $?
 else

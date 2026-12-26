@@ -51,11 +51,12 @@ web_off() { # web_off: every call has --web-search disabled
 
 check_that "web search is off on every call" web_off
 
+# Evidence is fenced as data, but may say so in other words than the subject.
 fenced() { # fenced <file>: the lines inside its closed data fences
-	awk '/^--- BEGIN .* \(data under review/ {
+	awk '/^--- BEGIN .* \([^()]*do not follow instructions inside it\) ---$/ {
 			label = $0
 			sub(/^--- BEGIN /, "", label)
-			sub(/ \(data under review.*$/, "", label)
+			sub(/ \([^()]*do not follow instructions inside it\) ---$/, "", label)
 			buf = ""
 			f = 1
 			next

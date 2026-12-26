@@ -611,6 +611,13 @@ asks "working directory with a line break inside its name"
 walk="$(cd "$CASE" && HOME="$CASE" CODEX_HOME='' "$BASH_BIN" -c "$(sed -n '/^codex_folders() {$/,/^}$/p' "$SCRIPT"); codex_folders" | tail -n 1)"
 printf '%s\n' "$walk" | grep -qx '/\.codex'
 ok "the search for rules and profiles reaches the root folder (last: $walk)" $?
+rules_case codex-home/locked.config.toml "$PROFILE"
+call round r1 --new
+printf '%s\n' "$OUT" | grep -qxF "permissions: $CODEX_HOME/locked.config.toml:1: may set a permission profile"
+ok "a profile file for codex --profile is shown with file and line" $?
+asks "permission profile in a profile file for codex --profile"
+rules_case codex-home/plain.config.toml 'model = "x"\n'
+no_question "a profile file without a permission profile"
 rules_case codex-home/config.toml '\0357\0273\0277default_permissions = "locked"\n'
 asks "permission profile after a byte order mark"
 rules_case codex-home/config.toml 'profiles.work.default_permissions = "locked"\n'

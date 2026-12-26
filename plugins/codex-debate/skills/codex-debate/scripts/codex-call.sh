@@ -351,19 +351,22 @@ permission_profiles() {
         codex_folders
         printf '%s\n' "$SYSTEM_CODEX"
     } | while IFS= read -r folder; do
-        file="$folder/config.toml"
-        exists "$file" || continue
-        found="$(grep -nE "default_permissions|$ESCAPED_KEY" "$file" 2> /dev/null)"
-        if [ $? -gt 1 ]; then
-            echo "permissions: $file: cannot be read"
-            continue
-        fi
-        [ -n "$found" ] || continue
-        while IFS= read -r line; do
-            # Only the place: a configuration file can hold credentials.
-            matches "$line" '[0-9]+:[[:space:]]*#.*' ||
-                printf 'permissions: %s:%s: may set a permission profile\n' "$file" "${line%%:*}"
-        done <<< "$found"
+        # `codex --profile <name>` adds <name>.config.toml from the Codex home.
+        # A debate never passes --profile.
+        for file in "$folder/config.toml" "$folder"/*.config.toml; do
+            exists "$file" || continue
+            found="$(grep -nE "default_permissions|$ESCAPED_KEY" "$file" 2> /dev/null)"
+            if [ $? -gt 1 ]; then
+                echo "permissions: $file: cannot be read"
+                continue
+            fi
+            [ -n "$found" ] || continue
+            while IFS= read -r line; do
+                # Only the place: a configuration file can hold credentials.
+                matches "$line" '[0-9]+:[[:space:]]*#.*' ||
+                    printf 'permissions: %s:%s: may set a permission profile\n' "$file" "${line%%:*}"
+            done <<< "$found"
+        done
     done
 }
 # The functions above pass folder names line by line. A name with a line break

@@ -54,7 +54,7 @@ For every call, write the prompt to `<dir>/<tag>.prompt.md`, then run the script
 "${CLAUDE_SKILL_DIR}/scripts/codex-call.sh" retry <dir> r2-retry   # only after RESULT: retry-verdict
 ```
 
-Options go on the first call and are saved: `--binding` for every binding debate, which also turns web search off; `--model`, `--effort` and, in an advisory debate, `--web-search` only if the user asked for them. Use a new tag for every call, `r<n>` for round n. A new directory with `--new` starts a Codex session with no memory of the debate, for a fresh-eyes review; pass the same options again, because they are saved per directory.
+Options go on the first call and are saved: `--binding` for every binding debate, which also turns web search off; `--model`, `--effort` and, in an advisory debate, `--web-search` only if the user asked for them. If the user wants no web search, that is `--web-search disabled`: without the option, Codex searches as its own settings allow. Use a new tag for every call, `r<n>` for round n. A new directory with `--new` starts a Codex session with no memory of the debate, for a fresh-eyes review; pass the same options again, because they are saved per directory.
 
 After the first call, compare `model:` and `effort:` in the output with the recommendation above. `effort: none` means that no effort is configured, or that it is set to `none`. Without a setting, Codex uses the model's default, which is below `high` for GPT-6.3 Astra. Report it as shown, and treat it as weaker. If either is weaker, the user may want to stop and restart with other settings: tell them after the first reply (step 3 of "Each round") and in the report.
 
