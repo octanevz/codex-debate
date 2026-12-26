@@ -89,6 +89,12 @@ only() { # only <n> <argument>...: call n got the safe command, then exactly the
         printf '%s\n' "$@"
     } | cmp -s - "$CASE/log/call-$n/argv.txt"
 }
+says() { # says <line>...: the output holds each of these lines
+    local line
+    for line in "$@"; do
+        printf '%s\n' "$OUT" | grep -qxF -- "$line" || return 1
+    done
+}
 calls() { find "$CASE/log" -name 'call-*' | wc -l | tr -d ' '; }
 GOOD='1. Point.\n\nVERDICT: DISPUTE REMAINS\n'
 OUT=""
@@ -104,6 +110,8 @@ BAD='1. Point.\n\nI agree.\n'
 setup
 reply 1 "$GOOD"
 reply 2 "$AGREE"
+printf 'First charge\n\n  subject one\nend one\n' > "$D/r1.prompt.md"
+printf '[O1: conceded]\n\n  subject two\nend two\n' > "$D/r2.prompt.md"
 # Names that a custom model list can hold.
 call round r1 --new --model @x/gpt-x@v2 --effort x-high --web-search live
 expect "first round" ok 0
@@ -113,9 +121,15 @@ printf '%s\n' "$OUT" | grep -qx 'verdict: DISPUTE REMAINS'
 ok "verdict is reported" $?
 printf '%s\n' "$OUT" | grep -qx "session: $(sed -n 's/^session=//p' "$D/state")"
 ok "the session id is reported, for the delete command of the report" $?
+says 'call: round r1' 'approval: never' 'sandbox: read-only' "log: $D/r1.log" "reply: $D/r1.reply.md"
+ok "the call, the safe settings, the log and the reply are reported" $?
 call round r2
 expect "second round" ok 0
+says 'call: round r2' 'verdict: AGREEMENT'
+ok "an agreement is reported" $?
 for n in 1 2; do
+    cmp -s "$D/r$n.prompt.md" "$CASE/log/call-$n/prompt.md"
+    ok "call $n passes the whole prompt on stdin" $?
     head -n 7 "$CASE/log/call-$n/argv.txt" | cmp -s - "$HERE/safe-prefix.txt"
     ok "call $n starts with the full safe prefix" $?
     pair $n -m @x/gpt-x@v2 && pair $n --effort x-high && pair $n --web-search live
@@ -190,8 +204,6 @@ pair 1 --disable multi_agent_v2 && ! pair 2 --disable multi_agent_v2 && pair 2 -
 ok "the second call follows the new feature list" $?
 printf '%s\n' "$OUT" | grep -qx 'features not found: image_generation memories multi_agent_v2 plugins'
 ok "the second call reports the features that are gone" $?
-grep -qx 'prompt r2' "$CASE/log/call-2/prompt.md"
-ok "prompt is passed on stdin" $?
 
 # --- features: only names this Codex knows are disabled ---
 setup
@@ -215,11 +227,11 @@ call round r1 --new
 expect "no feature to turn off" ok 0
 ! has 1 --disable && printf '%s\n' "$OUT" | grep -qx 'features off: none'
 ok "nothing is disabled and the output says so" $?
-STUB_FEATURES="apps_mcp_path_override image_generation_animation shell_tool"
+STUB_FEATURES="apps_mcp_path_override image_generation_animation remote_plugins my_goals shell_tool"
 setup
 reply 1 "$GOOD"
 call round r1 --new
-expect "features whose names only start like the ones to turn off" ok 0
+expect "features whose names only start or end like the ones to turn off" ok 0
 ! has 1 --disable && printf '%s\n' "$OUT" | grep -qx 'features not found: apps image_generation memories multi_agent_v2 plugins'
 ok "a longer feature name does not count as the feature" $?
 unset STUB_FEATURES
@@ -311,6 +323,10 @@ call round r1 --new
 expect "a verdict with a CRLF line end" ok 0
 printf '%s\n' "$OUT" | grep -qx 'verdict: DISPUTE REMAINS'
 ok "a verdict with a CRLF line end is printed without it" $?
+setup
+reply 1 'My VERDICT: line follows.\n\nVERDICT: AGREEMENT\n  \n'
+call round r1 --new
+expect "a reply that mentions the verdict line and ends with spaces" ok 0
 
 # --- unsafe headers ---
 unsafe() { # unsafe <name> <approval> <sandbox> <session> [extra line]
@@ -323,7 +339,11 @@ unsafe() { # unsafe <name> <approval> <sandbox> <session> [extra line]
     ok "$1: no session saved" $?
 }
 unsafe "approval on-request" on-request read-only "$SID"
+says 'approval: on-request' 'sandbox: read-only'
+ok "approval on-request: the output shows the values of the header" $?
 unsafe "writable sandbox" never workspace-write "$SID"
+says 'approval: never' 'sandbox: workspace-write'
+ok "writable sandbox: the output shows the values of the header" $?
 unsafe "sandbox with extra grants" never "read-only [/tmp]" "$SID"
 unsafe "duplicate approval field" never read-only "$SID" "approval: on-request"
 unsafe "repeated equal approval field" never read-only "$SID" "approval: never"
@@ -362,6 +382,8 @@ reply 1 "$AGREE"
 echo 1 > "$CASE/replies/rc-1"
 call round r1 --new
 expect "Codex exits non-zero" failed 30
+says 'approval: never' 'sandbox: read-only' "log: $D/r1.log"
+ok "a failed call reports the safe settings and the log, which a restart needs" $?
 call round r1 --new
 expect "a failed call cannot be repeated under its tag" not-called 2
 setup
@@ -383,6 +405,8 @@ call round r1 --new
 expect "missing header" failed 30
 printf '%s\n' "$OUT" | grep -q 'sandbox could not be verified'
 ok "missing header says the sandbox is unverified" $?
+says "log: $D/r1.log"
+ok "missing header: the log is named" $?
 setup
 reply 1 ' \n\n'
 call round r1 --new
@@ -527,6 +551,7 @@ unset STUB_VERSION
 misuse "tag used twice" round r1
 misuse "second --new in one directory" round r2 --new
 misuse "options on a later call" round r2 --binding
+misuse "a model on a later call" round r2 --model gpt-5.5
 misuse "retry without a malformed verdict" retry r2
 cp "$D/state" "$CASE/state.good"
 for edit in '/^session=/d' '/^binding=/d' 's/^binding=.*/binding=maybe/' 's/^session=.*/session=x/' 's/^model=.*/model=--yolo/' '1d;2d;3d'; do
@@ -650,10 +675,12 @@ if [ "$(id -u)" -ne 0 ]; then # root can read everything
     rules_case codex-home/rules/default.rules "$FORBID"
     chmod 000 "$CODEX_HOME/rules/default.rules"
     asks "unreadable rules file"
-    rules_case codex-home/rules/default.rules "$FORBID"
-    chmod 000 "$CODEX_HOME/rules"
-    asks "unreadable rules folder"
-    chmod 700 "$CODEX_HOME/rules"
+    for mode in 000 300 400; do
+        rules_case codex-home/rules/default.rules "$FORBID"
+        chmod "$mode" "$CODEX_HOME/rules"
+        asks "unreadable rules folder with mode $mode"
+        chmod 700 "$CODEX_HOME/rules"
+    done
 fi
 rules_case codex-home/rules/default.rules 'prefix_rule(pattern=["touch"], decision="allow")\nprefix_rule(pattern=["ls"])\n'
 no_question "allow rules"
@@ -815,6 +842,16 @@ if [ "$(id -u)" -ne 0 ]; then
     shown "unreadable managed defaults" "$SYSTEM/managed_config.toml: cannot be read"
 fi
 rm -rf "$SYSTEM"
+# SKILL.md explains some of them by name, and Claude does not open the file.
+rules_case system/managed_config.toml 'approval_policy = "x"\ndefault_permissions = "x"\nmodel = "x"\nmodel_reasoning_effort = "x"\nsandbox_mode = "x"\nweb_search = "x"\n[agents]\n  [features]\n  x = ["y"]\n[hooks]\n[mcp_servers.x]\n[permissions.x]\n[tools]\n'
+mv "$CASE/system" "$SYSTEM"
+call round r1 --new
+set --
+for name in approval_policy default_permissions model model_reasoning_effort sandbox_mode web_search agents features hooks mcp_servers permissions tools; do
+    set -- "$@" "$SYSTEM/managed_config.toml: $name"
+done
+shown "every known name of the managed defaults" "$@"
+rm -r "$SYSTEM"
 rules_case system/managed_config.toml '\357\273\277web_search = "live"\n'
 mv "$CASE/system" "$SYSTEM"
 call round r1 --new
