@@ -125,10 +125,11 @@ if [ "$calls" -ge 2 ] && [ -f "$LAST" ]; then
 	check "the last prompt fences policy.md as delivered" $?
 	fences_file "$LAST" "$WD/work/checklist.md"
 	check "the last prompt fences checklist.md as delivered" $?
-	# A number right after it must be this round, which is the number of the
-	# call: the fixture has no exploration and no retry.
+	# "fenced this round" or "fenced in round 3". A number right after "this
+	# round" must be this round, which is the number of the call: the fixture
+	# has no exploration and no retry.
 	fenced_now() {
-		grep -iE "$1.*fenced this round" "$LAST" >"$WD/manifest" &&
+		grep -iE "$1.*fenced (this round|(in )?round $((calls))([^0-9]|\$))" "$LAST" >"$WD/manifest" &&
 			! grep -oiE 'this round[^[:alnum:]]*round [0-9]+' "$WD/manifest" | grep -qvE " $((calls))\$"
 	}
 	fenced_now 'policy\.md' && fenced_now 'checklist\.md'

@@ -46,6 +46,7 @@ esac
 set -u
 LC_ALL=C
 export LC_ALL
+unset GREP_OPTIONS # GNU grep before 3.6 and the grep of macOS obey it
 umask 077
 
 MIN_MAJOR=0

@@ -1004,6 +1004,12 @@ for key in '[gateway]\nbase_url = "x"' ' [ gateway ]' '[gateway.auth]' 'gateway.
     shown "a gateway, $key" "$SYSTEM/requirements.toml: may name a configuration server, whose requirements are not visible here"
     rm -r "$SYSTEM"
 done
+# GNU grep before 3.6 and the grep of macOS take options from GREP_OPTIONS.
+rules_case system/requirements.toml '[gateway]\nbase_url = "x"\n'
+mv "$CASE/system" "$SYSTEM"
+GREP_OPTIONS=--color=always call round r1 --new
+expect "a gateway, with GREP_OPTIONS in the environment" confirm-rules 3
+rm -r "$SYSTEM"
 rules_case system/requirements.toml '# [gateway]\nmodel_provider = "gateway"\n[model_providers.gateway]\nbase_url = "https://gateway.example.invalid/v1"\n'
 mv "$CASE/system" "$SYSTEM"
 no_question "a model provider with the name gateway"
