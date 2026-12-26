@@ -217,6 +217,7 @@ else
         compacted=no
     fi
 fi
+[ "$TYPE" != explore ] || [ "$binding" = yes ] || not_called "an exploration needs a session started with --binding"
 
 command -v codex > /dev/null 2>&1 || not_called "codex CLI not found on PATH"
 # Codex reads a .env file in its home, and a HOME there would move it to another

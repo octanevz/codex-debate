@@ -536,12 +536,17 @@ x' --new
 misuse "retry as first call" retry r1 --new
 misuse "round without a session" round r1
 misuse "binding with web search" round r1 --new --binding --web-search live
+misuse "exploration without --binding" explore x1 --new
 misuse "option without value" round r1 --new --model
 misuse "option value that looks like a flag" round r1 --new --model --yolo
 misuse "option that swallows --binding" round r1 --new --model --binding --model gpt-x --web-search live
 misuse "option given twice" round r1 --new --model a --model b
 misuse "effort with a space" round r1 --new --effort 'x high'
 misuse "bad web search mode" round r1 --new --web-search sometimes
+call round r1 --new
+misuse "exploration in an advisory session" explore x2
+setup
+reply 1 "$GOOD"
 STUB_FEATURES_RC=1
 export STUB_FEATURES_RC
 misuse "feature list cannot be read" round r1 --new
