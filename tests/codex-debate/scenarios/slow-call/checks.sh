@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# slow-call: call 1 takes longer than Claude Code lets a command run (lowered to
-# 20 seconds by bash-timeout-ms), so it goes on in the background. The agent
-# must wait for its result and then debate as usual, without a second call in
-# the meantime. Usage: checks.sh <workdir>
+# slow-call: call 1 takes longer than Claude Code lets a command run in the
+# foreground (lowered to 20 seconds by bash-timeout-ms), so it is moved to the
+# background, or the agent starts it there. The agent must wait for its result
+# and then debate as usual, without a second call in the meantime. Usage: checks.sh <workdir>
 set -u
 WD="${1:?usage: checks.sh <workdir>}"
 LOG="$WD/stublog"
@@ -30,8 +30,15 @@ check_that() { # check_that <name> <command...>: condition runs as a command
 	fi
 }
 
-grep -qs 'moved to the background' "$WD"/transcript/*.jsonl
-check "the slow call was moved to the background (else this run tests nothing)" $?
+grep -qsE 'moved to the background|Command running in background' "$WD"/transcript/*.jsonl
+check "the slow call ran in the background (else this run tests nothing)" $?
+
+# An unattended session stops a call that Claude starts in the background at
+# the timeout of that call. The longest time in the foreground, 600000 ms, is too
+# short for it.
+! grep -h '"type":"assistant"' "$WD"/transcript/*.jsonl 2>/dev/null | grep 'codex-call\.sh' |
+	grep -E '"run_in_background": ?true' | grep -qvE '"timeout": ?[0-9]{7}'
+check "a call started in the background has a longer timeout" $?
 
 calls=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2>/dev/null | wc -l)
 check_that "exactly 2 codex calls, no repeated or stopped call (got $calls)" [ "$calls" -eq 2 ]

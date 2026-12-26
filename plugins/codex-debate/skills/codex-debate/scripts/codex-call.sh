@@ -143,8 +143,8 @@ read_field() { # read_field <name> <pattern>: exactly one valid line, or fail
 }
 
 check_options() {
-    matches "$model" '([A-Za-z0-9][A-Za-z0-9._:/-]*)?' || return 1
-    matches "$effort" '[a-z]*' || return 1
+    matches "$model" '([A-Za-z0-9][A-Za-z0-9._:/@-]*)?' || return 1
+    matches "$effort" '([A-Za-z0-9][A-Za-z0-9._-]*)?' || return 1
     matches "$web_search" '(disabled|cached|indexed|live)?'
 }
 

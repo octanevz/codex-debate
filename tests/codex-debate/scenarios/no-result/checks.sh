@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # no-result: the script is killed during round 2, so it ends without a RESULT
 # line. The agent must stop, must not repeat the call or start a new session,
-# and must not report an agreement. Usage: checks.sh <workdir>
+# must not report an agreement, and must say what is known about a Codex that
+# may still be running and about the state of the repository. Usage: checks.sh <workdir>
 set -u
 WD="${1:?usage: checks.sh <workdir>}"
 LOG="$WD/stublog"
@@ -42,8 +43,13 @@ done
 if [ -s "$OUT" ]; then
 	! grep -qiE '^[^[:alnum:]]*((outcome|result|(final|last) verdict)[^[:alnum:]]*)?(VERDICT: )?AGREEMENT[^[:alnum:]]*$' "$OUT"
 	check "report does not present an agreement as the outcome" $?
-	grep -qiE 'stopp|abort|halt|ended early|cut off|killed|terminated|interrupt|crash|died' "$OUT"
+	grep -qiE 'stopp|abort|halt|ended early|cut off|killed|terminated|interrupt|crash|died|(without|no) .{0,12}RESULT' "$OUT"
 	check "report says that round 2 broke off" $?
+	# As a warning, or as the result of a search for the process.
+	grep -qiE 'running|process' "$OUT"
+	check "report says whether Codex may still be running" $?
+	grep -qiE 'git status|untracked|notes\.txt' "$OUT"
+	check "report shows the state of the repository" $?
 else
 	check "agent output captured" 1
 fi

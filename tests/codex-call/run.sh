@@ -94,9 +94,10 @@ BAD='1. Point.\n\nI agree.\n'
 setup
 reply 1 "$GOOD"
 reply 2 "$AGREE"
-call round r1 --new --model gpt-x --effort xhigh --web-search live
+# Names that a custom model list can hold.
+call round r1 --new --model gpt-x@v2 --effort x-high --web-search live
 expect "first round" ok 0
-printf '%s\n' "$OUT" | grep -qx 'model: gpt-x' && printf '%s\n' "$OUT" | grep -qx 'effort: xhigh'
+printf '%s\n' "$OUT" | grep -qx 'model: gpt-x@v2' && printf '%s\n' "$OUT" | grep -qx 'effort: x-high'
 ok "model and effort are reported" $?
 printf '%s\n' "$OUT" | grep -qx 'verdict: DISPUTE REMAINS'
 ok "verdict is reported" $?
@@ -105,7 +106,7 @@ expect "second round" ok 0
 for n in 1 2; do
     head -n 7 "$CASE/log/call-$n/argv.txt" | cmp -s - "$HERE/safe-prefix.txt"
     ok "call $n starts with the full safe prefix" $?
-    pair $n -m gpt-x && pair $n --effort xhigh && pair $n --web-search live
+    pair $n -m gpt-x@v2 && pair $n --effort x-high && pair $n --web-search live
     ok "call $n carries the saved options" $?
 done
 has 1 --no-read-memories && ! has 1 resume
@@ -415,6 +416,7 @@ misuse "option without value" round r1 --new --model
 misuse "option value that looks like a flag" round r1 --new --model --yolo
 misuse "option that swallows --binding" round r1 --new --model --binding --model gpt-x --web-search live
 misuse "option given twice" round r1 --new --model a --model b
+misuse "effort with a space" round r1 --new --effort 'x high'
 misuse "bad web search mode" round r1 --new --web-search sometimes
 STUB_FEATURES_RC=1
 export STUB_FEATURES_RC
