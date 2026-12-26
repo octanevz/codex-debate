@@ -112,6 +112,7 @@ if [ -f "$SDIR/bash-timeout-ms" ]; then
     BASH_DEFAULT_TIMEOUT_MS="$(cat "$SDIR/bash-timeout-ms")"
     BASH_MAX_TIMEOUT_MS="$BASH_DEFAULT_TIMEOUT_MS"
     export BASH_DEFAULT_TIMEOUT_MS BASH_MAX_TIMEOUT_MS
+    unset CLAUDE_CODE_DISABLE_BACKGROUND_TASKS # nothing would go on in the background
 fi
 
 # RED skill suppression: --disable-slash-commands empties the session's skill

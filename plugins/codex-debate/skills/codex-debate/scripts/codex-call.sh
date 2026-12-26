@@ -471,6 +471,11 @@ if [ "$NEW" = yes ] && [ "$RULES_CONFIRMED" = no ]; then
         managed_settings
     )"
     if [ -n "$ask" ]; then
+        # Claude Code cuts the middle out of a long output of a failed command.
+        if [ "${#ask}" -gt 8000 ]; then
+            printf '%s\n' "$ask" > "$DIR/settings.txt" || not_called "cannot write $DIR/settings.txt"
+            ask="the list is long: read all of $DIR/settings.txt before you explain it and ask"
+        fi
         printf '%s\n' "$ask"
         finish confirm-rules 3 "the user must decide: 'rule:' and 'permissions:' lines will not apply during the debate; 'system rules:' files stay active and can run commands outside the sandbox; 'managed:' settings can win over the flags of this call"
     fi

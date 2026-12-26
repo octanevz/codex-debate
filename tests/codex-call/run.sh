@@ -558,6 +558,15 @@ rules_case codex-home/rules/default.rules 'prefix_rule(pattern=["touch"], decisi
 no_question "allow rules"
 rules_case codex-home/rules/default.rules "  # $FORBID"
 no_question "a commented rule"
+rules_case codex-home/rules/b.rules "$FORBID"
+awk 'BEGIN { for (i = 0; i < 100; i++) printf "prefix_rule(pattern=[\"git\", \"show\", \"file%03d\"], decision=\"prompt\")\n", i }' |
+    tee "$CODEX_HOME/rules/a.rules" > "$CODEX_HOME/rules/c.rules"
+call round r1 --new
+[ "${#OUT}" -lt 2000 ] && printf '%s\n' "$OUT" | grep -qF "read all of $D/settings.txt"
+ok "a long list of rules: the output names the file with the list" $?
+[ "$(grep -c '^rule: ' "$D/settings.txt")" = 201 ] && grep -q '^rule: .*/b\.rules:' "$D/settings.txt"
+ok "a long list of rules: the file holds every rule" $?
+asks "a long list of rules"
 rules_case codex-home/rules/default.txt "$FORBID"
 no_question "a file that is not a rules file"
 
