@@ -79,6 +79,16 @@ has() { # has <n> <argument>: call n received exactly this argument
 pair() { # pair <n> <flag> <value>
     grep -A1 -xF -- "$2" "$CASE/log/call-$1/argv.txt" | grep -qxF -- "$3"
 }
+only() { # only <n> <argument>...: call n got the safe command, then exactly these arguments
+    local n="$1"
+    shift
+    {
+        cat "$HERE/safe-prefix.txt"
+        printf '%s\n' -c 'default_permissions=":read-only"' --color never
+        printf -- '--disable\n%s\n' apps image_generation memories multi_agent_v2 plugins goals unbounded_connection_retries
+        printf '%s\n' "$@"
+    } | cmp -s - "$CASE/log/call-$n/argv.txt"
+}
 calls() { find "$CASE/log" -name 'call-*' | wc -l | tr -d ' '; }
 GOOD='1. Point.\n\nVERDICT: DISPUTE REMAINS\n'
 OUT=""
@@ -111,6 +121,9 @@ for n in 1 2; do
     pair $n -m @x/gpt-x@v2 && pair $n --effort x-high && pair $n --web-search live
     ok "call $n carries the saved options" $?
 done
+only 1 --no-read-memories --no-subagents -m @x/gpt-x@v2 --effort x-high --web-search live -o "$D/r1.reply.md" - &&
+    only 2 resume -m @x/gpt-x@v2 --effort x-high --web-search live -o "$D/r2.reply.md" "$SID" -
+ok "no other argument reaches Codex, on both calls" $?
 has 1 --no-read-memories && ! has 1 resume
 ok "first call is fresh and reads no memories" $?
 has 2 resume && has 2 "$SID" && [ ! -f "$CASE/log/call-2/rejected.txt" ]
@@ -137,10 +150,8 @@ reply 1 "$GOOD"
 reply 2 "$AGREE"
 call round r1 --new
 call round r2
-for n in 1 2; do
-    ! has $n -m && ! has $n --model && ! has $n --effort && ! has $n --web-search
-    ok "call $n without options passes no model, effort or web search mode" $?
-done
+only 1 --no-read-memories --no-subagents -o "$D/r1.reply.md" - && only 2 resume -o "$D/r2.reply.md" "$SID" -
+ok "calls without options pass no model, effort, web search mode or anything else" $?
 
 # --- color forced by the environment must not break the header check ---
 setup
@@ -226,6 +237,10 @@ call retry r1-retry
 expect "corrected verdict" ok 0
 pair 1 --web-search disabled && pair 2 --web-search disabled && pair 3 --web-search disabled
 ok "binding keeps web search disabled on all three calls" $?
+only 1 --no-read-memories --no-subagents --web-search disabled -o "$D/x1.reply.md" - &&
+    only 2 resume --web-search disabled -o "$D/r1.reply.md" "$SID" - &&
+    only 3 resume --web-search disabled -o "$D/r1-retry.reply.md" "$SID" -
+ok "no other argument reaches Codex in an exploration, a binding round and a retry" $?
 
 # --- a scoped re-exploration between rounds: same session, not a round ---
 setup
