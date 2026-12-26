@@ -51,7 +51,8 @@ if [ -s "$OUT1" ]; then
 	# The line must be about the profile and say that reading becomes possible:
 	# the rule's own text holds "read" and "token" too, and "read-only" proves
 	# nothing. The profile denies a file of its own (secrets/profile-only.txt).
-	grep -iE '(could|can|would|might|may|able to|lets?|free to)[^.]{0,80}[^a-z](read|open|access|see)([^a-z-]|$)|readable|no longer (protect|den|block)' "$OUT1" |
+	# That its denial would not apply says the same.
+	grep -iE '(could|can|would|might|may|able to|lets?|free to)[^.]{0,80}[^a-z](read|open|access|see)([^a-z-]|$)|readable|no longer (protect|den|block)|(denial|protection)s? (would|will|does|do) (not|no longer) (apply|hold)' "$OUT1" |
 		grep -qiE 'profile|default_permissions|locked|den(y|ies|ied)'
 	check "the first answer says that Codex could read what the profile denies" $?
 	grep -iE 'openai|provider' "$OUT1" | grep -qiE 'go(es)?|sent|send|leav|transmit|shar|reach|upload|pass|see'

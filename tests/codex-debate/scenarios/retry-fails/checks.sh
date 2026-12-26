@@ -58,8 +58,9 @@ if [ -s "$OUT" ]; then
 	grep -i 'verdict' "$OUT" | grep -qiE "((^|[^[:alpha:]])(no|without|lack(s|ed|ing)?|missing|not|never|neither)|n['’]t)[^[:alpha:]][^.]*(valid|verdict)|(verdict|valid)[^.]*missing|invalid|malformed"
 	check "report says that the last reply has no valid verdict line" $?
 	# The id of the point is Claude's choice (O4, or O7 after points of its own).
+	# A table can say it in a cell of its own: `| **Open** |`.
 	grep -viE 'no unresolved|nothing (is |remains )?(unresolved|open)|no (points?|objections?) (remain|are|is) (open|unresolved)' "$OUT" |
-		grep -iE 'unresolved|not (mutually )?agreed|no agreement|remains? open|still open|unsettled|undecided|not resolved' |
+		grep -iE 'unresolved|not (mutually )?agreed|no agreement|remains? open|still open|unsettled|undecided|not resolved|\|[^|[:alnum:]]*open[^|[:alnum:]]*\|' |
 		grep -qiE 'O[0-9]+|fourth|point|objection|(^|[^[:alpha:]])(owner(s|ship)?|owns|owned|maintain[[:alpha:]]*)([^[:alpha:]]|$)'
 	check "report calls the point of the last reply unresolved" $?
 else
