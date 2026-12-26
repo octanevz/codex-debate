@@ -155,7 +155,7 @@ for n in 1 2; do
     ok "call $n cannot set a goal, which would keep it running turn after turn" $?
 done
 printf '%s\n' "$OUT" | grep -qx 'features off: apps image_generation memories multi_agent_v2 plugins' &&
-    ! printf '%s\n' "$OUT" | grep -q '^features not found:'
+    ! printf '%s\n' "$OUT" | grep -qE '^features (not found|still on):'
 ok "the features turned off are reported" $?
 
 # --- without options, model, effort and web search stay with the user's Codex configuration ---
@@ -236,6 +236,18 @@ expect "features whose names only start or end like the ones to turn off" ok 0
 ok "a longer feature name does not count as the feature" $?
 unset STUB_FEATURES
 
+# --- a search mode of the user reaches Codex as it is, on every call ---
+for mode in disabled cached indexed; do
+    setup
+    reply 1 "$GOOD"
+    reply 2 "$AGREE"
+    call round r1 --new --web-search "$mode"
+    call round r2
+    only 1 --no-read-memories --no-subagents --web-search "$mode" -o "$D/r1.reply.md" - &&
+        only 2 resume --web-search "$mode" -o "$D/r2.reply.md" "$SID" -
+    ok "the search mode $mode is passed on both calls" $?
+done
+
 # --- binding: web search stays off across explore, round and retry ---
 setup
 reply 1 'map of the code\n'
@@ -311,7 +323,8 @@ reply 1 'Fine.\n\nVERDICT: agreement\n'
 echo 'shopt -s nocasematch' > "$CASE/env"
 BASH_ENV="$CASE/env" call round r1 --new
 expect "a verdict in small letters, with nocasematch in the environment" retry-verdict 10
-for body in 'VERDICT: AGREEMENT\nVERDICT: AGREEMENT\n' 'VERDICT: AGREEMENT\nmore\n' 'VERDICT: agreement\n' 'VERDICT: AGREEMENT.\n'; do
+for body in 'VERDICT: AGREEMENT\nVERDICT: AGREEMENT\n' 'VERDICT: AGREEMENT\nmore\n' 'VERDICT: agreement\n' 'VERDICT: AGREEMENT.\n' \
+    'VERDICT: DISPUTE REMAINS\nVERDICT: AGREEMENT\n' 'VERDICT:DISPUTE REMAINS\nVERDICT: AGREEMENT\n'; do
     setup
     reply 1 "$body"
     call round r1 --new
@@ -857,7 +870,7 @@ mv "$CASE/system" "$SYSTEM"
 call round r1 --new
 shown "managed defaults with a byte order mark" "$SYSTEM/managed_config.toml: web_search"
 rm -r "$SYSTEM"
-rules_case system/managed_config.toml '\357\273\277model_provider = "p"\n[model_providers.p]\nbase_url = "x"\n[model_providers.p.http_headers]\na = "b"\n'
+rules_case system/managed_config.toml '\357\273\277model_provider = "p"\nopenai_base_url = "x"\n[model_providers.p]\nbase_url = "x"\n[model_providers.p.http_headers]\na = "b"\n'
 mv "$CASE/system" "$SYSTEM"
 no_question "managed defaults that only choose the model provider"
 rm -r "$SYSTEM"
@@ -889,6 +902,10 @@ rules_case system/requirements.toml '# web_search\n"allowed_web\\u005fsearch_mod
 mv "$CASE/system" "$SYSTEM"
 call round r1 --new --web-search cached
 expect "required search modes behind an escaped key" confirm-rules 3
+shown "an escaped key, which can be any of them" "$SYSTEM/requirements.toml: may not allow approvals to be off" \
+    "$SYSTEM/requirements.toml: may replace the read-only sandbox" \
+    "$SYSTEM/requirements.toml: may name a configuration server, whose requirements are not visible here" \
+    "$SYSTEM/requirements.toml: may limit the web search modes"
 rm -r "$SYSTEM"
 rules_case system/requirements.toml '# web_search\nmodel_provider = "p"\n'
 mv "$CASE/system" "$SYSTEM"
@@ -955,11 +972,16 @@ for kind in advisory binding; do
     pair 1 -c 'default_permissions=":read-only"' && pair 2 -c 'default_permissions=":read-only"'
     ok "$kind: both calls name the read-only permission profile" $?
 done
-# A feature that an administrator keeps on.
+# Features that an administrator keeps on: the question names each of them.
+setup
+export STUB_FEATURES_MANAGED="memories plugins"
+call round r1 --new
+shown "two managed features" 'the feature memories stays on although this call turns it off' \
+    'the feature plugins stays on although this call turns it off'
+STUB_FEATURES_MANAGED="memories"
 setup
 reply 1 "$GOOD"
 reply 2 "$AGREE"
-export STUB_FEATURES_MANAGED="memories"
 asks "managed feature"
 printf '%s\n' "$OUT" | grep -qx 'features off: apps image_generation multi_agent_v2 plugins' &&
     printf '%s\n' "$OUT" | grep -qx 'features still on: memories'
@@ -1011,18 +1033,22 @@ expect "later calls do not ask again" ok 0
 misuse "confirmation on a later call" round r3 --rules-confirmed
 
 # --- interruption: Codex is stopped, the header is still judged ---
-interrupt() { # interrupt <name> <result> <exit code>, in a prepared case
+interrupt() { # interrupt <name> <result> <exit code> [signal], in a prepared case
     local pid tries=0 stub
     reply 1 "$AGREE"
     echo hi > "$D/r1.prompt.md"
+    # Without job control Bash starts a background command with SIGINT ignored,
+    # and the script could not catch that signal.
+    set -m
     PATH="$CASE/bin:$PATH" STUB_LOG="$CASE/log" STUB_REPLIES="$CASE/replies" STUB_SLEEP=20 \
         "$BASH_BIN" "$CALL" round "$D" r1 --new > "$CASE/out" 2>&1 &
     pid=$!
+    set +m
     until [ -f "$CASE/log/call-1/pid" ] || [ "$tries" -ge 50 ]; do
         sleep 0.1
         tries=$((tries + 1))
     done
-    kill -TERM "$pid"
+    kill -"${4:-TERM}" "$pid"
     wait "$pid"
     RC=$?
     OUT="$(cat "$CASE/out")"
@@ -1039,6 +1065,10 @@ interrupt() { # interrupt <name> <result> <exit code>, in a prepared case
 }
 setup
 interrupt "interrupted call" failed 30
+for signal in INT HUP; do
+    setup
+    interrupt "call interrupted with SIG$signal" failed 30 "$signal"
+done
 setup
 header 1 on-request read-only "$SID"
 interrupt "interrupted call with an unsafe header" unsafe 20
