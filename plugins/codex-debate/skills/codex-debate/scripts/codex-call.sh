@@ -346,13 +346,9 @@ permission_profiles() {
         fi
         [ -n "$found" ] || continue
         while IFS= read -r line; do
-            matches "$line" '[0-9]+:[[:space:]]*#.*' && continue
-            # The rest of a line with an escaped key can hold anything.
-            case "$line" in
-                *default_permissions*) ;;
-                *) line="${line%%:*}: a key with an escape" ;;
-            esac
-            printf 'permissions: %s:%s\n' "$file" "$line"
+            # Only the place: a configuration file can hold credentials.
+            matches "$line" '[0-9]+:[[:space:]]*#.*' ||
+                printf 'permissions: %s:%s: may set a permission profile\n' "$file" "${line%%:*}"
         done <<< "$found"
     done
 }
@@ -386,6 +382,7 @@ managed_names() { # managed_names <file>: what the file sets, one name per line
             gsub(/["\047]/, "", s)
             return s
         }
+        NR == 1 { sub(/^\357\273\277/, "") } # a byte order mark
         /^[[:space:]]*(#|$)/ { next }
         /^[[:space:]]*\[/ {
             s = $0

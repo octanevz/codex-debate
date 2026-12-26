@@ -544,7 +544,7 @@ no_question "a file that is not a rules file"
 PROFILE='default_permissions = "locked"\n'
 rules_case codex-home/config.toml "model = \"x\"\n  $PROFILE"
 call round r1 --new
-printf '%s\n' "$OUT" | grep -qxF "permissions: $CASE/codex-home/config.toml:2:  default_permissions = \"locked\""
+printf '%s\n' "$OUT" | grep -qxF "permissions: $CASE/codex-home/config.toml:2: may set a permission profile"
 ok "the profile line is shown with file and line" $?
 printf '%s\n' "$OUT" | grep -q "^reason: the user must decide: 'rule:' and 'permissions:' lines will not apply"
 ok "the reason says what the lines mean" $?
@@ -563,10 +563,11 @@ rules_case codex-home/config.toml '"default\\x5fpermissions" = "locked"\n'
 asks "permission profile with a short escape in the quoted key"
 rules_case codex-home/config.toml '"default\\U0000005fpermissions" = "locked"\n'
 asks "permission profile with a long escape in the quoted key"
-rules_case codex-home/config.toml 'http_headers = { "x\\u002dkey" = "SECRET" }\n'
+rules_case codex-home/config.toml 'http_headers = { "x\\u002dkey" = "SECRET" } # default_permissions\nx = { "\\u002d" = "SECRET" }\n'
 call round r1 --new
-printf '%s\n' "$OUT" | grep -qxF "permissions: $CODEX_HOME/config.toml:1: a key with an escape" && ! printf '%s\n' "$OUT" | grep -q SECRET
-ok "of a line with an escaped key only the number is shown" $?
+printf '%s\n' "$OUT" | grep -qxF "permissions: $CODEX_HOME/config.toml:1: may set a permission profile" &&
+    printf '%s\n' "$OUT" | grep -qxF "permissions: $CODEX_HOME/config.toml:2: may set a permission profile" && ! printf '%s\n' "$OUT" | grep -q SECRET
+ok "of a line in a configuration file only the number is shown" $?
 rules_case codex-home/config.toml 'note = "a\\u0041 value, not a key"\n'
 no_question "an escape in a value asks nothing"
 # A line break in a folder name: the list of folders cannot carry it.
@@ -643,7 +644,12 @@ if [ "$(id -u)" -ne 0 ]; then
     shown "unreadable managed defaults" "$SYSTEM/managed_config.toml: cannot be read"
 fi
 rm -rf "$SYSTEM"
-rules_case system/managed_config.toml 'model_provider = "p"\n[model_providers.p]\nbase_url = "x"\n[model_providers.p.http_headers]\na = "b"\n'
+rules_case system/managed_config.toml '\357\273\277web_search = "live"\n'
+mv "$CASE/system" "$SYSTEM"
+call round r1 --new
+shown "managed defaults with a byte order mark" "$SYSTEM/managed_config.toml: web_search"
+rm -r "$SYSTEM"
+rules_case system/managed_config.toml '\357\273\277model_provider = "p"\n[model_providers.p]\nbase_url = "x"\n[model_providers.p.http_headers]\na = "b"\n'
 mv "$CASE/system" "$SYSTEM"
 no_question "managed defaults that only choose the model provider"
 rm -r "$SYSTEM"

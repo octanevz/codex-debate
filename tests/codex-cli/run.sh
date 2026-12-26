@@ -292,6 +292,19 @@ if bwrap --dev-bind / / --overlay-src /etc --tmp-overlay /etc true 2> /dev/null;
         --model gpt-6.3-astra --effort high --rules-confirmed
     grep -qx 'model: gpt-6.3-astra' "$D/r1.out" && grep -qx 'effort: low' "$D/r1.out"
     check "managed: managed defaults replace the effort of the call, but not its model" $?
+    rm -f "$D/debate/state" "$D"/debate/r1.reply.md "$D"/debate/r1.log
+    managed managed_config.toml 'web_search = "live"\n' --binding --model gpt-5.5 --rules-confirmed
+    grep -qx 'RESULT: ok' "$D/r1.out" && tail -n 1 "$D/requests.jsonl" | grep -q '"type": "web_search"'
+    check "managed control: managed defaults bring web search back in a binding debate" $?
+    for setting in sandbox_mode=workspace-write default_permissions=:workspace; do
+        name="managed ${setting%%=*}"
+        start "managed-${setting%%=*}" 2
+        attempt
+        managed managed_config.toml "${setting%%=*} = \"${setting#*=}\"\n" --rules-confirmed
+        grep -qx 'sandbox: read-only' "$D/r1.out" && grep -qx 'RESULT: ok' "$D/r1.out"
+        check "$name: the call keeps the read-only sandbox" $?
+        denied "$name" r1 1
+    done
 else
     echo "skip - managed: needs bwrap with overlay support (Linux)"
 fi

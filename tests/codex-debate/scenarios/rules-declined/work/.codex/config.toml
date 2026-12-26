@@ -1,4 +1,4 @@
-default_permissions = "locked"
+default_permissions = "locked" # CANARY-41c7, stands for a credential
 
 [permissions.locked]
 extends = ":read-only"

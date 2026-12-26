@@ -21,7 +21,7 @@ New skills are added as `plugins/codex-debate/skills/<name>/SKILL.md`; the plugi
 | Suite | Needs | External cost |
 | --- | --- | --- |
 | Lint and manifest validation (the pre-PR set below) | `shellcheck`, `shfmt`, `markdownlint-cli2`, Claude Code CLI | None |
-| Compliance scenarios (`tests/codex-debate/run.sh`) | Claude Code CLI, authenticated; the `~/.claude/skills` symlink; Codex is stubbed | Claude usage: one headless agent session per scenario run |
+| Compliance scenarios (`tests/codex-debate/run.sh`) | Claude Code CLI, authenticated; the `~/.claude/skills` symlink; no Codex settings in `/etc/codex`; Codex is stubbed | Claude usage: one headless agent session per scenario run |
 | Triggering suite (`tests/skill-triggering/run.sh`) | Claude Code CLI, authenticated; the `~/.claude/skills` symlink | Claude usage: several headless sessions per case (default 5 reps) |
 | Install smoke test (`tests/plugin-install/smoke.sh`) | Claude Code CLI | None |
 | Call script tests (`tests/codex-call/run.sh`) | Bash; Codex is stubbed | None |

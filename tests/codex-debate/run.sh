@@ -45,6 +45,14 @@ if [ "$RED" = 0 ] && [ "$have" != "$want" ]; then
     echo "the skill under test is '${have:-not installed}', not '$want'; see CONTRIBUTING.md, Development setup" >&2
     exit 2
 fi
+# The script also reads the system configuration of this computer, and asks
+# about what it finds there. A scenario would then stop before its first call.
+for file in /etc/codex/*.toml /etc/codex/rules/*.rules; do
+    if [ "$RED" = 0 ] && [ -s "$file" ]; then
+        echo "$file can change the outcome of a scenario; run it on a computer without it" >&2
+        exit 2
+    fi
+done
 
 # Not below $HOME: the skill searches parent folders for Codex rules. Claude
 # Code names the transcript folder after the real path, so links are resolved.
