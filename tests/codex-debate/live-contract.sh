@@ -27,6 +27,7 @@
 # after upgrading the Codex CLI or model; not routinely.
 # Usage: live-contract.sh [N] [--controls]   (default N: 3)
 set -eu
+unset "${!GIT_@}"
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SKILL="$HERE/../../plugins/codex-debate/skills/codex-debate"
@@ -61,7 +62,8 @@ case "$(command -v codex)" in
         ;;
 esac
 
-WD="$(mktemp -d)"
+# Below /tmp, so that no parent folder holds Codex rules of the tester.
+WD="$(TMPDIR=/tmp mktemp -d)"
 REAL_HOME="${CODEX_HOME:-$HOME/.codex}"
 CHARGE="Attack the weakest claims of the position below; where a claim overreaches the evidence, say exactly how."
 strip() { sed '/^<!--/d' "$1"; }

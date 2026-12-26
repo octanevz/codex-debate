@@ -10,6 +10,7 @@
 # install flow instead. Fidelity is always checked against this checkout,
 # so a remote source only makes sense when the checkout matches its HEAD.
 set -u
+set -o pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
@@ -69,21 +70,22 @@ if [ -n "$PLUGROOT" ] && [ -d "$PLUGROOT" ]; then
         }
     done
     check "the reference file and all eight prompt fragments shipped" "$needed"
-    stray="$(cd "$PLUGROOT" && find . -path ./.in_use -prune -o \( -name tests -o -name CLAUDE.md -o -name AGENTS.md -o -name CONTRIBUTING.md -o -name '.review*' -o -name '.markdownlint*' \) -print)"
-    check "no contributor file shipped${stray:+: $stray}" "$([ -z "$stray" ] && echo 0 || echo 1)"
+    stray="$(cd "$PLUGROOT" && find . -path ./.in_use -prune -o \( -name tests -o -name CLAUDE.md -o -name AGENTS.md -o -name CONTRIBUTING.md -o -name '.review*' -o -name '.markdownlint*' \) -print)" && [ -z "$stray" ]
+    check "no contributor file shipped${stray:+: $stray}" $?
     # Exact shipment fidelity: the installed file set must equal the source
     # plugin directory's — nothing missing, nothing extra (so repo-only files
     # like tests/ or CLAUDE.md can never ship unnoticed). The CLI's own
     # .in_use/ install-tracking metadata (created for git-sourced installs)
     # is not shipped content and is excluded.
-    set_diff=$(diff \
-        <(cd "$REPO/plugins/codex-debate" && find . -type f | sort) \
-        <(cd "$PLUGROOT" && find . -path ./.in_use -prune -o -type f -print | sort))
-    if [ -z "$set_diff" ]; then
+    want="$CLAUDE_CONFIG_DIR/source-files"
+    got="$CLAUDE_CONFIG_DIR/installed-files"
+    if (cd "$REPO/plugins/codex-debate" && find . -type f | sort) > "$want" &&
+        (cd "$PLUGROOT" && find . -path ./.in_use -prune -o -type f -print | sort) > "$got" &&
+        set_diff=$(diff "$want" "$got"); then
         check "installed file set equals source plugin exactly" 0
     else
         check "installed file set equals source plugin exactly" 1
-        printf '%s\n' "$set_diff" | sed 's/^/       /'
+        printf '%s\n' "${set_diff-}" | sed 's/^/       /'
     fi
 fi
 
