@@ -1238,6 +1238,8 @@ if command -v git > /dev/null; then # not in the images of the containers
     same_patch "diff.relative in a subfolder" dir diff.relative true
     same_patch "an external diff program" . diff.external echo
     same_patch "diff.ignoreSubmodules" . diff.ignoreSubmodules all
+    # With this one, Git also runs the diff program that a submodule names.
+    same_patch "diff.submodule" . diff.submodule diff
     echo '*.cfg diff=upper' > .git/info/attributes
     same_patch "a text conversion" . diff.upper.textconv 'tr a-z A-Z <'
     git replace "$TIP:data.cfg" "$BASE:data.cfg"
