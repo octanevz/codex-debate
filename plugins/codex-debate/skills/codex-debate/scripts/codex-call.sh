@@ -302,7 +302,7 @@ codex_folders() {
 # This is help for the user, not a parser: a decision that is computed (such as
 # "for" + "bidden") is not found. What cannot be read is listed as well.
 restrictive_rules() {
-    local folder file line found
+    local folder file line found rc
     codex_folders | while IFS= read -r folder; do
         folder="$folder/rules"
         [ -d "$folder" ] || continue
@@ -314,7 +314,10 @@ restrictive_rules() {
             # Codex skips symlinked rule files.
             if [ ! -f "$file" ] || [ -L "$file" ]; then continue; fi
             found="$(grep -nE "[\"'](forbidden|prompt|prompt[-_]user|deny)[\"']" "$file" 2> /dev/null)"
-            if [ $? -gt 1 ]; then # 1 means no match, more means an error
+            rc=$?
+            # 1 means no match, more means an error. For a match in a file with
+            # a NUL byte, which Codex still loads, GNU grep prints nothing.
+            if [ "$rc" -gt 1 ] || { [ "$rc" -eq 0 ] && [ -z "$found" ]; }; then
                 echo "rule: $file: cannot be read"
                 continue
             fi
@@ -407,19 +410,25 @@ managed_settings() {
             printf 'managed: %s: %s\n' "$file" "$name"
         done <<< "$names"
     fi
-    # Requirements that do not allow the requested mode make Codex take another
-    # one, maybe live search. `disabled` is always allowed.
+    # Requirements that do not allow what this call asks for make Codex take
+    # something else: another approval policy, with which the call then runs
+    # before the header check can report it, or another web search mode, maybe
+    # live search. `disabled` is always allowed.
     file="$SYSTEM_CODEX/requirements.toml"
+    exists "$file" || return 0
+    names="$(grep -E "allowed_approval_policies|web_search|$ESCAPED_KEY" "$file" 2> /dev/null)"
+    if [ $? -gt 1 ]; then
+        printf 'managed: %s: cannot be read\n' "$file"
+        return 0
+    fi
+    names="$(printf '%s\n' "$names" | grep -vE '^[[:space:]]*(#|$)')"
+    ! printf '%s\n' "$names" | grep -qE "allowed_approval_policies|$ESCAPED_KEY" ||
+        printf 'managed: %s: may not allow approvals to be off\n' "$file"
     case "$web_search" in
         '' | disabled) return 0 ;;
     esac
-    exists "$file" || return 0
-    names="$(grep -E "web_search|$ESCAPED_KEY" "$file" 2> /dev/null)"
-    if [ $? -gt 1 ]; then
-        printf 'managed: %s: cannot be read\n' "$file"
-    elif printf '%s\n' "$names" | grep -qvE '^[[:space:]]*(#|$)'; then
+    ! printf '%s\n' "$names" | grep -qE "web_search|$ESCAPED_KEY" ||
         printf 'managed: %s: may limit the web search modes\n' "$file"
-    fi
 }
 if [ "$NEW" = yes ] && [ "$RULES_CONFIRMED" = no ]; then
     ask="$(

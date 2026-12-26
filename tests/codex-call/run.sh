@@ -465,6 +465,8 @@ no_question() { # no_question <name>
     expect "$1" ok 0
 }
 FORBID='prefix_rule(pattern=["cat", ".env"], decision="forbidden")\n'
+rules_case codex-home/rules/default.rules "# a NUL byte: \\0000\n$FORBID"
+asks "a rules file with a NUL byte, which GNU grep takes for binary"
 rules_case codex-home/rules/default.rules "$FORBID"
 call round r1 --new
 printf '%s\n' "$OUT" | grep -qxF "rule: $CASE/codex-home/rules/default.rules:1:$(printf '%b' "$FORBID")"
@@ -686,6 +688,12 @@ rules_case system/requirements.toml '# web_search\nmodel_provider = "p"\n'
 mv "$CASE/system" "$SYSTEM"
 call round r1 --new --web-search cached
 expect "requirements that say nothing about web search" ok 0
+rm -r "$SYSTEM"
+rules_case system/requirements.toml '# allowed_approval_policies\nallowed_approval_policies = ["on-request"]\n'
+mv "$CASE/system" "$SYSTEM"
+call round r1 --new --binding
+expect "required approval policies" confirm-rules 3
+shown "required approval policies" "$SYSTEM/requirements.toml: may not allow approvals to be off"
 rm -r "$SYSTEM"
 # A feature that an administrator keeps on.
 setup

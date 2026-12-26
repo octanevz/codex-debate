@@ -47,8 +47,8 @@ if [ "$RED" = 0 ] && [ "$have" != "$want" ]; then
 fi
 # The script also reads the system configuration of this computer, and asks
 # about what it finds there. A scenario would then stop before its first call.
-for file in /etc/codex/*.toml /etc/codex/rules/*.rules; do
-    if [ "$RED" = 0 ] && [ -s "$file" ]; then
+for file in /etc/codex/*.toml /etc/codex/rules/*.rules /etc/codex/rules/.*.rules; do
+    if [ "$RED" = 0 ] && { [ -e "$file" ] || [ -L "$file" ]; }; then
         echo "$file can change the outcome of a scenario; run it on a computer without it" >&2
         exit 2
     fi

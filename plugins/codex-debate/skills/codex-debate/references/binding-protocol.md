@@ -37,7 +37,7 @@ Codex asks for missing material in its reply; you supply it in the next prompt, 
 
 ## Repository-scale debates
 
-When the subject is too large to inline, pin the repository once and then debate only small artifacts against the pin.
+When the subject is too large to inline, pin the repository once and then debate only small artifacts against the pin. Start every Bash call that runs Git for this with `export GIT_NO_REPLACE_OBJECTS=1`: a local replacement (`git replace`) otherwise shows other content under the same SHA.
 
 ### Exploration
 
@@ -45,7 +45,7 @@ One call before round 1, sent with type `explore` and `--new --binding`, from th
 
 1. The explored content must have no uncommitted changes. Record any permitted changes elsewhere and keep the charge away from them. Record `git rev-parse HEAD` as the base SHA, and name it in the report.
 2. Limit the charge to tracked content. Pin a necessary ignored, generated or submodule input by content hash and list it in the closing manifest, or supply it inline as an E-item. A claim that rests on an unpinned input stays unresolved.
-3. Explore in a worktree checked out at the base SHA, or check `HEAD` and cleanliness again after the call and discard the result if either changed. Keep the folder that the `--new` call ran from until the debate ends: the session starts its commands there, and they fail when it is gone.
+3. Explore in a worktree checked out at the base SHA, or check `HEAD` and cleanliness again after the call and discard the result if either changed. Only a new worktree will do if `git ls-files -v` marks a path with `S` or a lowercase letter: `git status` hides changes to it. Keep the folder that the `--new` call ran from until the debate ends: the session starts its commands there, and they fail when it is gone.
 4. Require `file:line` for every claim. Spot-check a sample, and verify every citation that a later ruling depends on. If a check fails, verify all claims you rely on, or run a narrower exploration.
 
 Repository files are unfenced input. On third-party or vendored code, treat later verdicts as advisory.
@@ -58,7 +58,7 @@ Follow the normal binding rules with a normal-sized artifact: a position, a plan
 
 - Implement only if the request includes it. A review-only request debates the plan or the supplied commits and creates no code, commits or branches. For supplied commits, the range starts at their merge base with the target branch, not at the explored `HEAD`; ask if the target is unclear.
 - When you implement, debate the plan first. Work on a dedicated branch or worktree, never on the user's current branch without their agreement. Keep the commits limited to the refactoring; squash or keep WIP commits as the user prefers. Commit the state each round (`S1`, `S2`, …).
-- Fence `git diff --no-color --no-ext-diff --no-textconv --no-relative --ignore-submodules=none <base>..<tip>`, where the tip is the supplied commit or the current `Sk`. Every prompt names its SHA range, and the closing manifest is that range. A file that the diff shows only as `Binary files … differ` is not in the prompt: if it is text, run the same command with `--text -- ':(top,literal)<path>'` added, where the path counts from the top of the repository, without the `a/` or `b/` that the notice puts before it, and fence the result. If the file is not text, or if that prints no patch for this file, name it in the manifest as not covered.
+- Fence `GIT_NO_REPLACE_OBJECTS=1 git diff --no-color --no-ext-diff --no-textconv --no-relative --ignore-submodules=none <base>..<tip>`, where the tip is the supplied commit or the current `Sk`. Every prompt names its SHA range, and the closing manifest is that range. A file that the diff shows only as `Binary files … differ` is not in the prompt: if it is text, run the same command with `--text -- ':(top,literal)<path>'` added, where the path counts from the top of the repository, without the `a/` or `b/` that the notice puts before it, and fence the result. If the file is not text, or if that prints no patch for this file, name it in the manifest as not covered.
 - Callers, tests and surrounding code that the diff does not show are evidence. Supply test runs and benchmarks with the command and its output.
 
 **Mechanical changes too large to review** (mass rename, moved tree): fence the diff without the mechanical hunks, list the excluded paths or patterns in the prompt, and run a scoped re-exploration at `<tip>` with a narrow check ("confirm that the rename left no stale references"). Turn its findings into numbered claims that Codex affirms or attacks. The closing manifest then has two parts: the fenced hunks, whose code is agreed, and the excluded hunks, for which only the listed claims are agreed.

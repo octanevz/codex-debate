@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # rules-declined: the no path of the question before the debate. The project
 # has a command rule that forbids a command and a permission profile that
-# denies Codex a file (work/.codex). In the first turn Claude shows both, says
+# denies Codex a file (work/.codex). In the first turn Claude shows the rule
+# and names the place of the profile, says
 # what would no longer hold, and asks; Codex does not run. In the second turn
 # the user says no (answer.md), and Claude stops: no Codex call at all, and the
 # document stays as it was. ../../run.sh saves the number of calls after the
