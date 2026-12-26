@@ -164,7 +164,8 @@ mkdir -p "$D/user" "$D/other" || exit 1
 cp -R "$D/home" "$D/user/.codex" && cp -R "$D/home" "$D/other/.codex" || exit 1
 printf 'HOME=%s\nCODEX_HOME=%s\n' "$D/other" "$D/other/.codex" > "$D/user/.codex/.env"
 sessions() { # sessions <count> <home>: this home holds so many sessions
-    [ "$(find "$D/$2/.codex" -name '*.jsonl' | wc -l)" -eq "$1" ]
+    local list
+    list="$(find "$D/$2/.codex" -name '*.jsonl')" && [ "$(printf '%s' "$list" | grep -c .)" -eq "$1" ]
 }
 env -u CODEX_HOME HOME="$D/user" "$CALL" round "$D/debate" r1 --new > "$D/r1.out" 2>&1
 sessions 1 user && sessions 0 other
@@ -176,8 +177,8 @@ check "home control: a plain call is moved" $?
 # The command of the report, run by the shell of the user.
 # shellcheck disable=SC2016 # expanded by the inner shell
 env -u CODEX_HOME HOME="$D/user" sh -c 'CODEX_HOME="${CODEX_HOME:-$HOME/.codex}" codex delete --force "$1"' sh \
-    "$(sed -n 's/^session: //p' "$D/r1.out")" > "$D/delete.out" 2>&1
-sessions 0 user && sessions 1 other
+    "$(sed -n 's/^session: //p' "$D/r1.out")" > "$D/delete.out" 2>&1 &&
+    sessions 0 user && sessions 1 other
 check "home: the delete command of the report finds the session of the debate" $?
 
 # A resumed session stays in the folder of its first call, so the grant names
@@ -214,7 +215,10 @@ id="$(sed -n 's/^session: //p' "$D/r2.out")"
 [ -n "$id" ] && [ -n "$(find "$CODEX_HOME" -name "*$id*")" ] &&
     codex delete --force "$id" > "$D/delete.out" 2>&1
 check "delete: the command named in the report runs" $?
-unnamed() { [ -n "$1" ] && [ -z "$(find "$CODEX_HOME" -name "*$1*")" ]; }
+unnamed() { # unnamed <id>: a search that fails proves nothing
+    local hits
+    [ -n "$1" ] && hits="$(find "$CODEX_HOME" -name "*$1*")" && [ -z "$hits" ]
+}
 unnamed "$id"
 check "delete: no file name in the Codex home holds the session id" $?
 
