@@ -248,6 +248,21 @@ for mode in disabled cached indexed; do
     ok "the search mode $mode is passed on both calls" $?
 done
 
+# --- a model or an effort alone reaches Codex as well, on every call ---
+while read -r option flag value; do
+    setup
+    reply 1 "$GOOD"
+    reply 2 "$AGREE"
+    call round r1 --new "$option" "$value"
+    call round r2
+    only 1 --no-read-memories --no-subagents "$flag" "$value" -o "$D/r1.reply.md" - &&
+        only 2 resume "$flag" "$value" -o "$D/r2.reply.md" "$SID" -
+    ok "$option alone is passed on both calls" $?
+done << 'EOF'
+--model -m gpt-5.5
+--effort --effort high
+EOF
+
 # --- binding: web search stays off across explore, round and retry ---
 setup
 reply 1 'map of the code\n'
@@ -456,6 +471,13 @@ rc=$?
 call retry r1-retry
 [ "$rc" -eq 0 ] && printf '%s\n' "$OUT" | grep -qx 'compacted: yes'
 ok "a compaction during the retry itself is reported" $?
+setup
+reply 1 "$BAD"
+reply 2 "$AGREE"
+call round r1 --new
+call retry r1-retry
+says 'compacted: no' && grep -qx 'compacted=no' "$D/state"
+ok "a retry without a compaction reports none" $?
 setup
 reply 1 "$AGREE"
 echo 'The log prints "context compacted" then.' > "$D/r1.prompt.md"
@@ -688,6 +710,10 @@ if [ "$(id -u)" -ne 0 ]; then # root can read everything
     rules_case codex-home/rules/default.rules "$FORBID"
     chmod 000 "$CODEX_HOME/rules/default.rules"
     asks "unreadable rules file"
+    rm -f "$D/state" "$D"/r1.reply.md "$D/r1.log"
+    call round r1 --new
+    says "rule: $CODEX_HOME/rules/default.rules: cannot be read"
+    ok "unreadable rules file: the question names it" $?
     for mode in 000 300 400; do
         rules_case codex-home/rules/default.rules "$FORBID"
         chmod "$mode" "$CODEX_HOME/rules"
@@ -699,6 +725,13 @@ rules_case codex-home/rules/default.rules 'prefix_rule(pattern=["touch"], decisi
 no_question "allow rules"
 rules_case codex-home/rules/default.rules "  # $FORBID"
 no_question "a commented rule"
+rules_case codex-home/rules/default.rules "# $FORBID$FORBID$FORBID"
+call round r1 --new
+rule="$(printf '%b' "$FORBID")"
+file="$CODEX_HOME/rules/default.rules"
+printf '%s\n' "$OUT" | grep '^rule: ' > "$CASE/shown"
+printf 'rule: %s:%s:%s\n' "$file" 2 "$rule" "$file" 3 "$rule" | cmp -s - "$CASE/shown"
+ok "each rule behind a commented one is shown, and only those" $?
 # Codex does not load a rule file that is a symbolic link; tests/codex-cli shows it.
 rules_case store/default.rules "$FORBID"
 mkdir -p "$CODEX_HOME/rules"
@@ -821,6 +854,9 @@ if command -v git > /dev/null; then # not in the image with Bash 3.2
 fi
 rules_case codex-home/config.toml '# default_permissions = "locked"\nmodel = "x"\nsandbox_mode = "read-only"\n'
 no_question "a commented profile line and other settings"
+rules_case codex-home/config.toml "# $PROFILE$PROFILE"
+call round r1 --new
+expect "a profile line behind a commented one" confirm-rules 3
 
 # --- the system configuration: its profile, and rule files that stay active ---
 rules_case system/config.toml "$PROFILE"
@@ -1066,6 +1102,14 @@ interrupt() { # interrupt <name> <result> <exit code> [signal], in a prepared ca
 setup
 interrupt "interrupted call" failed 30
 for signal in INT HUP; do
+    # Bash cannot trap a signal that was ignored when it started: SIGINT if this
+    # suite runs behind an `&` in a script, SIGHUP under nohup.
+    # shellcheck disable=SC2016 # expanded by the inner Bash
+    "$BASH_BIN" -c 'trap "exit 7" "$1"; kill -"$1" $$; exit 1' bash "$signal"
+    if [ $? -ne 7 ]; then
+        echo "skip - call interrupted with SIG$signal: this run ignores the signal"
+        continue
+    fi
     setup
     interrupt "call interrupted with SIG$signal" failed 30 "$signal"
 done

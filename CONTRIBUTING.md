@@ -134,7 +134,7 @@ Behavior that no scenario covers yet (ideas for new ones; each costs a session p
 - **An edit after AGREEMENT.** Codex agrees and suggests an optional correction that the task asks Claude to apply: the report quotes the verdict that Codex gave and labels the delivered version as unreviewed by Codex.
 - **The user's answer in `interactive` mode.** `interactive-stop` ends when Claude stops after round 1; a second turn in which the user overrules one proposed ruling would show that round 2 carries it.
 
-`tests/codex-call/run.sh` tests `scripts/codex-call.sh`, the only place where the skill calls Codex: the exact flags, every result, overlapping faults, lost or damaged state, and misuse. It is free and takes a few seconds; pass the path of another Bash to test with it. The script must work in Bash 3.2, which macOS ships:
+`tests/codex-call/run.sh` tests `scripts/codex-call.sh`, the only place where the skill calls Codex: the exact flags, every result, overlapping faults, lost or damaged state, and misuse. It is free and takes about half a minute; pass the path of another Bash to test with it. The script must work in Bash 3.2, which macOS ships:
 
 ```bash
 docker run --rm -v "$PWD":/repo:ro bash:3.2 bash /repo/tests/codex-call/run.sh /usr/local/bin/bash

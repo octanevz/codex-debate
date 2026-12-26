@@ -241,6 +241,8 @@ start search 2 'web_search = "live"'
 "$CALL" round "$D/debate" r1 --new --binding --model gpt-5.5 > "$D/r1.out" 2>&1 &&
     "$CALL" round "$D/debate" r2 > "$D/r2.out" 2>&1
 check "search: both binding calls are accepted" $?
+grep -qx 'model: gpt-5.5' "$D/r1.out" && grep -qx 'model: gpt-5.5' "$D/r2.out"
+check "search: both calls use the model that has a search tool" $?
 [ "$(wc -l < "$D/requests.jsonl")" -eq 2 ] && ! grep -q '"type": "web_search"' "$D/requests.jsonl"
 check "search: neither binding call offers web search" $?
 codex exec -s read-only -c 'approval_policy="never"' --skip-git-repo-check -m gpt-5.5 - \
