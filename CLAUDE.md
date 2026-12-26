@@ -10,7 +10,7 @@ Layout: the repository root is the marketplace (`.claude-plugin/marketplace.json
 - After changing `scripts/codex-call.sh`, run `tests/codex-call/run.sh` (free, in CI). The script must work in Bash 3.2 (macOS) and use only standard tools.
 - After changing `scripts/codex-call.sh` or upgrading Codex, also run `tests/codex-cli/run.sh`: the real CLI against a local mock model (free, no login, not in CI; needs `python3`).
 - Some suites include a live check against a real external CLI (currently `tests/codex-debate/live-contract.sh`, covering `scripts/codex-call.sh` and the fragments `role-and-rules.md`, `advisory-inline-extras.md`, `binding-extras.md`, `fenced-subject.md`, and `rules-footer.md`). Run a live check after changing what it covers or upgrading the CLI it calls, not routinely.
-- After changing a skill's frontmatter `description`, run the triggering suite (`tests/skill-triggering/run.sh`; costs API calls, not in CI): compliance suites exercise behavior after invocation, not routing. (Adopt `claude plugin eval` for this once it leaves early access.)
+- After changing a skill's frontmatter `description`, run the triggering suite (`tests/skill-triggering/run.sh`; costs API calls, not in CI): compliance suites exercise behavior after invocation, not routing. (`claude plugin eval` could replace this suite; it needs Claude Code 2.1.269 or later.)
 - After changing manifests or the repository layout, run the install smoke test: `tests/plugin-install/smoke.sh`.
 - Recorded RED baselines under `tests/<name>/baselines/` are historical evidence; do not re-run or overwrite them casually.
 

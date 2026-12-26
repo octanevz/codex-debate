@@ -570,6 +570,12 @@ printf -- '--- BEGIN FILE a %s\n \t \n--- END FILE a ---\n' "$FENCE" > "$D/blank
 misuse "a block that holds only spaces and tabs" round blank --new
 printf -- '--- BEGIN FILE a %s\r\n\r\n--- END FILE a ---\r\n' "$FENCE" > "$D/crlf.prompt.md"
 misuse "an empty block in a prompt with CRLF line ends" round crlf --new
+printf -- '--- BEGIN FILE a %s\n\f\n--- END FILE a ---\n' "$FENCE" > "$D/feed.prompt.md"
+misuse "a block that holds only a form feed" round feed --new
+printf -- '--- BEGIN FILE a %s\ntext\n--- END FILE a ---\n--- BEGIN FILE b.py %s\n\n' "$FENCE" "$FENCE" > "$D/cut.prompt.md"
+misuse "a prompt that ends behind a BEGIN line" round cut --new
+printf '%s\n' "$OUT" | grep -q 'this block of the prompt is empty.*BEGIN FILE b\.py'
+ok "a prompt that ends behind a BEGIN line: the output names the block" $?
 ln -s /nonexistent/target "$D/dangling.reply.md"
 misuse "dangling symlink as output" round dangling --new
 STUB_VERSION=0.179.9
@@ -940,6 +946,7 @@ call round r1 --new --web-search cached
 expect "required search modes behind an escaped key" confirm-rules 3
 shown "an escaped key, which can be any of them" "$SYSTEM/requirements.toml: may not allow approvals to be off" \
     "$SYSTEM/requirements.toml: may replace the read-only sandbox" \
+    "$SYSTEM/requirements.toml: may open the network for commands" \
     "$SYSTEM/requirements.toml: may name a configuration server, whose requirements are not visible here" \
     "$SYSTEM/requirements.toml: may limit the web search modes"
 rm -r "$SYSTEM"
@@ -961,6 +968,14 @@ for key in '[allowed_permission_profiles]' '["allowed_permission\\u005fprofiles"
     expect "required permission profiles, $key" confirm-rules 3
     printf '%s\n' "$OUT" | grep -qxF "managed: $SYSTEM/requirements.toml: may replace the read-only sandbox"
     ok "required permission profiles, $key: the question names them" $?
+    rm -r "$SYSTEM"
+done
+for key in '[network_proxy]' '[experimental_network]' '[ experimental_network.domains ]' 'network_proxy.enabled = true'; do
+    rules_case system/requirements.toml "# network_proxy\n$key\n"
+    mv "$CASE/system" "$SYSTEM"
+    call round r1 --new --binding
+    expect "managed networking, $key" confirm-rules 3
+    shown "managed networking, $key" "$SYSTEM/requirements.toml: may open the network for commands"
     rm -r "$SYSTEM"
 done
 rules_case system/requirements.toml '# config_server\n[config_server]\nbase_url = "https://example.invalid/team"\n'

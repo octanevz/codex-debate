@@ -129,7 +129,9 @@ STATE="$DIR/state"
 # A command that fails while Claude builds the prompt leaves its block empty. A
 # block ends at the END line with its label or, if no such line follows, at one
 # with the start of its label. All lines before that belong to its content, also
-# those that look like a marker. The first pass finds the END lines.
+# those that look like a marker. The first pass finds the END lines. Without any
+# END line, only a block with nothing behind its BEGIN line counts as empty: a
+# finished block can have an END line with another label.
 empty="$(LC_ALL=C awk '
     { sub(/\r$/, ""); end = "" }
     /^--- END .+ ---$/ { end = substr($0, 9, length($0) - 12) }
@@ -144,11 +146,12 @@ empty="$(LC_ALL=C awk '
         next
     }
     end != "" && (end == label || (last[label] + 0 < FNR && index(label, end) == 1)) {
-        if (!filled) { print head; exit }
+        if (!filled) exit
         label = ""
         next
     }
-    /[^ \t]/ { filled = 1 }
+    /[^[:space:]]/ { filled = 1 }
+    END { if (label != "" && !filled) print head }
 ' "$PROMPT" "$PROMPT")" || not_called "cannot read $PROMPT"
 [ -z "$empty" ] || not_called "this block of the prompt is empty; insert the content, or if there is none, leave out the block and say so: $empty"
 for f in "$REPLY" "$LOG"; do
@@ -245,8 +248,10 @@ fi
 # are disabled as features. Codex rejects a feature name that it does not
 # know, so only listed names are passed.
 OFF_FEATURES="apps image_generation memories multi_agent_v2 plugins"
+# The error of Codex is not shown: it can quote a line of the configuration.
+NO_LIST="Codex does not list its features, often because of an error in its configuration; ask the user to run it in a terminal of their own, because the error can quote a line with a credential"
 features="$(codex features list 2> /dev/null)" || features=""
-[ -n "$features" ] || not_called "cannot read the Codex feature list (codex features list)"
+[ -n "$features" ] || not_called "$NO_LIST: codex features list"
 features_off=""
 features_unknown=""
 for f in $OFF_FEATURES; do
@@ -278,7 +283,7 @@ done
 features_on=""
 if [ ${#disable[@]} -gt 0 ]; then
     features="$(codex features list "${disable[@]}" 2> /dev/null)" || features=""
-    [ -n "$features" ] || not_called "cannot read the Codex feature list (codex features list --disable)"
+    [ -n "$features" ] || not_called "$NO_LIST: codex features list ${disable[*]}"
     listed="$features_off"
     features_off=""
     for f in $listed; do
@@ -469,7 +474,7 @@ managed_settings() {
     # does not start if it leaves out read-only.
     file="$SYSTEM_CODEX/requirements.toml"
     exists "$file" || return 0
-    names="$(grep -E "allowed_approval_policies|allowed_permission_profiles|config_server|$GATEWAY_KEY|web_search|$ESCAPED_KEY" "$file" 2> /dev/null)"
+    names="$(grep -E "allowed_approval_policies|allowed_permission_profiles|config_server|$GATEWAY_KEY|network_proxy|experimental_network|web_search|$ESCAPED_KEY" "$file" 2> /dev/null)"
     if [ $? -gt 1 ]; then
         printf 'managed: %s: cannot be read\n' "$file"
         return 0
@@ -479,6 +484,10 @@ managed_settings() {
         printf 'managed: %s: may not allow approvals to be off\n' "$file"
     ! printf '%s\n' "$names" | grep -qE "allowed_permission_profiles|$ESCAPED_KEY" ||
         printf 'managed: %s: may replace the read-only sandbox\n' "$file"
+    # Managed networking lets commands out through a proxy, and through Unix
+    # sockets where it allows them, although the header still says read-only.
+    ! printf '%s\n' "$names" | grep -qE "network_proxy|experimental_network|$ESCAPED_KEY" ||
+        printf 'managed: %s: may open the network for commands\n' "$file"
     # Codex gets more requirements from such a server, and no local file shows them.
     ! printf '%s\n' "$names" | grep -qE "config_server|$GATEWAY_KEY|$ESCAPED_KEY" ||
         printf 'managed: %s: may name a configuration server, whose requirements are not visible here\n' "$file"

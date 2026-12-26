@@ -1,6 +1,6 @@
 # Binding debate protocol
 
-Read this before the first prompt of a binding debate. Every rule serves one invariant: **AGREEMENT covers only pinned content: bytes fenced in a prompt, or trees pinned by SHA. When provenance is unclear, report unresolved, never agreed.** If a case is not covered here, derive the answer from the invariant.
+Every rule serves one invariant: **AGREEMENT covers only pinned content: bytes fenced in a prompt, or trees pinned by SHA. When provenance is unclear, report unresolved, never agreed.** If a case is not covered here, derive the answer from the invariant.
 
 `--binding` turns Codex's web search off for the whole debate, unless a setting of an administrator wins (a `managed:` line). The ban on MCP servers and other connectors is only a prompt rule in `prompts/binding-extras.md`; the script cannot enforce it.
 
@@ -22,7 +22,7 @@ Codex judges the fenced bytes and does not read files during the debate. Fence e
 
 ## Evidence channel
 
-Codex asks for missing material in its reply; you supply it in the next prompt, fenced as data. Never grant tool or network access instead, and never send only a file path.
+Codex asks for missing material in its reply; you supply it in the next prompt, fenced as data with `prompts/fenced-subject.md`, like a subject. Never grant tool or network access instead, and never send only a file path.
 
 - Give each request an ID (`E1`, `E2`, …) and track it in the ledger: `[E1: supplied]` or `[E1: declined: <reason>]`.
 - Take evidence about the repository from the commit under review, which is the explored base SHA or the tip of a diff: `git grep --full-name -e '<pattern>' "${SHA:?}" -- :/`, `git cat-file blob "${SHA:?}:<path>"`. Set `SHA` in the same Bash call: if it is empty, `:?` stops the command, while Git would search the working tree or read the index without an error. Keep the braces, also in a prompt that a here-document writes: zsh turns `$SHA:cache.py` into a broken name, even in quotes. The working tree can hold another version.

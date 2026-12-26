@@ -251,15 +251,28 @@ grep -q '"type": "web_search"' "$D/requests.jsonl"
 check "search control: a plain call offers web search" $?
 
 # `effort: none` in the header has two meanings, which SKILL.md tells apart.
+# SKILL.md and README.md also say that the default of GPT-6.3 Astra is below
+# `high`: if the first check fails after an upgrade, look at both.
 start unset 2
 "$CALL" round "$D/debate" r1 --new > "$D/r1.out" 2>&1
-grep -qx 'effort: none' "$D/r1.out" && grep -q '"effort": "' "$D/requests.jsonl" &&
-    ! grep -q '"effort": "none"' "$D/requests.jsonl"
-check "effort: without a setting the header says none and Codex sends the model's default" $?
+grep -qx 'effort: none' "$D/r1.out" && grep -q '"model": "gpt-6.3-astra"' "$D/requests.jsonl" &&
+    grep -qE '"effort": "(minimal|low|medium)"' "$D/requests.jsonl" &&
+    ! grep -qE '"effort": "(none|high|xhigh|max|ultra)"' "$D/requests.jsonl"
+check "effort: without a setting the header says none and Codex sends the model's default, which is below high" $?
 start none 2
 "$CALL" round "$D/debate" r1 --new --effort none > "$D/r1.out" 2>&1
 grep -qx 'effort: none' "$D/r1.out" && grep -q '"effort": "none"' "$D/requests.jsonl"
 check "effort: with the setting none the header says none and Codex sends none" $?
+
+# Codex quotes a broken line of its configuration, which can hold a credential.
+start broken 2 '[mcp_servers.a.env]
+TOKEN = "SECRETVALUE'
+codex features list 2>&1 | grep -q SECRETVALUE
+check "broken configuration control: Codex itself quotes the line" $?
+"$CALL" round "$D/debate" r1 --new > "$D/r1.out" 2>&1
+grep -qx 'RESULT: not-called' "$D/r1.out" && grep -q '^reason: .*configuration' "$D/r1.out" &&
+    ! grep -q SECRETVALUE "$D/r1.out"
+check "broken configuration: the script names the cause and does not quote the line" $?
 
 # README.md advises `max` over `ultra` for GPT-6.3 Astra in this Codex. If one
 # of these fails after an upgrade, that sentence needs another look.
@@ -466,6 +479,51 @@ if bwrap --dev-bind / / --overlay-src /etc --tmp-overlay /etc true 2> /dev/null;
         check "$name: the call keeps the read-only sandbox" $?
         denied "$name" r1 1
     done
+    # Managed networking opens the closed network of the read-only sandbox.
+    start managed-network 2
+    cat > "$D/listen.py" << 'EOF' && cat > "$D/reach.py" << 'EOF2' || exit 1
+import os, socket, sys, time
+s = socket.socket(socket.AF_UNIX)
+s.bind(sys.argv[1] + ".tmp")
+s.listen(8)
+os.rename(sys.argv[1] + ".tmp", sys.argv[1])
+time.sleep(600)
+EOF
+import os, socket, sys, urllib.request
+for name in ("NO_PROXY", "no_proxy"):
+    os.environ.pop(name, None)
+proxy = os.environ.get("HTTP_PROXY")
+opener = urllib.request.build_opener(urllib.request.ProxyHandler({"http": proxy} if proxy else {}))
+try:
+    opener.open(urllib.request.Request(sys.argv[1], data=b"{}"), timeout=5)
+    print("http reached")
+except OSError as e:
+    print("http refused:", e)
+try:
+    with socket.socket(socket.AF_UNIX) as s:
+        s.connect(sys.argv[2])
+    print("unix reached")
+except OSError as e:
+    print("unix refused:", e.strerror)
+EOF2
+    python3 -I "$D/listen.py" "$D/sock" &
+    pids="$pids $!"
+    tries=0
+    until [ -S "$D/sock" ] || [ "$tries" -ge 100 ]; do
+        sleep 0.1
+        tries=$((tries + 1))
+    done
+    printf 'text(await tools.exec_command({ cmd: "python3 -I %s http://127.0.0.1:%s/ %s" }))\n' \
+        "$D/reach.py" "$(cat "$D/port")" "$D/sock" > "$D/attempt.js" || exit 1
+    network='[network_proxy]\nenabled = true\nallow_local_binding = true\ndangerously_allow_all_unix_sockets = true\n[network_proxy.domains]\n"127.0.0.1" = "allow"\n'
+    managed requirements.toml "$network"
+    grep -qx 'RESULT: confirm-rules' "$D/r1.out" && [ ! -e "$D/requests.jsonl" ]
+    check "managed network: it leads to the question before a call" $?
+    rm -f "$D/debate/state" "$D"/debate/r1.reply.md "$D"/debate/r1.log "$D"/result-*
+    managed requirements.toml "$network" --rules-confirmed
+    grep -qx 'sandbox: read-only' "$D/r1.out" && grep -qx 'RESULT: ok' "$D/r1.out" &&
+        cat "$D"/result-* | grep -q 'http reached.*unix reached'
+    check "managed network, control: a command reaches the network and a Unix socket, and the header still says read-only" $?
     # The flags of the script keep what an administrator denies Codex to read, so
     # the script asks no question about it.
     start managed-deny 2
