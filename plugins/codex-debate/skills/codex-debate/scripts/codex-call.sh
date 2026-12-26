@@ -18,8 +18,9 @@
 #                          apply, and system rule files and settings of an
 #                          administrator that stay active
 #
-# Reads <dir>/<tag>.prompt.md; writes <dir>/<tag>.reply.md, <dir>/<tag>.log and
-# <dir>/state. Every call also turns off subagents, image generation, memories,
+# Reads <dir>/<tag>.prompt.md; writes <dir>/<tag>.reply.md, <dir>/<tag>.log,
+# <dir>/state and, for a long list on confirm-rules, <dir>/settings.txt.
+# Every call also turns off subagents, image generation, memories,
 # plugins and Codex's connected apps, as far as this Codex knows these
 # features; the output says what it did.
 # The last output line and the exit code give the result:

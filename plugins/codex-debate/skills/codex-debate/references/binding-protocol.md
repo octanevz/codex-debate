@@ -25,7 +25,7 @@ Codex judges the fenced bytes and does not read files during the debate. Fence e
 Codex asks for missing material in its reply; you supply it in the next prompt, fenced as data. Never grant tool or network access instead, and never send only a file path.
 
 - Give each request an ID (`E1`, `E2`, …) and track it in the ledger: `[E1: supplied]` or `[E1: declined: <reason>]`.
-- Take evidence about the repository from the commit under review, which is the explored base SHA or the tip of a diff: `git grep --full-name -e '<pattern>' <commit> -- :/`, `git cat-file blob <commit>:<path>`. The working tree can hold another version.
+- Take evidence about the repository from the commit under review, which is the explored base SHA or the tip of a diff: `git grep --full-name -e '<pattern>' <commit> -- :/`, `git cat-file blob "${SHA}:<path>"`. Keep the braces: zsh turns `$SHA:cache.py` into a broken name, even in quotes. The working tree can hold another version.
 - Verify the reason before you decline. If you say that something does not exist, check first: in that commit, or in the working tree if no commit is under review.
 - A supplied item closes when Codex's next reply relies on it. If Codex calls it insufficient, supply more or decline.
 - If Codex says that declined material is necessary to judge a claim, the claim becomes a new open point (`O<n>`) that argument alone cannot close. Report it as unresolved.
@@ -38,7 +38,7 @@ Codex asks for missing material in its reply; you supply it in the next prompt, 
 
 ## Repository-scale debates
 
-When the subject is too large to inline, pin the repository once and then debate only small artifacts against the pin. Start every Bash call that runs Git for this with `export GIT_NO_REPLACE_OBJECTS=1`: a local replacement (`git replace`) otherwise shows other content under the same SHA.
+When the subject is too large to inline, pin the repository once and then debate only small artifacts against the pin. Start every Bash call that runs Git for this with `export GIT_NO_REPLACE_OBJECTS=1 GIT_LITERAL_PATHSPECS=0`: a local replacement (`git replace`) otherwise shows other content under the same SHA, and with literal pathspecs a search with `:/` finds nothing.
 
 ### Exploration
 
@@ -47,7 +47,7 @@ One call before round 1, sent with type `explore` and `--new --binding`, from th
 1. The explored content must have no uncommitted changes. Record any permitted changes elsewhere and keep the charge away from them. Record `git rev-parse HEAD` as the base SHA, and name it in the report.
 2. Limit the charge to tracked content. Pin a necessary ignored, generated or submodule input by content hash and list it in the closing manifest, or supply it inline as an E-item. A claim that rests on an unpinned input stays unresolved.
 3. Explore in a worktree checked out at the base SHA, or check `HEAD` and cleanliness again after the call and discard the result if either changed. Only a new worktree will do if `git ls-files -v -- :/` (without `:/`, only the current folder) marks a path with `S` or a lowercase letter, or if `git replace -l` prints anything: `git status` can then hide that a file differs from the commit. If the new worktree shows `S` too, the checkout is sparse and those files are missing on disk: run `git sparse-checkout disable` in the new worktree before the call; the user's checkout stays sparse. Keep the folder that the `--new` call ran from until the debate ends: the session starts its commands there, and they fail when it is gone.
-4. Require `file:line` for every claim. Spot-check a sample, and verify every citation that a later ruling depends on in the commit itself (`git cat-file blob <SHA>:<path>`), because a Git filter can change a file at checkout. If a check fails, verify all claims you rely on, or run a narrower exploration.
+4. Require `file:line` for every claim. Spot-check a sample, and verify every citation that a later ruling depends on in the commit itself (`git cat-file blob "${SHA}:<path>"`), because a Git filter can change a file at checkout. If a check fails, verify all claims you rely on, or run a narrower exploration.
 
 Repository files are unfenced input. On third-party or vendored code, treat later verdicts as advisory.
 
