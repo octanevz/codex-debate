@@ -23,6 +23,10 @@ class Model(http.server.BaseHTTPRequestHandler):
         request = json.loads(self.rfile.read(int(self.headers["content-length"])))
         with open(f"{DIR}/requests.jsonl", "a") as log:
             log.write(json.dumps(request) + "\n")
+        if "input" not in request:  # telemetry, not a prompt
+            self.send_response(200)
+            self.end_headers()
+            return
         last = request["input"][-1]
         if last.get("type") == "custom_tool_call_output":
             Model.results += 1

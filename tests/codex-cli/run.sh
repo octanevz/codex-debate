@@ -278,16 +278,32 @@ cat > "$ROOT/notify.sh" << 'EOF' && chmod +x "$ROOT/notify.sh" || exit 1
 printf '%s\n' "$1" >> "${0%/*}/notified"
 EOF
 start notify 2 "notify = [\"$ROOT/notify.sh\"]"
-echo 'PROMPT-MARK' > "$D/debate/r1.prompt.md" && echo 'PROMPT-MARK' > "$D/debate/r2.prompt.md" || exit 1
+echo 'PROMPT-ONE' > "$D/debate/r1.prompt.md" && echo 'PROMPT-TWO' > "$D/debate/r2.prompt.md" || exit 1
 "$CALL" round "$D/debate" r1 --new > "$D/r1.out" 2>&1 && "$CALL" round "$D/debate" r2 > "$D/r2.out" 2>&1
 rc=$?
 tries=0 # Codex does not wait for the program
-until [ "$(grep -c 'PROMPT-MARK.*VERDICT: ' "$ROOT/notified" 2> /dev/null)" = 2 ] || [ "$tries" -ge 50 ]; do
+until [ "$(grep -c 'VERDICT: ' "$ROOT/notified" 2> /dev/null)" = 2 ] || [ "$tries" -ge 50 ]; do
     sleep 0.1
     tries=$((tries + 1))
 done
-[ "$rc" -eq 0 ] && [ "$(grep -c 'PROMPT-MARK.*VERDICT: ' "$ROOT/notified" 2> /dev/null)" = 2 ]
-check "notify: the program of the user runs on a new and on a resumed call, with prompt and reply" $?
+# The second notice also holds the first prompt, so only the first one lacks PROMPT-TWO.
+one="$(grep -c 'PROMPT-ONE.*VERDICT: ' "$ROOT/notified")"
+two="$(grep -c 'PROMPT-TWO.*VERDICT: ' "$ROOT/notified")"
+echo "$rc $one $two" | grep -qx '0 2 1'
+check "notify: the program of the user runs on a new and on a resumed call, with prompts and reply" $?
+
+# The same for an exporter of OpenTelemetry logs; the mock is the collector.
+start otel 2
+cat >> "$D/home/config.toml" << EOF || exit 1
+[otel]
+exporter = { otlp-http = { endpoint = "http://127.0.0.1:$(cat "$D/port")/v1/logs", protocol = "json" } }
+EOF
+echo 'FILE-MARK' > "$D/work/data.txt" || exit 1
+echo 'text(await tools.exec_command({ cmd: "cat data.txt" }))' > "$D/attempt.js" || exit 1
+"$CALL" round "$D/debate" r1 --new > "$D/r1.out" 2>&1
+rc=$?
+[ "$rc" -eq 0 ] && grep 'resourceLogs' "$D/requests.jsonl" | grep -q 'FILE-MARK'
+check "otel: a configured exporter of logs gets what Codex reads" $?
 
 start goal 2 # with a goal, `codex exec` starts turn after turn on its own
 cat > "$D/attempt.js" << 'EOF' || exit 1
