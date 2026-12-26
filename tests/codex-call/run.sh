@@ -101,6 +101,8 @@ printf '%s\n' "$OUT" | grep -qx 'model: @x/gpt-x@v2' && printf '%s\n' "$OUT" | g
 ok "model and effort are reported" $?
 printf '%s\n' "$OUT" | grep -qx 'verdict: DISPUTE REMAINS'
 ok "verdict is reported" $?
+printf '%s\n' "$OUT" | grep -qx "session: $(sed -n 's/^session=//p' "$D/state")"
+ok "the session id is reported, for the delete command of the report" $?
 call round r2
 expect "second round" ok 0
 for n in 1 2; do

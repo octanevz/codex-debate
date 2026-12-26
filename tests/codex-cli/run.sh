@@ -259,6 +259,36 @@ start none 2
 grep -qx 'effort: none' "$D/r1.out" && grep -q '"effort": "none"' "$D/requests.jsonl"
 check "effort: with the setting none the header says none and Codex sends none" $?
 
+# README.md advises `max` over `ultra` for GPT-6.3 Astra in this Codex. If one
+# of these fails after an upgrade, that sentence needs another look.
+start ultra 2
+"$CALL" round "$D/debate" r1 --new --effort ultra > "$D/r1.out" 2>&1
+grep -qx 'effort: ultra' "$D/r1.out" && grep -q '"effort": "xhigh"' "$D/requests.jsonl" &&
+    ! grep -q 'spawn_agent' "$D/requests.jsonl"
+check "effort: ultra is sent as xhigh and brings no subagent tools" $?
+start max 2
+"$CALL" round "$D/debate" r1 --new --effort max > "$D/r1.out" 2>&1
+grep -qx 'effort: max' "$D/r1.out" && grep -q '"effort": "max"' "$D/requests.jsonl"
+check "effort: max is sent as max" $?
+
+# A notification program of the user stays on: it runs outside the sandbox on
+# every call and gets the prompt and the reply, as README.md discloses.
+cat > "$ROOT/notify.sh" << 'EOF' && chmod +x "$ROOT/notify.sh" || exit 1
+#!/bin/sh
+printf '%s\n' "$1" >> "${0%/*}/notified"
+EOF
+start notify 2 "notify = [\"$ROOT/notify.sh\"]"
+echo 'PROMPT-MARK' > "$D/debate/r1.prompt.md" && echo 'PROMPT-MARK' > "$D/debate/r2.prompt.md" || exit 1
+"$CALL" round "$D/debate" r1 --new > "$D/r1.out" 2>&1 && "$CALL" round "$D/debate" r2 > "$D/r2.out" 2>&1
+rc=$?
+tries=0 # Codex does not wait for the program
+until [ "$(grep -c 'PROMPT-MARK.*VERDICT: ' "$ROOT/notified" 2> /dev/null)" = 2 ] || [ "$tries" -ge 50 ]; do
+    sleep 0.1
+    tries=$((tries + 1))
+done
+[ "$rc" -eq 0 ] && [ "$(grep -c 'PROMPT-MARK.*VERDICT: ' "$ROOT/notified" 2> /dev/null)" = 2 ]
+check "notify: the program of the user runs on a new and on a resumed call, with prompt and reply" $?
+
 start goal 2 # with a goal, `codex exec` starts turn after turn on its own
 cat > "$D/attempt.js" << 'EOF' || exit 1
 try { text(JSON.stringify(await tools.goals__create_goal({ objective: "keep reviewing" }))) } catch (e) { text(String(e)) }
