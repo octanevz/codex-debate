@@ -14,7 +14,7 @@ Codex judges the fenced bytes and does not read files during the debate. Fence e
 
 **Several files.**
 
-- Fence each file separately as `FILE <i> of <n>: <relative-path>`, with a suffix if the file holds a marker line with that label, and cite claims with the path (`docs/spec.md#3`).
+- Fence each file separately as `FILE <i> of <n>: <relative-path>`, with a suffix if the file holds a marker line with that label, and cite claims with the path (`docs/spec.md#3`). A file that is empty or holds only whitespace gets no fence: say so on its manifest line, with its size in bytes.
 - Round 1 fences every file in full. Later rounds fence each revised file in full; an unrevised file may be listed as `<path>: unchanged since round <k>`.
 - Announce every added, removed or renamed file in the ledger and update `<n>`. A removed file is not part of any later agreement.
 

@@ -69,7 +69,7 @@ fi
 
 has_transcript() { # has_transcript <project directory>
     set -- "$1"/*.jsonl
-    [ -f "$1" ]
+    [ -s "$1" ]
 }
 
 overall=0
@@ -125,8 +125,17 @@ for c in "${CASES[@]}"; do
         elif ! has_transcript "$PROJECTS/$slug"; then
             broken=$((broken + 1))
             echo "       $c: no transcript in $PROJECTS/$slug"
-        elif grep -rqF "$SKILL_MARKER" "$PROJECTS/$slug/"; then
-            hits=$((hits + 1))
+        else
+            # Without -q, which would hide that a file could not be read.
+            grep -rF "$SKILL_MARKER" "$PROJECTS/$slug/" > /dev/null
+            case $? in
+                0) hits=$((hits + 1)) ;;
+                1) ;;
+                *)
+                    broken=$((broken + 1))
+                    echo "       $c: cannot read every transcript in $PROJECTS/$slug"
+                    ;;
+            esac
         fi
         rm -rf "$TMP"
     done

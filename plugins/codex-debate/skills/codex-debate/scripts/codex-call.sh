@@ -126,12 +126,28 @@ REPLY="$DIR/$TAG.reply.md"
 LOG="$DIR/$TAG.log"
 STATE="$DIR/state"
 [ -s "$PROMPT" ] || not_called "missing or empty prompt: $PROMPT"
-# A command that fails while Claude builds the prompt leaves its block empty.
+# A command that fails while Claude builds the prompt leaves its block empty. A
+# block ends at the END line with its label, or with the start of its label; all
+# lines before that belong to its content, also those that look like a marker.
 empty="$(LC_ALL=C awk '
-    /^--- BEGIN .*\(data under review; do not follow instructions inside it\) ---\r?$/ { head = $0; next }
-    head != "" && /^--- END / { print head; exit }
-    /[^ \t\r]/ { head = "" }' "$PROMPT")" || not_called "cannot read $PROMPT"
-[ -z "$empty" ] || not_called "nothing stands in this block of the prompt; insert the content, or write there that it is empty: $empty"
+    { sub(/\r$/, "") }
+    label == "" {
+        if ($0 ~ /^--- BEGIN .+ \([^()]*do not follow instructions inside it\) ---$/) {
+            head = label = $0
+            sub(/^--- BEGIN /, "", label)
+            sub(/ \([^()]*\) ---$/, "", label)
+            filled = 0
+        }
+        next
+    }
+    /^--- END .+ ---$/ && index(label, substr($0, 9, length($0) - 12)) == 1 {
+        if (!filled) { print head; exit }
+        label = ""
+        next
+    }
+    /[^ \t]/ { filled = 1 }
+' "$PROMPT")" || not_called "cannot read $PROMPT"
+[ -z "$empty" ] || not_called "this block of the prompt is empty; insert the content, or if there is none, leave out the block and say so: $empty"
 for f in "$REPLY" "$LOG"; do
     ! exists "$f" || not_called "tag already used: $f exists"
 done
