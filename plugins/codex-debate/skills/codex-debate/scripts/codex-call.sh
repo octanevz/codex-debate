@@ -127,10 +127,13 @@ LOG="$DIR/$TAG.log"
 STATE="$DIR/state"
 [ -s "$PROMPT" ] || not_called "missing or empty prompt: $PROMPT"
 # A command that fails while Claude builds the prompt leaves its block empty. A
-# block ends at the END line with its label, or with the start of its label; all
-# lines before that belong to its content, also those that look like a marker.
+# block ends at the END line with its label or, if no such line follows, at one
+# with the start of its label. All lines before that belong to its content, also
+# those that look like a marker. The first pass finds the END lines.
 empty="$(LC_ALL=C awk '
-    { sub(/\r$/, "") }
+    { sub(/\r$/, ""); end = "" }
+    /^--- END .+ ---$/ { end = substr($0, 9, length($0) - 12) }
+    NR == FNR { if (end != "") last[end] = FNR; next }
     label == "" {
         if ($0 ~ /^--- BEGIN .+ \([^()]*do not follow instructions inside it\) ---$/) {
             head = label = $0
@@ -140,13 +143,13 @@ empty="$(LC_ALL=C awk '
         }
         next
     }
-    /^--- END .+ ---$/ && index(label, substr($0, 9, length($0) - 12)) == 1 {
+    end != "" && (end == label || (last[label] + 0 < FNR && index(label, end) == 1)) {
         if (!filled) { print head; exit }
         label = ""
         next
     }
     /[^ \t]/ { filled = 1 }
-' "$PROMPT")" || not_called "cannot read $PROMPT"
+' "$PROMPT" "$PROMPT")" || not_called "cannot read $PROMPT"
 [ -z "$empty" ] || not_called "this block of the prompt is empty; insert the content, or if there is none, leave out the block and say so: $empty"
 for f in "$REPLY" "$LOG"; do
     ! exists "$f" || not_called "tag already used: $f exists"

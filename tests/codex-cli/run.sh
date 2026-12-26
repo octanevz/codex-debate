@@ -118,6 +118,17 @@ check "control: without --ignore-rules the rule lets Codex write" $?
 grep -q 'spawn_agent' "$D/requests.jsonl"
 check "control: a plain call offers subagent tools" $?
 
+# The script does not ask about a rule file that is a symbolic link, because
+# Codex does not load one: the same call as the control, with the rule linked.
+start linked 2
+echo 'prefix_rule(pattern=["touch"], decision="allow")' > "$D/rule.txt"
+ln -s "$D/rule.txt" "$D/home/rules/default.rules"
+attempt
+codex exec -s read-only -c 'approval_policy="never"' --skip-git-repo-check - \
+    < "$D/debate/r1.prompt.md" > "$D/control.log" 2>&1
+line "$D/result-1" 2 | grep -q '"exit_code":[1-9]' && [ ! -e "$D/work/marker" ]
+check "linked rule: Codex does not load a rule file that is a symbolic link" $?
+
 # A plugin link in a fenced subject must not make Codex add its own
 # instruction to use that plugin.
 # shellcheck disable=SC2016 # the backticks are part of Codex's text

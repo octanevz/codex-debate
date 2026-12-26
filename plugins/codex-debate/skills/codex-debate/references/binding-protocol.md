@@ -8,13 +8,13 @@ Fencing and the sandbox do not make a hostile artifact safe: it can still manipu
 
 ## Fencing and the manifest
 
-Codex judges the fenced bytes and does not read files during the debate. Fence each file verbatim, so that the agreed bytes are the bytes of the file. If its claims need numbers for citation, add them to the file first.
+Codex judges the fenced bytes and does not read files during the debate. Fence each file verbatim, so that the agreed bytes are the bytes of the file. A file that is empty or holds only whitespace gets no fence: say so on its manifest line, with its size in bytes, and leave a claim that depends on the exact whitespace unresolved. If its claims need numbers for citation, add them to the file first.
 
 **Manifest.** Every debate prompt, round 1 and single-file debates included, carries a manifest that maps each file to the round in which its current version was last fenced, one line per file: `manifest: docs/spec.md -> fenced this round (round 3)`. Any reply may be the closing AGREEMENT, and it covers exactly the versions in the manifest.
 
 **Several files.**
 
-- Fence each file separately as `FILE <i> of <n>: <relative-path>`, with a suffix if the file holds a marker line with that label, and cite claims with the path (`docs/spec.md#3`). A file that is empty or holds only whitespace gets no fence: say so on its manifest line, with its size in bytes.
+- Fence each file separately as `FILE <i> of <n>: <relative-path>`, with a suffix if the file holds a marker line with that label, and cite claims with the path (`docs/spec.md#3`).
 - Round 1 fences every file in full. Later rounds fence each revised file in full; an unrevised file may be listed as `<path>: unchanged since round <k>`.
 - Announce every added, removed or renamed file in the ledger and update `<n>`. A removed file is not part of any later agreement.
 

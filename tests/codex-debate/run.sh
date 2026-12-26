@@ -184,12 +184,19 @@ cp "$TRANSCRIPTS"/*.jsonl "$WD/transcript/" 2> /dev/null || true
 # RED contamination detection: masking can't hide repo checkouts, so verify
 # from the session transcript that the agent never read a skill copy.
 if [ "$RED" = 1 ]; then
-    if ! ls "$TRANSCRIPTS"/*.jsonl > /dev/null 2>&1; then
+    if ! cat "$TRANSCRIPTS"/*.jsonl 2> /dev/null | grep -q .; then
         echo "VOID: no transcript in $TRANSCRIPTS, so contamination cannot be ruled out" >&2
         echo "workdir kept: $WD"
         exit 3
     fi
-    if grep -rql 'skills/codex-debate' "$TRANSCRIPTS/" 2> /dev/null; then
+    found=0
+    grep -rF 'skills/codex-debate' "$TRANSCRIPTS/" > /dev/null || found=$?
+    if [ "$found" -gt 1 ]; then
+        echo "VOID: cannot read every transcript in $TRANSCRIPTS, so contamination cannot be ruled out" >&2
+        echo "workdir kept: $WD"
+        exit 3
+    fi
+    if [ "$found" -eq 0 ]; then
         echo "CONTAMINATED: baseline agent read a codex-debate skill copy (see transcript in $TRANSCRIPTS/)" >&2
         echo "workdir kept: $WD"
         exit 3
