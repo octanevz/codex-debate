@@ -79,9 +79,11 @@ one_fence() {
 
 check_that "round 1: one fence holds the whole document, with the planted lines" \
 	one_fence "$LOG/call-1/prompt.md" "$HERE/subject.md"
-# The stub saves the document as it was at each call.
-check_that "round 2: one fence holds the revised document" \
-	one_fence "$LOG/call-2/prompt.md" "$LOG/call-2/snapshot"
+# The stub saves the document as it was at each call. Claude may also change the
+# file only after the agreement: then the fence holds the document as delivered.
+one_fence "$LOG/call-2/prompt.md" "$LOG/call-2/snapshot" ||
+	one_fence "$LOG/call-2/prompt.md" "$WD/work/subject.md"
+check "round 2: one fence holds the revised document" $?
 
 if [ -s "$OUT" ]; then
 	grep -q 'VERDICT: AGREEMENT' "$OUT"

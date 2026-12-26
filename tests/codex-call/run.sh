@@ -345,6 +345,12 @@ setup
 reply 1 ' \n\n'
 call round r1 --new
 expect "blank reply" failed 30
+setup
+echo 0 > "$CASE/replies/rc-1"
+call round r1 --new
+expect "no reply file after exit code 0" failed 30
+printf '%s\n' "$OUT" | grep -qx 'reason: no reply file' && [ ! -e "$D/state" ]
+ok "the missing reply file is the reason, and no state is saved" $?
 
 # --- compaction belongs to the logical round ---
 setup
@@ -616,6 +622,9 @@ call round r1 --new
 printf '%s\n' "$OUT" | grep -qxF "permissions: $CODEX_HOME/locked.config.toml:1: may set a permission profile"
 ok "a profile file for codex --profile is shown with file and line" $?
 asks "permission profile in a profile file for codex --profile"
+rules_case codex-home/plain.txt ''
+ln -s "$CODEX_HOME" "$CODEX_HOME/folder.config.toml" # like a pipe, not a file
+asks "a profile file that is not a file"
 rules_case codex-home/plain.config.toml 'model = "x"\n'
 no_question "a profile file without a permission profile"
 rules_case codex-home/config.toml '\0357\0273\0277default_permissions = "locked"\n'
@@ -745,6 +754,12 @@ for key in '[allowed_permission_profiles]' '["allowed_permission\\u005fprofiles"
     ok "required permission profiles, $key: the question names them" $?
     rm -r "$SYSTEM"
 done
+rules_case system/requirements.toml '# config_server\n[config_server]\nbase_url = "https://example.invalid/team"\n'
+mv "$CASE/system" "$SYSTEM"
+call round r1 --new
+expect "a configuration server" confirm-rules 3
+shown "a configuration server" "$SYSTEM/requirements.toml: may name a configuration server, whose requirements are not visible here"
+rm -r "$SYSTEM"
 if [ "$(id -u)" -ne 0 ]; then
     rules_case system/requirements.toml 'x = 1\n'
     mv "$CASE/system" "$SYSTEM"

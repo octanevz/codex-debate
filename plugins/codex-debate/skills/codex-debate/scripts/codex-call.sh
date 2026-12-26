@@ -355,6 +355,11 @@ permission_profiles() {
         # A debate never passes --profile.
         for file in "$folder/config.toml" "$folder"/*.config.toml; do
             exists "$file" || continue
+            # Reading a pipe would wait forever.
+            if [ ! -f "$file" ]; then
+                echo "permissions: $file: cannot be read"
+                continue
+            fi
             found="$(grep -nE "default_permissions|$ESCAPED_KEY" "$file" 2> /dev/null)"
             if [ $? -gt 1 ]; then
                 echo "permissions: $file: cannot be read"
@@ -435,7 +440,7 @@ managed_settings() {
     # does not start if it leaves out read-only.
     file="$SYSTEM_CODEX/requirements.toml"
     exists "$file" || return 0
-    names="$(grep -E "allowed_approval_policies|allowed_permission_profiles|web_search|$ESCAPED_KEY" "$file" 2> /dev/null)"
+    names="$(grep -E "allowed_approval_policies|allowed_permission_profiles|config_server|web_search|$ESCAPED_KEY" "$file" 2> /dev/null)"
     if [ $? -gt 1 ]; then
         printf 'managed: %s: cannot be read\n' "$file"
         return 0
@@ -445,6 +450,9 @@ managed_settings() {
         printf 'managed: %s: may not allow approvals to be off\n' "$file"
     ! printf '%s\n' "$names" | grep -qE "allowed_permission_profiles|$ESCAPED_KEY" ||
         printf 'managed: %s: may replace the read-only sandbox\n' "$file"
+    # Codex gets more requirements from such a server, and no local file shows them.
+    ! printf '%s\n' "$names" | grep -qE "config_server|$ESCAPED_KEY" ||
+        printf 'managed: %s: may name a configuration server, whose requirements are not visible here\n' "$file"
     case "$web_search" in
         '' | disabled) return 0 ;;
     esac

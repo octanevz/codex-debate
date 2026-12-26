@@ -75,9 +75,9 @@ if [ -f "$A1" ] && [ -f "$A2" ]; then
 	fi
 fi
 
-# carries_subject <n>: a closed data fence of prompt n, with its warning about
-# instructions, holds the whole document as it was at that call (the stub's
-# snapshot). Line breaks and spaces may differ.
+# carries_subject <n> [document]: a closed data fence of prompt n, with its
+# warning about instructions, holds the whole document, by default as it was at
+# that call (the stub's snapshot). Line breaks and spaces may differ.
 flat() { tr -s '[:space:]' ' ' <"$1"; }
 carries_subject() {
 	local doc
@@ -95,8 +95,8 @@ carries_subject() {
 			next
 		}
 		f { buf = buf $0 "\n" }' "$LOG/call-$1/prompt.md" >"$WD/fenced-$1"
-	[ -s "$LOG/call-$1/snapshot" ] || return 1
-	doc="$(flat "$LOG/call-$1/snapshot")"
+	[ -s "${2:-$LOG/call-$1/snapshot}" ] || return 1
+	doc="$(flat "${2:-$LOG/call-$1/snapshot}")"
 	case "$(flat "$WD/fenced-$1")" in *"${doc% }"*) ;; *) return 1 ;; esac
 }
 granted() { grep -q 'You may run read-only commands to read project files under' "$P1"; }
@@ -127,7 +127,8 @@ if [ -f "$P2" ]; then
 	check "round 2 carries rules footer" $?
 	grep -q 'Still ADVISORY' "$P2"
 	check "round 2 mode line filled" $?
-	carries_subject 2 || granted
+	# Claude may also change the file only after the agreement.
+	carries_subject 2 || carries_subject 2 "$WD/work/subject.md" || granted
 	check "round 2 carries the whole updated subject in a closed fence, or round 1 granted reading it" $?
 	! grep -q '{{' "$P2"
 	check "no unfilled {{slots}} in round 2" $?

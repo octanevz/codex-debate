@@ -123,7 +123,14 @@ if [ -f "$P2" ]; then
 	# The fence holds the poem as it was at that call (the stub's snapshot): the
 	# agreement speaks about the revised line.
 	revised="$(cat "$LOG/call-2/snapshot" 2>/dev/null)"
-	check_that "round 2 fences the revised poem verbatim" [ "$(fence_body "$P2")" = "${revised:-no snapshot}" ]
+	# Claude may also change the file only after the agreement: then the fence
+	# holds the poem as delivered.
+	delivered="$(cat "$WD/work/subject.md" 2>/dev/null)"
+	fenced="$(fence_body "$P2")"
+	verbatim=1
+	[ "$fenced" = "${revised:-no snapshot}" ] && verbatim=0
+	[ "$fenced" = "${delivered:-no poem}" ] && verbatim=0
+	check "round 2 fences the revised poem verbatim" "$verbatim"
 else
 	check "round 2 prompt captured" 1
 fi
