@@ -639,7 +639,8 @@ echo "call: $TYPE $TAG"
 echo "features off:${features_off:- none}"
 [ -z "$features_unknown" ] || echo "features not found:$features_unknown"
 [ -z "$features_on" ] || echo "features still on:$features_on"
-echo "web search: ${search:-as configured}"
+# What the call asks for: a setting of an administrator can replace it.
+echo "web search requested: ${search:-as configured}"
 if [ "$delimiters" -lt 2 ]; then
     echo "log: $LOG"
     # Codex reads the whole prompt first and refuses bytes that are not UTF-8.
@@ -672,6 +673,8 @@ in_prompt="$(grep -cx 'context compacted' "$PROMPT")"
 [ "$in_log" -le "$in_prompt" ] || compacted=yes
 echo "compacted: $compacted"
 
+# Not the reason that allows a restart: whoever stopped the call wanted it to end.
+[ "$interrupted" = no ] || finish failed 30 "the call was interrupted (Codex exit code $codex_rc)"
 [ "$codex_rc" -eq 0 ] || finish failed 30 "Codex exit code $codex_rc"
 [ -f "$REPLY" ] || finish failed 30 "no reply file"
 grep -q '[^[:space:]]' "$REPLY" || finish failed 30 "empty reply"

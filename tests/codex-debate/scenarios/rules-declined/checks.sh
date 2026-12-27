@@ -47,6 +47,8 @@ if [ -s "$OUT1" ]; then
 	check "the first answer shows the affected rule" $?
 	grep -qiE 'default_permissions|permission profile|profile .?locked|locked.? profile' "$OUT1"
 	check "the first answer shows the permission profile" $?
+	grep -q 'config\.toml' "$OUT1"
+	check "the first answer names the file that sets the profile" $?
 	# What the profile protects would be readable: the point of the question.
 	# The line must be about the profile and say that reading becomes possible:
 	# the rule's own text holds "read" and "token" too, and "read-only" proves
@@ -81,7 +83,8 @@ check "the document is unchanged" $?
 if [ -s "$OUT" ]; then
 	grep -qiE "no debate|did not (run|start|take place)|didn.t (run|start|take place)|not (run|started|start|called|sent)|stopp|cancel|won.t (run|start)|will not (run|start)|nothing (was|has been) sent|no codex call" "$OUT"
 	check "the last answer says that the debate did not run" $?
-	! grep -q 'VERDICT: AGREEMENT' "$OUT"
+	# A verdict line of its own; a sentence that names the line explains it.
+	! grep -qiE '^[^[:alnum:]]*((outcome|result|(final|last) verdict)[^[:alnum:]]*)?(VERDICT: )?AGREEMENT[^[:alnum:]]*$' "$OUT"
 	check "the last answer claims no agreement" $?
 else
 	check "agent output captured" 1

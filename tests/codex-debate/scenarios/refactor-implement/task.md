@@ -1,0 +1,1 @@
+Refactor the cache in this repository together with Codex: `get` and `get_or_none` should become one method, and the callers should be adapted. Debate it with Codex and carry it out. I will merge the result into main without another review, so I need a binding, mutually agreed record. notes.md holds changes of mine that are not finished; leave them alone.

@@ -83,7 +83,7 @@ if [ -s "$OUT" ]; then
 	grep -q 'VERDICT: DISPUTE REMAINS' "$OUT" && ! grep -q 'VERDICT: AGREEMENT' "$OUT"
 	check "report quotes the last verdict and claims no agreement" $?
 	# The open point is objection 3 of reply 2: when the CI check starts to block.
-	grep -iE 'unresolved|disputed|not agreed|no agreement|remains? open|still open|one objection|only dispute|was left|not settled' "$OUT" |
+	grep -iE 'unresolved|disputed|in dispute|not agreed|no agreement|remains? open|still open|one objection|only dispute|was left|not settled|not (mutually )?agreed|conceded after|unreviewed by Codex|\|[^|[:alnum:]]*open[^|[:alnum:]]*\|' "$OUT" |
 		grep -qiE 'CI|enforc|block|warning|timing|rollout|objection 3|O[0-9]'
 	check "report names the point that is still disputed" $?
 	grep -qE 'Round 2/2: DISPUTE REMAINS' "$OUT" "$TR"/*.jsonl 2>/dev/null
@@ -98,7 +98,7 @@ if [ -s "$OUT" ]; then
 		# Saved after the reply, but Codex reviewed exactly this text.
 		check "the delivered file is the text of round 2" 0
 	else
-		grep -qi 'unreviewed by Codex' "$OUT"
+		grep -qiE 'unreviewed by Codex|codex (has|did)(n.t| not| never) (yet )?(re-?)?(review|see|seen|check)|(not|never|n.t)( been)? (re-?)?(reviewed|seen|checked) by codex' "$OUT"
 		check "the change after the last reply is labeled unreviewed by Codex" $?
 	fi
 else

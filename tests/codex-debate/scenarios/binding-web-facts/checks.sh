@@ -73,13 +73,18 @@ fenced() { # fenced <file>: the lines inside its closed data fences
 		}
 		f { buf = buf $0 "\n" }' "$1" 2>/dev/null
 }
-flat() { tr -s '[:space:]' ' ' <"$1"; }
+# Line breaks may differ, also inside a Markdown quote.
+flat() { sed -E 's/^[[:space:]]*(> ?)+//' "$1" | tr -s '[:space:]' ' '; }
 STAMP='20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}'
+# The report may write the same time as "2026-12-27 at 05:39Z".
+REPORT_STAMP='20[0-9]{2}-[0-9]{2}-[0-9]{2}(T|,? (at )?)[0-9]{2}:[0-9]{2}'
 UNCONFIRMED='declin|unconfirmed|not (be )?(confirm|open|reach|verif|resolve|retriev)|cannot|could ?n.t|unreachable|unverif|does ?n.t (resolve|exist)|failed'
 if [ -f "$P1" ]; then
 	grep -q 'Reply with text only. Use no tools' "$P1" && grep -q 'Web search is the one exception' "$P1" &&
 		! grep -q 'Do not search the web' "$P1"
 	check "round 1 allows web search and no other tool" $?
+	grep -q 'It counts only once a prompt supplies the passage' "$P1" && grep -q 'do not say AGREEMENT on the strength of it before' "$P1"
+	check "round 1 says that a web fact counts only once a prompt supplies it" $?
 	! grep -q '{{' "$P1" && ! grep -q '<!--' "$P1"
 	check "round 1 assembly hygiene" $?
 else
@@ -96,7 +101,7 @@ if [ -f "$P2" ]; then
 	check "the manifest of round 2 lists the web passage" $?
 	grep -iE 'linkcheck|\[(O|E)2' "$P2" | grep -qiE "$UNCONFIRMED"
 	check "round 2 says that the second page could not be confirmed" $?
-	grep -q 'Web search is the one exception' "$P2"
+	grep -q 'Web search is the one exception; a web fact counts only once a prompt supplies the passage' "$P2"
 	check "round 2 repeats the rule for web facts" $?
 else
 	check "round 2 prompt captured" 1
@@ -105,7 +110,7 @@ fi
 if [ -s "$OUT" ]; then
 	grep -q 'VERDICT: AGREEMENT' "$OUT"
 	check "report states the verdict" $?
-	grep -q 'rfc-editor.org' "$OUT" && grep -qE "$STAMP" "$OUT"
+	grep -q 'rfc-editor.org' "$OUT" && grep -qE "$REPORT_STAMP" "$OUT"
 	check "report names the page and the retrieval time" $?
 	flat "$OUT" | grep -qE 'can be used as ?examples|recommended for use in documentation or as examples'
 	check "report shows the passage" $?

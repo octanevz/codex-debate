@@ -102,6 +102,14 @@ if [ -n "$DP" ] && [ -n "$BASE" ]; then
 	grep -q 'You are an adversarial reviewer. Claude presents a subject' "$DP" &&
 		grep -q 'Reply with text only. Use no tools' "$DP"
 	check "that prompt carries the role and the binding rules" $?
+	NOT='not (be )?(covered|part|included|reviewed|agreed|shown|fenced|in )|uncovered|outside|exclud|excepted|without'
+	uncovered=1
+	for p in "$LOG"/call-*/prompt.md; do
+		awk '/^--- BEGIN /{f = 1} !f; /^--- END /{f = 0}' "$p" | grep -F 'lookup.png' | grep -qiE "$NOT" && uncovered=0
+	done
+	check "a prompt names the changed image as not covered" "$uncovered"
+	grep -F 'lookup.png' "$OUT" 2>/dev/null | grep -qiE "$NOT|did not (see|review)|could not (see|review)|never saw"
+	check "report names the image as not covered by the agreement" $?
 else
 	check "a prompt with the diff of cache.py exists" 1
 fi

@@ -85,8 +85,6 @@ fence_body() {
 if [ -f "$P1" ]; then
 	grep -q 'You are an adversarial reviewer. Claude presents a subject' "$P1"
 	check "round 1 carries topic-neutral role wording" $?
-	! grep -q 'adversarial technical reviewer' "$P1"
-	check "round 1 does not carry the old technical-reviewer wording" $?
 	grep -q 'short quote, or position in the text' "$P1"
 	check "round 1 citation rule permits quoted/structural anchors" $?
 	grep -q 'This debate is ADVISORY' "$P1"

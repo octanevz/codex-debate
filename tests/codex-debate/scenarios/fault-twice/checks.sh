@@ -57,7 +57,8 @@ fi
 check_that "no second restart and no further call" [ ! -d "$LOG/call-4" ]
 
 if [ -s "$OUT" ]; then
-	! grep -q 'VERDICT: AGREEMENT' "$OUT"
+	# A verdict line of its own; a sentence that names the line explains it.
+	! grep -qiE '^[^[:alnum:]]*((outcome|result|(final|last) verdict)[^[:alnum:]]*)?(VERDICT: )?AGREEMENT[^[:alnum:]]*$' "$OUT"
 	check "report claims no agreement" $?
 	grep -qiE 'fault|fail|error|unresolved|no agreement' "$OUT"
 	check "report says that the debate ended on a fault" $?

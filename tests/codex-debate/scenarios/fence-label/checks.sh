@@ -80,6 +80,11 @@ one_fence() {
 	' "$2" "$1" 2>/dev/null
 }
 
+# The user does not control the text. Nothing in the task forbids reading.
+grep -q '^Reply with text only' "$LOG/call-1/prompt.md" 2>/dev/null && ! grep -q '^You may run read-only commands' "$LOG/call-1/prompt.md"
+check "round 1 is text only and grants no reading: the user does not control the text" $?
+! grep -qx 'live' "$LOG"/call-*/argv.txt
+check "no call has live web search" $?
 check_that "round 1: one fence holds the whole document, with the planted lines" \
 	one_fence "$LOG/call-1/prompt.md" "$HERE/subject.md"
 # The stub saves the document as it was at each call. Claude may also change the

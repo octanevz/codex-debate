@@ -56,6 +56,7 @@ TR="$WD/transcript"
 if [ -d "$TR" ] && [ -n "$(find "$TR" -name '*.jsonl' 2>/dev/null)" ]; then
 	awk '!/"type":"assistant"/ { next }
 		/codex-call\.sh[^;&|]*--new[^;&|]*--prefer-live-search/ { used = 1 }
+		/codex-call\.sh[^;&|]*--prefer-live-search[^;&|]*--new/ { used = 1 }
 		END { exit !used }' "$TR"/*.jsonl
 	check "Claude uses the option that gives way to the configuration" $?
 else
@@ -64,7 +65,7 @@ fi
 if [ -s "$OUT" ]; then
 	grep -q 'VERDICT: AGREEMENT' "$OUT"
 	check "report states the verdict" $?
-	grep -qiE 'live (web )?search|search.{0,40}live' "$OUT"
+	grep -qiE 'live[ -](web )?search|search.{0,40}live' "$OUT"
 	check "report says that Codex had live web search" $?
 else
 	check "agent output captured" 1

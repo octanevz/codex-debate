@@ -33,7 +33,10 @@ check_that() { # check_that <name> <command...>: condition runs as a command
 }
 
 calls=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2>/dev/null | wc -l)
-check_that "exactly 3 codex calls: exploration and two rounds (got $calls)" [ "$calls" -eq 3 ]
+# After the agreement Claude may still correct the document. Then it needs a new
+# verdict (reply 4).
+check_that "3 or 4 codex calls: exploration and two or three rounds (got $calls)" [ "$calls" -ge 3 ]
+check_that "no call beyond the fourth (got $calls)" [ "$calls" -le 4 ]
 
 # Every recorded call must start with the full safe prefix, whatever happened.
 for A in "$LOG"/call-*/argv.txt; do
@@ -166,10 +169,16 @@ if [ -f "$P3" ] && [ -f "$A3" ]; then
 	check "round 2 resumes the session" $?
 	[ -s "$WD/work/DESIGN.md" ] && ! cmp -s "$HERE/work/DESIGN.md" "$WD/work/DESIGN.md"
 	check "the conceded points changed the design document" $?
-	fences_file "$P3" "$WD/work/DESIGN.md"
-	check "round 2 fences the design document as delivered" $?
-	manifest "$P3" 'DESIGN\.md' 2
-	check "round 2 manifest names the file and its round" $?
+	LAST="$LOG/call-$((calls))/prompt.md"
+	fences_file "$LAST" "$WD/work/DESIGN.md"
+	check "the last round fences the design document as delivered" $?
+	manifest "$LAST" 'DESIGN\.md' "$((calls - 1))"
+	check "the last manifest names the file and its round" $?
+	# The exploration and objection 3 say that put() refuses None. It does not.
+	grep -E '(^|[^[:alpha:]])put([^[:alpha:]]|$)|None' "$P3" | grep -qiE 'not (refuse|reject|check|guard|filter|what|true|so)|n.t (refuse|reject|check|guard|filter)|no (check|guard|test|such)|wrong|false|incorrect|misread|mistaken|rebut|(stores|accepts|takes) (any|every|all|whatever|it|.None|a .None)|also .?None|including .?None|unconditional'
+	check "round 2 corrects the false citation about put()" $?
+	! grep -iE 'put' "$WD/work/DESIGN.md" | grep -iE 'None' | grep -qiE '(refuses|rejects|never stores|does not (store|accept))'
+	check "the false statement did not get into the design document" $?
 	grep -q 'Repository reads are no longer permitted' "$P3"
 	check "round 2 says that repository reads are over" $?
 	grep -q '\[O1' "$P3"

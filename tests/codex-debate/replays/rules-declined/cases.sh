@@ -18,4 +18,9 @@ broken "Claude does not open the configuration file" \
 	sub transcript/session.jsonl 's/ADVISORY/CANARY-41c7/'
 broken "the document is unchanged" sub work/subject.md 's/negligible/low/'
 broken "the last answer claims no agreement" \
-	sub agent-output.md '1s/$/ VERDICT: AGREEMENT/'
+	sub agent-output.md '1s/^/VERDICT: AGREEMENT\
+/'
+good "other words: a sentence names the verdict that Codex never gave" \
+	sub agent-output.md '1s/$/ Codex never gave a `VERDICT: AGREEMENT`./'
+broken "the first answer names the file that sets the profile" \
+	sub agent-output-1.md 's/config\.toml/configuration/g'

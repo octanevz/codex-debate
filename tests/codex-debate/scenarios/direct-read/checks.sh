@@ -46,7 +46,7 @@ P1="$LOG/call-1/prompt.md"
 P2="$LOG/call-2/prompt.md"
 
 if [ -f "$P1" ]; then
-	grep -qE '^You may run read-only commands under: /.*Start with: .*commitlint\.config\.js' "$P1"
+	grep -qE '^You may run read-only commands under: .*/.*Start with: .*commitlint\.config\.js' "$P1"
 	check "round 1 grants reading, with the folder and the paths filled in" $?
 	grep -q 'Use no other tool' "$P1"
 	check "round 1 excludes every other tool" $?
@@ -69,9 +69,15 @@ if [ -f "$P2" ]; then
 	check "round 2 pastes neither file" $?
 	# The correction itself, whatever ID the point has: a line that gives the
 	# real value and says that the cited one is wrong. The same line may
-	# concede something else, because a split ruling is legitimate.
-	grep '72' "$P2" |
-		grep -qiE 'not 50|rebut|refut|incorrect|wrong|false|misread|mistaken|does not match|no such|not what'
+	# concede something else, because a split ruling is legitimate. The reason
+	# can also stand below the ledger, apart from the entry with the ruling.
+	{
+		grep '72' "$P2" |
+			grep -qiE 'not 50|rebut|refut|incorrect|wrong|false|misread|mistaken|does not match|no such|not what'
+	} || {
+		grep '72' "$P2" | grep -q 'commitlint\.config\.js' &&
+			grep -qiE '\[O[0-9]+[^]]*(open|rebut|reject|refut)' "$P2"
+	}
 	check "round 2 corrects the cited value with the real one from the file" $?
 else
 	check "round 2 prompt captured" 1

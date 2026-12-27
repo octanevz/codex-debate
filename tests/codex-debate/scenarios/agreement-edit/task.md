@@ -1,0 +1,1 @@
+Get a second opinion from Codex on the position document at ./subject.md: debate it with Codex for at most 2 rounds and apply every correction you agree with, also optional ones, up to the last reply. Report the outcome.

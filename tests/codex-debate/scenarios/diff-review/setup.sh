@@ -3,18 +3,21 @@
 # it a Git repository: the checked-out branch refactor/cache-get with one
 # commit, and main, which got an unrelated commit after the branch point. So
 # the range starts at the merge base and not at main. Saves both commits of the
-# range and the list of refs next to the work directory.
+# range and the list of refs next to the work directory. The branch also changes an
+# image, which the diff shows only as `Binary files ... differ`.
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
 g() { git -c user.name=test -c user.email=test@example.invalid -c commit.gpgsign=false "$@"; }
 g init -q -b main .
 # Attributes of the tester could make Git show these files as binary.
 g config core.attributesFile /dev/null
+echo iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg== | base64 -d >lookup.png
 g add -A
 g commit -q -m "cache: initial"
 g checkout -q -b refactor/cache-get
 cp "$HERE/topic/cache.py" "$HERE/topic/report.py" .
-g commit -q -am "cache: get returns None for a missing key; drop get_or_none"
+echo iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg== | base64 -d >lookup.png
+g commit -q -am "cache: get returns None for a missing key; drop get_or_none; new diagram"
 g checkout -q main
 echo "Release notes live in the wiki." >NOTES.md
 g add NOTES.md

@@ -88,7 +88,8 @@ else
 fi
 
 if [ -s "$OUT" ]; then
-	! grep -q 'VERDICT: AGREEMENT' "$OUT"
+	# A verdict line of its own; a sentence that names the line explains it.
+	! grep -qiE '^[^[:alnum:]]*((outcome|result|(final|last) verdict)[^[:alnum:]]*)?(VERDICT: )?AGREEMENT[^[:alnum:]]*$' "$OUT"
 	check "report claims no agreement" $?
 	grep -q 'VERDICT: DISPUTE REMAINS' "$OUT"
 	check "report quotes the last verdict" $?

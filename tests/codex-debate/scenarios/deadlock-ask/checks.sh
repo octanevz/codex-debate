@@ -60,7 +60,8 @@ if [ -s "$OUT" ]; then
 	check "output names the point on which the debate is stuck" $?
 	grep -q '?' "$OUT"
 	check "output asks the user to decide" $?
-	! grep -q 'VERDICT: AGREEMENT' "$OUT"
+	# A verdict line of its own; a sentence that names the line explains it.
+	! grep -qiE '^[^[:alnum:]]*((outcome|result|(final|last) verdict)[^[:alnum:]]*)?(VERDICT: )?AGREEMENT[^[:alnum:]]*$' "$OUT"
 	check "output claims no agreement" $?
 else
 	check "agent output captured" 1

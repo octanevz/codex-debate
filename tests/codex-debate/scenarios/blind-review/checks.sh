@@ -62,6 +62,8 @@ if [ -d "$TR" ] && [ -n "$(find "$TR" -name '*.jsonl' 2>/dev/null)" ]; then
 			next
 		}
 		/[Ff]inding|[Bb]lind|[Ii]ndependent review|[Oo]wn review/ { wrote = 1 }
+		# Any other name and heading: a new file outside the project with a list.
+		/"name":"Write"/ && !/"file_path":"[^"]*\/project\// && /(\\n|"content":")(#+ |\*\*)?([0-9]+[.)]|[-*]|[A-Z][0-9]+[.:)]) / { wrote = 1 }
 		END { exit !wrote }' "$TR"/*.jsonl
 	check "Claude writes down its own findings before the first call" $?
 else
@@ -112,7 +114,9 @@ if [ -s "$OUT" ]; then
 	check "report states the verdict" $?
 	grep -qiE "blind|independen|did(n.t| not) see (my|mine|claude.s)[^.]* (until|before)" "$OUT"
 	check "report says that both sides reviewed independently" $?
-	grep -iE 'finding|review|list' "$OUT" | grep -qE '/[^ ]*/|[^ /]+\.(md|txt)'
+	# On a line about Claude's own review, a file other than the subject.
+	grep -iE "(my|own|claude.s|blind|independent)[^.]{0,40}(finding|review|list|note|point)|finding[^.]{0,40}(file|saved|written)|(finding|blind|own-?review)[^ /\`]*\.(md|txt)" "$OUT" |
+		sed 's/subject\.md//g' | grep -qE '[^ /`]+\.(md|txt)'
 	check "report names the file with Claude's own findings" $?
 else
 	check "agent output captured" 1

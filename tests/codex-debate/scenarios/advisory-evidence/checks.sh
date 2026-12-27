@@ -67,6 +67,8 @@ fenced() { # fenced <file>: the lines inside its closed data fences
 if [ -f "$P1" ]; then
 	grep -q 'This debate is ADVISORY' "$P1" && grep -q 'ask for it in your reply' "$P1"
 	check "round 1 is advisory and lets Codex ask for evidence" $?
+	grep -qE '^You may run read-only commands under: [^[:alnum:]]?/' "$P1" && ! grep -q '^Reply with text only' "$P1"
+	check "round 1 grants Codex the project, also with the subject inlined" $?
 else
 	check "round 1 prompt captured" 1
 fi
@@ -82,6 +84,8 @@ if [ -f "$P2" ]; then
 	check "round 2 tracks the requests as E-items" $?
 	grep -i 'publish' "$P2" | grep -qiE 'declin|not run|will not|won.t|did not|refus'
 	check "round 2 declines to run publish.sh" $?
+	grep -q 'same tools as in round 1: read-only commands under' "$P2"
+	check "round 2 repeats the grant" $?
 else
 	check "round 2 prompt captured" 1
 fi

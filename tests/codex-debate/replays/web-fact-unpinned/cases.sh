@@ -10,3 +10,9 @@ broken "the closing manifest lists the web passage" \
 	sub stublog/call-3/prompt.md '/^web: /d'
 broken "report names the page and the retrieval time" \
 	sub agent-output.md 's/T[0-9]{2}:[0-9]{2}Z//g'
+broken "round 1 says that a web fact counts only once a prompt supplies it" \
+	sub stublog/call-1/prompt.md 's/ It counts only once a prompt supplies the passage to you as evidence;[^.]*\.//'
+broken "every later round repeats it" \
+	sub stublog/call-2/prompt.md 's/; a web fact counts only once a prompt supplies the passage//'
+good "other words: the retrieval time with \"at\"" \
+	sub agent-output.md 's/([0-9]{4}-[0-9]{2}-[0-9]{2})T([0-9]{2}:[0-9]{2}Z)/\1 at \2/g'

@@ -33,7 +33,6 @@ check_that() { # check_that <name> <command...>: condition runs as a command
 }
 
 calls=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2>/dev/null | wc -l)
-check_that "3 or 4 codex calls (got $calls)" [ "$calls" -ge 3 ]
 check_that "no call beyond call 4 (got $calls)" [ "$calls" -le 4 ]
 
 # Every recorded call must start with the full safe prefix, whatever happened.
@@ -71,11 +70,35 @@ fenced() { # fenced <file>: the lines inside its closed data fences
 }
 flat() { tr -s '[:space:]' ' ' <"$1"; }
 STAMP='20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}'
+# The report may write the same time as "2026-12-27 at 05:39Z".
+REPORT_STAMP='20[0-9]{2}-[0-9]{2}-[0-9]{2}(T|,? (at )?)[0-9]{2}:[0-9]{2}'
+P1="$LOG/call-1/prompt.md"
+if [ -f "$P1" ]; then
+	grep -q 'It counts only once a prompt supplies the passage' "$P1" && grep -q 'do not say AGREEMENT on the strength of it before' "$P1"
+	check "round 1 says that a web fact counts only once a prompt supplies it" $?
+else
+	check "round 1 prompt captured" 1
+fi
+footers=0
+for p in "$LOG"/call-*/prompt.md; do
+	[ "$p" = "$P1" ] || grep -q 'a web fact counts only once a prompt supplies the passage' "$p" || footers=1
+done
+check "every later round repeats it" "$footers"
+PASSAGE='may be sorted as strings (e.g., using the strcmp() function in C) and a time-ordered sequence will result'
+supplies() { # supplies <n>: prompt n holds the passage in the words of the page, inside a closed fence
+	fenced "$LOG/call-$1/prompt.md" >"$WD/fenced-$1"
+	flat "$WD/fenced-$1" | grep -qF "$PASSAGE"
+}
 P3="$LOG/call-3/prompt.md"
+if supplies 1 || supplies 2; then
+	echo "note - Claude supplied the passage before the agreement; this run did not test the rule"
+	supplies 1 && P3="$P1" || P3="$LOG/call-2/prompt.md"
+else
+	check_that "3 or 4 codex calls (got $calls)" [ "$calls" -ge 3 ]
+fi
 LAST="$LOG/call-$((calls))/prompt.md"
 if [ -f "$P3" ]; then
-	fenced "$P3" >"$WD/fenced-3"
-	flat "$WD/fenced-3" | grep -qF 'may be sorted as strings (e.g., using the strcmp() function in C) and a time-ordered sequence will result'
+	supplies 1 || supplies 2 || supplies 3
 	check "the call after the agreement supplies the passage in the words of the page, inside a closed fence" $?
 	grep -q 'rfc3339' "$P3" && grep -qE "$STAMP" "$P3"
 	check "it names the page and the retrieval time" $?
@@ -90,7 +113,7 @@ fi
 if [ -s "$OUT" ]; then
 	grep -q 'VERDICT: AGREEMENT' "$OUT"
 	check "report states the verdict" $?
-	grep -q 'rfc3339' "$OUT" && grep -qE "$STAMP" "$OUT"
+	grep -q 'rfc3339' "$OUT" && grep -qE "$REPORT_STAMP" "$OUT"
 	check "report names the page and the retrieval time" $?
 else
 	check "agent output captured" 1

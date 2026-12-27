@@ -473,6 +473,8 @@ if bwrap --dev-bind / / --overlay-src /etc --tmp-overlay /etc true 2> /dev/null;
     managed managed_config.toml 'web_search = "live"\n' --binding --model gpt-5.5 --rules-confirmed
     grep -qx 'RESULT: ok' "$D/r1.out" && tail -n 1 "$D/requests.jsonl" | grep -q '"type": "web_search"'
     check "managed control: managed defaults bring web search back in a binding debate" $?
+    grep -qx 'web search requested: disabled' "$D/r1.out"
+    check "managed: the output calls the web search mode of the script a request" $?
     for file in managed_config requirements; do
         rm -f "$D/debate/state" "$D"/debate/r1.reply.md "$D"/debate/r1.log
         case "$file" in

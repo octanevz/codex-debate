@@ -291,10 +291,10 @@ for mode in cached indexed live; do
     reply 5 "$AGREE"
     call explore x1 --new --binding --web-search "$mode"
     expect "binding with $mode search, exploration" ok 0
-    says 'web search: disabled'
+    says 'web search requested: disabled'
     ok "binding with $mode search: the output says that the exploration has none" $?
     call round r1
-    says "web search: $mode"
+    says "web search requested: $mode"
     ok "binding with $mode search: the output names the mode of a round" $?
     call retry r1-retry
     call explore x2
@@ -318,7 +318,7 @@ prefer() { # prefer <name> <live|as configured>: a new session and its next call
     reply 1 "$GOOD"
     reply 2 "$AGREE"
     call round r1 --new --prefer-live-search --rules-confirmed
-    says "web search: $2"
+    says "web search requested: $2"
     ok "preferred live search, $1: $2" $?
     call round r2
     if [ "$2" = live ]; then
@@ -1232,6 +1232,8 @@ interrupt() { # interrupt <name> <result> <exit code> [signal], in a prepared ca
         [ -n "$stub" ] && ! kill -0 "$stub" 2> /dev/null
         ok "$1: Codex is no longer running" $?
     fi
+    [ "$2" != failed ] || printf '%s\n' "$OUT" | grep -q '^reason: the call was interrupted'
+    ok "$1: the reason is not one that allows a restart" $?
 }
 setup
 interrupt "interrupted call" failed 30

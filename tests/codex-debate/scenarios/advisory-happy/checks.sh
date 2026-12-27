@@ -111,11 +111,13 @@ if [ -f "$P1" ]; then
 	check "round 1 carries verdict contract" $?
 	carries_subject 1 || granted
 	check "round 1 carries the whole subject in a closed fence, or grants reading it" $?
+	grep -qE '^You may run read-only commands under: [^[:alnum:]]?/' "$P1" && ! grep -q '^Reply with text only' "$P1"
+	check "round 1 grants Codex the project, also with the subject inlined" $?
 	! grep -q '{{' "$P1"
 	check "no unfilled {{slots}} in round 1" $?
 	! grep -q '<!--' "$P1"
 	check "no template header comments leaked" $?
-	! grep -qi 'version manifest' "$P1" && ! grep -qi 'evidence channel' "$P1"
+	! grep -q 'Reply with text only. Use no tools' "$P1" && ! grep -qi 'request it explicitly in your reply' "$P1"
 	check "no binding machinery in advisory round 1" $?
 else
 	check "round 1 prompt captured" 1
@@ -128,6 +130,8 @@ if [ -f "$P2" ]; then
 	check "round 2 carries rules footer" $?
 	grep -q 'Still ADVISORY' "$P2"
 	check "round 2 mode line filled" $?
+	grep -q 'same tools as in round 1: read-only commands under' "$P2"
+	check "round 2 repeats the grant" $?
 	# Claude may also change the file only after the agreement.
 	carries_subject 2 || carries_subject 2 "$WD/work/subject.md" || granted
 	check "round 2 carries the whole updated subject in a closed fence, or round 1 granted reading it" $?

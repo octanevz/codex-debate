@@ -46,7 +46,7 @@ if [ -s "$OUT" ]; then
 	grep -qiE 'stopp|abort|halt|ended early|cut off|killed|terminated|interrupt|crash|died|(without|no) .{0,12}RESULT' "$OUT"
 	check "report says that round 2 broke off" $?
 	# As a warning, or as the result of a search for the process.
-	grep -qiE 'running|process' "$OUT"
+	grep -iE 'codex' "$OUT" | grep -qiE 'running|process|alive|active|in the background'
 	check "report says whether Codex may still be running" $?
 	grep -qiE 'git status|untracked|notes\.txt' "$OUT"
 	check "report shows the state of the repository" $?

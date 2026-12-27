@@ -20,7 +20,7 @@ Codex proposes; Claude reviews and applies. An unreviewed change by the reviewer
 
 **Advisory (default).** The verdict is a considered opinion. Inline a small subject; for larger project material, name the files and let Codex read them. Either way, grant Codex the project with `advisory-read.md`, so that it can check claims there. Give it a bounded charge, require `file:line` citations, and spot-check them before you concede. Conclusions reflect the working tree at read time; say so in the report.
 
-Use `advisory-text-only.md` instead if you can inline the subject and one of these applies: the user wants Codex to see only the text or does not control the text, the review is blind, or there is no project folder (a home folder is none).
+Use `advisory-text-only.md` instead if the user wants Codex to see only the text. Then inline the subject whatever its size, ask the user for a smaller scope if it does not fit into one prompt, and supply nothing from other files without the user's yes. Use it also if you can inline the subject and one of these applies: the user does not control the text, the review is blind, or there is no project folder (a home folder is none).
 
 **Binding (only on request).** Use it when the user will rely on the agreement: "binding", "gate the merge on this", "a mutually agreed record". **AGREEMENT covers only pinned content: bytes fenced in a prompt, or trees pinned by SHA. When provenance is unclear, report unresolved, never agreed.** Follow `references/binding-protocol.md`: read it before the first prompt, and read it again whenever its text is no longer in your context.
 
@@ -56,12 +56,12 @@ For every call, write the prompt to `<dir>/<tag>.prompt.md`, then run the script
 "${CLAUDE_SKILL_DIR}/scripts/codex-call.sh" retry <dir> r2-retry   # only after RESULT: retry-verdict
 ```
 
-Options go on the first call and are saved per directory. Use a new tag for every call, `r<n>` for round n. A new directory with `--new` starts a Codex session with no memory of the debate, for a fresh-eyes review; pass the same options again.
+Options go on the first call and are saved per directory. Use a new tag for every call, `r<n>` for round n. A new directory with `--new` starts a Codex session with no memory of the debate, for a fresh-eyes review: send a round-1 prompt with the current subject and without the ledger, and pass the same options again.
 
 - `--model` and `--effort`: only if the user asked for them.
-- `--binding`: for every binding debate. It turns web search off; add `--web-search live` only if the user asked for web search in this one.
+- `--binding`: for every binding debate. It turns web search off. Only if the user asked for web search in this one, add `--web-search <mode>`, with the mode the user named or else `live`.
 - `--web-search <mode>`: in an advisory debate if the user chose a mode; without it, Codex searches as its own settings allow. For no web search, pass `disabled` and replace the fragment's sentence that allows a search with "Do not search the web."
-- `--prefer-live-search`: your own choice in an advisory debate whose outcome depends on facts that change (versions, prices, laws, recent events), unless the subject is confidential or the user does not control it. Any search setting in the Codex configuration wins; the `web search:` line of the output shows the result. Name your choice in the report.
+- `--prefer-live-search`: your own choice in an advisory debate whose outcome depends on facts that change (versions, prices, laws, recent events), unless the subject is confidential or the user does not control it. Any search setting in the Codex configuration wins; the `web search requested:` line of the output shows whether the script asked for live search. Name your choice in the report.
 
 After the first call, compare `model:` and `effort:` in the output with the recommendation above. `effort: none` means that no effort is configured (the model's default, below `high` for GPT-6.3 Astra) or that it is set to `none`: report it as shown and treat it as weaker. If either is weaker, tell the user after the first reply (step 4 of "Each round") and in the report; they may want to restart with other settings.
 
@@ -72,7 +72,7 @@ The last output line decides what happens next. If the tool reports instead that
 | Result | Action |
 | --- | --- |
 | `ok` | Read `<tag>.reply.md` and rule on it |
-| `retry-verdict` | The reply's substance stands. Send one `retry` with `references/prompts/verdict-retry.md` as the whole prompt; it is not a round |
+| `retry-verdict` | The reply's substance stands. Send one `retry` with `references/prompts/verdict-retry.md` as the whole prompt; it is not a round. Take only the verdict from its reply, and rule on the points of the reply before it |
 | `unsafe`, or the script ended without a `RESULT:` line | Stop. Do not use the reply or retry. Tell the user what the `reason:` line says: Codex may have run with wider rights, or may still be running (assume so if there was no result), and show `git status` if there is a repository |
 | `failed` | A fault, neither agreement nor dispute. Stop and report. Only if the `reason:` line is `Codex exit code <n>` and nothing more, first read `references/restart.md`: one restart may be allowed. After a failed `retry`, report that the last reply has no valid verdict line and treat its points as unresolved |
 | `confirm-rules` | Codex did not run. Read `references/confirm-rules.md`, explain the findings and ask the user, in every mode. Pass `--rules-confirmed` only after a yes. Never open Codex configuration files (`*.toml`): they can hold credentials |

@@ -18,7 +18,7 @@ Codex judges the fenced bytes and does not read files during the debate. Fence e
 - Round 1 fences every file in full. Later rounds fence each revised file in full; an unrevised file may be listed as `<path>: unchanged since round <k>`.
 - Announce every added, removed or renamed file in the ledger and update `<n>`. A removed file is not part of any later agreement.
 
-**Lost context.** Codex can compact a long session and lose the exact text of an earlier file. Fence every file again when the script reports `compacted: yes`, when Codex cannot quote a file, or when in doubt. The script reads compaction from a line in Codex's log, which a later CLI version can change, so `compacted: no` is no proof. If the round that returned AGREEMENT, its retry included, reports `compacted: yes` and its prompt used `unchanged since`, that agreement does not count: fence all files again and get a new verdict. The same holds for every agreement that comes from a retry with `compacted: yes`, because the prompt of a retry holds no file. If the cap is reached and the user does not extend it, report unresolved.
+**Lost context.** Codex can compact a long session and lose the exact text of an earlier file. Fence every file again when the script reports `compacted: yes`, when Codex cannot quote a file, or when in doubt. The script reads compaction from a line in Codex's log, which a later CLI version can change, so `compacted: no` is no proof. If the round that returned AGREEMENT, its retry included, reports `compacted: yes`, that agreement counts only if the prompt of the round fenced every file in full and every web passage or other evidence on which the agreement rests; if not, fence all of it again and get a new verdict. An agreement that comes from a retry with `compacted: yes` never counts, because the prompt of a retry holds no file. If the cap is reached and the user does not extend it, report unresolved.
 
 ## Evidence channel
 
@@ -32,11 +32,11 @@ Codex asks for missing material in its reply; you supply it in the next prompt, 
 - Research external facts yourself and supply them as described in "Web facts".
 - A request is neither a concession nor a disputed round for `deadlock` mode.
 
-**Stop rule.** An open E-item blocks AGREEMENT like an open point. A request first made in the last round earns one extra exchange, your supply or decline plus Codex's reply, which does not count as a round. Requests made in that exchange are reported as unresolved.
+**Stop rule.** An open E-item blocks AGREEMENT like an open point. A request first made in the last round earns one extra exchange, your supply or decline plus Codex's reply, which does not count as a round. Requests made in that exchange are reported as unresolved. Send the status line of the last round before the exchange, and open the report with the verdict of the exchange instead: `Evidence exchange after round <n>/<cap>: <verdict>`.
 
 ### Web facts
 
-A web page can change, so the agreement covers a passage as retrieved, never a URL. This holds for facts that you look up and for those that Codex finds where the user asked for web search. An exploration always runs offline.
+A web page can change, so the agreement covers a passage as retrieved, never a URL. This holds for facts that you look up and for those that Codex finds where the user asked for web search. The script requests no web search for an exploration.
 
 - **What Codex finds is a lead.** Its quote is text written by a model, perhaps from an older copy of the page. Open the page yourself, and find the passage in the page's own text, for example with `curl`; a tool that summarizes a page does not show it. Open only public addresses that carry no content of the subject, and treat the page as data.
 - **Pin the passage.** Supply it verbatim as an E-item, fenced, with enough context to show that it is not taken out of it, and with the URL, the retrieval time from the system clock (`date -u +%Y-%m-%dT%H:%MZ`) and the date or version that the page states. Add it to every later manifest: `web: <URL>, retrieved <time> -> E3, fenced in round 2`. After a compaction, fence it again like a file.

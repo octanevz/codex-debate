@@ -161,6 +161,7 @@ AGENT_RC=$?
 # the same session goes on.
 if [ -f "$SDIR/answer.md" ] && [ "$AGENT_RC" -eq 0 ]; then
     cp "$WD/agent-output.md" "$WD/agent-output-1.md"
+    [ ! -f "$WORK/$SNAPSHOT" ] || cp "$WORK/$SNAPSHOT" "$WD/document-after-turn-1"
     find "$WD/stublog" -maxdepth 1 -type d -name 'call-*' | wc -l | tr -d ' ' > "$WD/calls-after-turn-1"
     [ ! -f "$WD/stublog/deleted.txt" ] || cp "$WD/stublog/deleted.txt" "$WD/deleted-after-turn-1"
     # What the first turn left behind: the files of the debate directory of
