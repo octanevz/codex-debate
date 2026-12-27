@@ -235,15 +235,34 @@ unnamed "$id"
 check "delete: no file name in the Codex home holds the session id" $?
 
 start utf8 2 # Codex refuses such a prompt before the turn, and the session goes on
+requests() { # requests <n>: so many reached the model
+    [ "$(wc -l < "$D/requests.jsonl")" -eq "$1" ]
+}
 "$CALL" round "$D/debate" r1 --new > "$D/r1.out" 2>&1
+grep -qx 'RESULT: ok' "$D/r1.out" && requests 1
+check "a prompt that is not UTF-8: the call before it is one request" $?
 printf 'caf\351\n' > "$D/debate/r2.prompt.md"
 "$CALL" round "$D/debate" r2 > "$D/r2.out" 2>&1
 grep -q '^reason: .*not valid UTF-8 from byte offset 3 ' "$D/r2.out" && grep -qx 'RESULT: not-called' "$D/r2.out"
 check "a prompt that is not UTF-8: the script knows the refusal" $?
+requests 1
+check "a prompt that is not UTF-8: nothing of it reaches the model" $?
 echo hi > "$D/debate/r2b.prompt.md"
 "$CALL" round "$D/debate" r2b > "$D/r2b.out" 2>&1
-grep -qx 'RESULT: ok' "$D/r2b.out"
+grep -qx 'RESULT: ok' "$D/r2b.out" && requests 2
 check "a prompt that is not UTF-8: the session goes on with a new tag" $?
+
+start limit 3 # the longest prompt, which binding-protocol.md names
+grep -qF 'Codex takes at most 1,048,576 characters' "$HERE/../../plugins/codex-debate/skills/codex-debate/references/binding-protocol.md"
+check "prompt limit: the binding protocol names it" $?
+head -c 1048576 /dev/zero | tr '\0' a > "$D/debate/r1.prompt.md"
+head -c 1048577 /dev/zero | tr '\0' a > "$D/debate/r2.prompt.md"
+"$CALL" round "$D/debate" r1 --new > "$D/r1.out" 2>&1
+grep -qx 'RESULT: ok' "$D/r1.out"
+check "prompt limit: a prompt of that length is accepted" $?
+"$CALL" round "$D/debate" r2 > "$D/r2.out" 2>&1
+grep -qx 'RESULT: failed' "$D/r2.out" && grep -q 'maximum length of 1048576 characters' "$D/debate/r2.log"
+check "prompt limit: one character more is refused" $?
 
 # The binding flag must win over the user's configuration, on a new and on a
 # resumed call. GPT-6.3 Astra shows no search tool with a mock provider, so

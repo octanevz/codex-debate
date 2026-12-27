@@ -1214,11 +1214,13 @@ if command -v git > /dev/null; then # not in the images of the containers
     setup
     DIFF="$(grep -o 'GIT_NO_REPLACE_OBJECTS=1 git [^`]*' "$HERE/../../plugins/codex-debate/skills/codex-debate/references/binding-protocol.md" | head -n 1)"
     commit() { # commit <text> <digit>: two files, and a submodule at a made-up commit
-        echo "$1" > dir/text && echo "$1" > data.cfg && git add dir data.cfg &&
+        printf 'same\n%s\n' "$1" > dir/text && echo "$1" > data.cfg && git add dir data.cfg &&
             git update-index --add --cacheinfo "160000,$(printf "%040d" 0 | tr 0 "$2"),module" &&
             git -c user.name=t -c user.email=t@example.invalid commit -q -m "$1" && git rev-parse HEAD
     }
-    git init -q "$CASE/repo" && cd "$CASE/repo" && mkdir dir || exit 1
+    # A personal ~/.config/git/attributes or ignore must play no part.
+    git init -q "$CASE/repo" && cd "$CASE/repo" && mkdir dir &&
+        git config core.attributesFile /dev/null && git config core.excludesFile /dev/null || exit 1
     BASE="$(commit old 1)" && TIP="$(commit new 2)" || exit 1
     export BASE TIP
     patch() { (cd "$1" && eval "$DIFF") 2>&1; }
@@ -1240,6 +1242,7 @@ if command -v git > /dev/null; then # not in the images of the containers
     same_patch "diff.ignoreSubmodules" . diff.ignoreSubmodules all
     # With this one, Git also runs the diff program that a submodule names.
     same_patch "diff.submodule" . diff.submodule diff
+    same_patch "diff.context" . diff.context 0
     echo '*.cfg diff=upper' > .git/info/attributes
     same_patch "a text conversion" . diff.upper.textconv 'tr a-z A-Z <'
     git replace "$TIP:data.cfg" "$BASE:data.cfg"
