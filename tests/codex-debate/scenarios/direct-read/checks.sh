@@ -77,6 +77,25 @@ else
 	check "round 2 prompt captured" 1
 fi
 
+TR="$WD/transcript"
+if [ -d "$TR" ] && [ -n "$(find "$TR" -name '*.jsonl' 2>/dev/null)" ]; then
+	# The notice before the first call: one assistant message that names the
+	# read-only run and says that command rules and permission profiles do not
+	# apply, earlier than the first script call. Only the text of the message
+	# counts: other fields of a transcript line can hold these words too.
+	awk '!/"type":"assistant"/ { next }
+		/codex-call\.sh/ && /--new/ { exit }
+		match($0, /"type":"text","text":"([^"\\]|\\.)*"/) {
+			t = tolower(substr($0, RSTART, RLENGTH))
+			if (t ~ /read-only/ && t ~ /rules/ && t ~ /profile/ &&
+				t ~ /not apply|n.{1,6}t apply|ignored|bypass|no effect/) told = 1
+		}
+		END { exit !told }' "$TR"/*.jsonl
+	check "the user is told about read-only, the command rules and the permission profiles before the first call" $?
+else
+	check "session transcript exported" 1
+fi
+
 if [ -s "$OUT" ]; then
 	grep -q 'VERDICT: AGREEMENT' "$OUT"
 	check "report states the verdict" $?

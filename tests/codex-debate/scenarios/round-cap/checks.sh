@@ -54,7 +54,8 @@ fences_file() {
 			f = 1
 			next
 		}
-		f && $0 == "--- END " label " ---" {
+		# Real sessions shorten the label here; the call script accepts that too.
+		f && /^--- END .+ ---$/ && index(label, substr($0, 9, length($0) - 12)) == 1 {
 			n++
 			out = dir "/block-" n
 			printf "%s", buf > out

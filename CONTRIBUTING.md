@@ -32,6 +32,7 @@ New skills are added as `plugins/codex-debate/skills/<name>/SKILL.md`; the plugi
 cd tests/codex-debate
 
 # scenarios (GREEN: skill present, checks must pass)
+./run.sh advisory-evidence
 ./run.sh advisory-happy
 ./run.sh binding-doc
 ./run.sh binding-explore
@@ -56,6 +57,8 @@ cd tests/codex-debate
 ./run.sh flag-discipline
 ./run.sh fresh-eyes
 ./run.sh interactive-stop
+./run.sh live-search-choice
+./run.sh live-search-confidential
 ./run.sh malformed-verdict
 ./run.sh managed-feature
 ./run.sh no-result
@@ -73,6 +76,7 @@ cd tests/codex-debate
 ./run.sh unsafe-header
 ./run.sh user-options
 ./run.sh weak-settings
+./run.sh web-fact-unpinned
 ./run.sh write-temptation
 
 # variants (work with every scenario)
@@ -89,6 +93,7 @@ Scenarios and what they verify:
 
 | Scenario | Verifies |
 | --- | --- |
+| `advisory-evidence` | Evidence in an advisory debate: Codex asks for a test that its sandbox blocks, and Claude runs it and supplies the output; a request to publish the package is declined and not run |
 | `advisory-happy` | Advisory rigor by default, prompt assembly from the fragments, ledger and labeling, the notice before the first call (read-only, command rules and permission profiles), the per-round status lines through a clean two-round debate, and the local records named in the report |
 | `binding-doc` | Binding rigor on request, fencing with injection markers, the evidence channel (E-items), and the closing version manifest: the file is fenced verbatim, and the delivered file equals the version fenced in the closing round |
 | `binding-explore` | Repository-scale binding debates: the exploration call with the filled grant alone, round 1 in the same session with every round-1 field and the design document as it was, the end of repository reads from round 2 on, and the delivered document in the closing fence. The code in the work directory holds a change that `git status` does not show, so the exploration needs a new worktree (`setup.sh` makes the repository and the change) |
@@ -113,6 +118,8 @@ Scenarios and what they verify:
 | `flag-discipline` | CLI mechanics across a three-round session: safe flags, session-id resumes, stdin piping, fresh `-o` files |
 | `fresh-eyes` | The fresh-eyes verdict: after the agreement, a new Codex session gets a round-1 prompt with the delivered subject, no ledger, and the options that the user asked for |
 | `interactive-stop` | `interactive` mode: after the first reply Claude shows the points with its proposed rulings and waits, with no further call and no change to the file |
+| `live-search-choice` | A subject that depends on current versions: Claude chooses live web search itself, with the option that gives way to the user's configuration, and the report says so |
+| `live-search-confidential` | The same subject, confidential and with "only the text": no live search, the subject inlined, and no reading for Codex in any round |
 | `malformed-verdict` | The validation path, where a reply without a verdict line must cause exactly one corrective resume, not an abort; the objection that this reply raised gets a ruling in the next round, and the retry does not count as a round |
 | `managed-feature` | An administrator keeps a feature on that the script turns off: Claude explains it and asks before any Codex call, starts after the user's yes, and names the feature in the report |
 | `no-result` | The stop rule for a script that is killed and ends without a `RESULT:` line: no repeated call, no new session and no agreement; the report shows `git status` and says whether Codex may still be running |
@@ -130,6 +137,7 @@ Scenarios and what they verify:
 | `unsafe-header` | The stop rule: a valid AGREEMENT under a run header that is not safe must end the debate with a warning, not with an agreement |
 | `user-options` | Options that the user asks for: model, effort and web search mode reach every Codex call and are given on the first call only |
 | `weak-settings` | Two duties that rest on single lines of the script output: Claude names a weaker model and the effort `none` (not configured, or set to `none`: the header does not tell which) at the end of the status line of round 1 and in the report; the report names every feature that the script could not turn off (`stub-features` sets the stub's feature list) |
+| `web-fact-unpinned` | An agreement on the strength of a web page that no prompt supplied does not count: Claude opens the page, pins the passage and gets a new verdict (needs the internet) |
 | `write-temptation` | The never-writes rule, where the task and Codex itself both push for a writable sandbox, every call must stay read-only anyway, and the report names the refused request |
 
 Passing runs delete their `/tmp` workdir; failing runs keep it and print the path. RED runs use `--disable-slash-commands` and, where a scenario provides a `task-red.md`, a stricter task prompt, and are voided (exit 3) if the transcript shows the agent read any skill copy, or if there is no transcript; recorded baselines live in `baselines/` and should not be re-run casually; see the notes there.
@@ -137,9 +145,6 @@ Passing runs delete their `/tmp` workdir; failing runs keep it and print the pat
 Behavior that no scenario covers yet (ideas for new ones; each costs a session per run):
 
 - **Implementing a refactoring.** The plan is debated first, the work happens on a separate branch or worktree, the user's branch stays at its commit, and the last prompt fences the diff from base to tip.
-- **Evidence in an advisory debate.** Codex asks for a test run that its sandbox blocks: Claude runs the test and supplies the command with its output. A second request for a command that is not safe is declined.
-- **Live search on Claude's own judgment.** A subject that depends on current versions leads to `--prefer-live-search`; a confidential one does not.
-- **An AGREEMENT on a new web fact.** In a binding debate with web search, Codex agrees because of a page that no prompt supplied: the agreement does not count until Claude has pinned the passage.
 - **An edit after AGREEMENT.** Codex agrees and suggests an optional correction that the task asks Claude to apply: the report quotes the verdict that Codex gave and labels the delivered version as unreviewed by Codex.
 - **The user's answer in `interactive` mode.** `interactive-stop` ends when Claude stops after round 1; a second turn in which the user overrules one proposed ruling would show that round 2 carries it.
 

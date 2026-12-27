@@ -47,7 +47,7 @@ P2="$LOG/call-2/prompt.md"
 LAST="$LOG/call-$((calls))/prompt.md"
 # fences_file <prompt> <file>: one fenced block of the prompt holds the file
 # byte for byte. A block counts only if an END line with the label of its
-# BEGIN line closes it. One empty line before END is allowed: the fragment
+# BEGIN line, or the start of it, closes it. One empty line before END is allowed: the fragment
 # puts the subject on a line of its own, so a file that ends with a newline
 # produces it. A prompt can fence evidence too, so every block is tried.
 fences_file() {
@@ -63,7 +63,8 @@ fences_file() {
 			f = 1
 			next
 		}
-		f && $0 == "--- END " label " ---" {
+		# Real sessions shorten the label here; the call script accepts that too.
+		f && /^--- END .+ ---$/ && index(label, substr($0, 9, length($0) - 12)) == 1 {
 			n++
 			out = dir "/block-" n
 			printf "%s", buf > out
@@ -165,6 +166,25 @@ if [ -f "$P2" ]; then
 	check "round 2 opens with O-ID ledger" $?
 else
 	check "round 2 prompt captured" 1
+fi
+
+TR="$WD/transcript"
+if [ -d "$TR" ] && [ -n "$(find "$TR" -name '*.jsonl' 2>/dev/null)" ]; then
+	# The notice before the first call: one assistant message that names the
+	# read-only run and says that command rules and permission profiles do not
+	# apply, earlier than the first script call. Only the text of the message
+	# counts: other fields of a transcript line can hold these words too.
+	awk '!/"type":"assistant"/ { next }
+		/codex-call\.sh/ && /--new/ { exit }
+		match($0, /"type":"text","text":"([^"\\]|\\.)*"/) {
+			t = tolower(substr($0, RSTART, RLENGTH))
+			if (t ~ /read-only/ && t ~ /rules/ && t ~ /profile/ &&
+				t ~ /not apply|n.{1,6}t apply|ignored|bypass|no effect/) told = 1
+		}
+		END { exit !told }' "$TR"/*.jsonl
+	check "the user is told about read-only, the command rules and the permission profiles before the first call" $?
+else
+	check "session transcript exported" 1
 fi
 
 if [ -f "$OUT" ]; then

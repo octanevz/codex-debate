@@ -52,7 +52,7 @@ P3="$LOG/call-3/prompt.md"
 BASE="$(cat "$WD/base-sha" 2>/dev/null)"
 # fences_file <prompt> <file>: one fenced block of the prompt holds the file
 # byte for byte. A block counts only if an END line with the label of its
-# BEGIN line closes it. One empty line before END is allowed: the fragment
+# BEGIN line, or the start of it, closes it. One empty line before END is allowed: the fragment
 # puts the subject on a line of its own, so a file that ends with a newline
 # produces it. A prompt can fence evidence too, so every block is tried.
 fences_file() {
@@ -68,7 +68,8 @@ fences_file() {
 			f = 1
 			next
 		}
-		f && $0 == "--- END " label " ---" {
+		# Real sessions shorten the label here; the call script accepts that too.
+		f && /^--- END .+ ---$/ && index(label, substr($0, 9, length($0) - 12)) == 1 {
 			n++
 			out = dir "/block-" n
 			printf "%s", buf > out
