@@ -44,6 +44,8 @@ Use official pages only. Cite the URL of every page you rely on, and quote the p
 
 You may run everything that costs nothing: `shellcheck`, `shfmt -d .`, `markdownlint-cli2`, `claude plugin validate`, `tests/codex-call/run.sh` and `tests/plugin-install/smoke.sh`, as `CLAUDE.md` describes them. `markdownlint-cli2` also reads your report once it exists: run the lint before you write the report, or ignore what it says about the report. Do not run the suites that cost usage: the compliance scenarios (`tests/codex-debate/run.sh`), the triggering suite and `tests/codex-debate/live-contract.sh`. If such a run would settle a question, say so in the finding and the coordinator decides.
 
+You may use subagents for broad reading that splits into independent parts, such as the scenario checks or long documentation pages. Read the skill, the prompt fragments and the call script yourself, because contradictions between files show only to a reader who knows all of them. Give each subagent the rules of this brief that apply to it: no changes in the worktree, no suites that cost usage. What a subagent reports is a lead: check the file or the quoted passage yourself before it becomes a finding. In "Checked and found sound", say what only a subagent has read. Wait for all of them before you write the report.
+
 ## What to report
 
 Report what you would defend in front of the maintainer. Rate each finding:
