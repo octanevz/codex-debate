@@ -59,6 +59,9 @@ jobs:
             debian:10@sha256:58ce6f1271ae1c8a2006ff7d3e54e9874d839f573d8009c20154ad0f2fb0a225 \
             bash /repo/tests/codex-call/run.sh
 
+      - name: Scenario checks against saved sessions
+        run: tests/codex-debate/replay.sh
+
       - name: markdownlint
         run: npx --yes markdownlint-cli2@0.23.2 "**/*.md"
 

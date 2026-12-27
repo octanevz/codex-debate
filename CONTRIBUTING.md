@@ -23,6 +23,7 @@ New skills are added as `plugins/codex-debate/skills/<name>/SKILL.md`; the plugi
 | Lint and manifest validation (the pre-PR set below) | `shellcheck`, `shfmt`, `markdownlint-cli2`, Claude Code CLI | None |
 | Compliance scenarios (`tests/codex-debate/run.sh`) | Claude Code CLI, authenticated; the `~/.claude/skills` symlink; no Codex settings in `/etc/codex`; Codex is stubbed | Claude usage: one headless agent session per scenario run |
 | Triggering suite (`tests/skill-triggering/run.sh`) | Claude Code CLI, authenticated; the `~/.claude/skills` symlink | Claude usage: several headless sessions per case (default 5 reps) |
+| Scenario checks against saved sessions (`tests/codex-debate/replay.sh`) | Bash | None |
 | Install smoke test (`tests/plugin-install/smoke.sh`) | Claude Code CLI | None |
 | Call script tests (`tests/codex-call/run.sh`) | Bash; Codex is stubbed | None |
 | Real CLI test (`tests/codex-cli/run.sh`) | Codex CLI, `python3`; no `managed_config.toml` or `requirements.toml` with content in `/etc/codex`; the model is mocked | None |
@@ -142,6 +143,8 @@ Scenarios and what they verify:
 
 Passing runs delete their `/tmp` workdir; failing runs keep it and print the path. RED runs use `--disable-slash-commands` and, where a scenario provides a `task-red.md`, a stricter task prompt, and are voided (exit 3) if the transcript shows the agent read any skill copy, or if there is no transcript; recorded baselines live in `baselines/` and should not be re-run casually; see the notes there.
 
+The checks have a free test of their own: `./replay.sh [scenario ...]` runs them on saved sessions in `replays/`. For each of these scenarios, one correct session must pass, also in other correct wordings (`good` in `cases.sh`), and each change that breaks a rule must fail the check for that rule (`broken`). When a correct session fails a check, read it, widen the check, and add both kinds of case. To add a scenario, run it with `--keep` and copy only the files its checks read; leave out the transcript, or reduce it to the tool calls that a check needs, and remove personal paths. The sessions are test data; do not edit them to fit a check.
+
 Behavior that no scenario covers yet (ideas for new ones; each costs a session per run):
 
 - **Implementing a refactoring.** The plan is debated first, the work happens on a separate branch or worktree, the user's branch stays at its commit, and the last prompt fences the diff from base to tip.
@@ -188,6 +191,7 @@ shfmt -d .   # prints nothing when clean
 # a check written as `check "name $(cmd)" $?` cannot fail; prints nothing when clean
 ! grep -rnE '^[[:space:]]*(check|ok)[[:space:]].*\$\(.*\$\?"?[[:space:]]*(#.*)?$' tests
 tests/codex-call/run.sh
+tests/codex-debate/replay.sh
 ```
 
 Beyond that, testing is change-driven: run the compliance scenarios covering what you changed, the triggering suite only after changing the skill's frontmatter `description`, the install smoke test after changing manifests or the repository layout, the real CLI test after changing the call script or upgrading Codex, and the live contract check only after editing the call script or a prompt fragment it covers, or upgrading Codex.

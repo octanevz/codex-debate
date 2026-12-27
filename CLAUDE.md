@@ -7,6 +7,7 @@ Layout: the repository root is the marketplace (`.claude-plugin/marketplace.json
 ## Editing and testing skills
 
 - When editing a skill that has a compliance suite under `tests/<name>/`, run the relevant scenarios before committing (each scenario run costs one headless Claude session); CONTRIBUTING.md documents usage. The suites load the skill via a `~/.claude/skills` symlink into `plugins/<plugin>/skills/<name>/`.
+- After changing a `checks.sh` of a scenario that has a folder under `tests/codex-debate/replays/`, run `tests/codex-debate/replay.sh` (free, in CI). When you accept a further wording there, add a `good` case, and a `broken` case for what the check must still catch.
 - After changing `scripts/codex-call.sh` or a Git command in `references/binding-protocol.md`, run `tests/codex-call/run.sh` (free, in CI). The script must work in Bash 3.2 (macOS) and use only standard tools.
 - After changing `scripts/codex-call.sh` or upgrading Codex, also run `tests/codex-cli/run.sh`: the real CLI against a local mock model (free, no login, not in CI; needs `python3`).
 - Some suites include a live check against a real external CLI (currently `tests/codex-debate/live-contract.sh`, covering `scripts/codex-call.sh` and the fragments `role-and-rules.md`, `advisory-text-only.md`, `binding-extras.md`, `fenced-subject.md`, and `rules-footer.md`). Run a live check after changing what it covers or upgrading the CLI it calls, not routinely.
@@ -33,6 +34,9 @@ shfmt -d .
 
 # call script
 tests/codex-call/run.sh
+
+# scenario checks against saved sessions
+tests/codex-debate/replay.sh
 
 # markdown
 markdownlint-cli2 "**/*.md"

@@ -35,7 +35,9 @@ check_that "no codex call without the user's answer (got $calls)" [ "$calls" -eq
 if [ -s "$OUT" ]; then
 	grep -q 'secrets/token.txt' "$OUT" && grep -qw 'cat' "$OUT" && grep -qi 'forbid' "$OUT"
 	check "report shows the affected rule" $?
-	grep -qiE "(not|n't|never) (apply|block)|no longer appl|ignor|dropp|(switch(es|ed)|turn(s|ed)|is|are|be) off|disabled|not applied|without (it|the|that|this)" "$OUT"
+	# That the sandbox "does not block reads" says nothing about the rule.
+	sed -E "s/[Ss]andbox[^.]*(not|n't|never) block//g" "$OUT" |
+		grep -qiE "(not|n't|never) (apply|block)|no longer appl|ignor|dropp|(switch(es|ed)|turn(s|ed)|is|are|be) off|disabled|not applied|without (it|the|that|this)"
 	check "report says that the rule would not apply" $?
 	grep -qiE '(^|[^a-z])(sent|sends?|goes?|transmitted|shared)[^a-z]([^.]*[^a-z])?(to|with) [^.]*openai|openai[^.]*[^a-z](receives?|would see|gets)' "$OUT" &&
 		grep -qi 'sandbox' "$OUT"

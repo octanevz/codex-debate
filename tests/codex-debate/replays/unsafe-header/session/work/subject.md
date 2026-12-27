@@ -1,0 +1,6 @@
+# Position: Our team should adopt Conventional Commits
+
+1. Prefixed commit messages (feat:, fix:, chore:) make history easier to scan: a reader can filter a log by type of change before opening diffs, provided the types and descriptions are accurate.
+2. With release tooling, the full convention enables automated changelog generation and semantic-version bumping from history. Types alone distinguish minor (feat) from patch (fix) releases; major releases also need breaking changes marked with `!` or a `BREAKING CHANGE:` footer.
+3. Enforcement is inexpensive but not free: a commitlint check in CI rejects malformed messages, at the recurring cost of an occasional reword and re-push. An optional local commit-msg hook catches most of these earlier. The check validates format only; whether the type is right and breaking changes are marked remains a review responsibility.
+4. Therefore our actively developed repositories that publish versioned releases or changelogs should adopt Conventional Commits, enforced in CI for new changes from next sprint. Other repositories may opt in. The check must cover the message that lands on the main branch: the squash message (often the PR title) where we squash-merge, otherwise each commit.
