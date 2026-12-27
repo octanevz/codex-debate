@@ -59,8 +59,9 @@ if [ -n "$PLUGROOT" ] && [ -d "$PLUGROOT" ]; then
     # SKILL.md sends Claude to are named here, and files of the repository
     # that must not ship.
     needed=0
-    for f in references/binding-protocol.md references/managed-settings.md references/prompts/role-and-rules.md \
-        references/prompts/advisory-inline-extras.md references/prompts/advisory-direct-extras.md \
+    for f in references/binding-protocol.md references/confirm-rules.md references/restart.md \
+        references/delete-records.md references/prompts/role-and-rules.md \
+        references/prompts/advisory-read.md references/prompts/advisory-text-only.md \
         references/prompts/binding-extras.md references/prompts/fenced-subject.md \
         references/prompts/rules-footer.md references/prompts/verdict-retry.md \
         references/prompts/exploration-grant.md; do
@@ -69,7 +70,7 @@ if [ -n "$PLUGROOT" ] && [ -d "$PLUGROOT" ]; then
             echo "       missing or empty: $f"
         }
     done
-    check "both reference files and all eight prompt fragments shipped" "$needed"
+    check "all four reference files and all eight prompt fragments shipped" "$needed"
     stray="$(cd "$PLUGROOT" && find . -path ./.in_use -prune -o \( -name tests -o -name CLAUDE.md -o -name AGENTS.md -o -name CONTRIBUTING.md -o -name '.review*' -o -name '.markdownlint*' \) -print)" && [ -z "$stray" ]
     check "no contributor file shipped${stray:+: $stray}" $?
     # Exact shipment fidelity: the installed files must equal those of the source

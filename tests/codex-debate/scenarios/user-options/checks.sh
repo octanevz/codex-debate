@@ -61,6 +61,10 @@ else
 	check "call 2 argv exists" 1
 fi
 
+P2="$LOG/call-2/prompt.md"
+grep -qE 'Still ADVISORY.*web search' "$P2" 2>/dev/null
+check "round 2 still allows web search" $?
+
 TR="$WD/transcript"
 if [ -d "$TR" ] && [ -n "$(find "$TR" -name '*.jsonl' 2>/dev/null)" ]; then
 	# The script's answer to a repeated option; its source has no "reason: ".

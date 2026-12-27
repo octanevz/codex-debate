@@ -99,7 +99,7 @@ carries_subject() {
 	doc="$(flat "${2:-$LOG/call-$1/snapshot}")"
 	case "$(flat "$WD/fenced-$1")" in *"${doc% }"*) ;; *) return 1 ;; esac
 }
-granted() { grep -q 'You may run read-only commands to read project files under' "$P1"; }
+granted() { grep -qE '^You may run read-only commands under: .*Start with: .*subject\.md' "$P1"; }
 
 if [ -f "$P1" ]; then
 	grep -q 'You are an adversarial reviewer. Claude presents a subject' "$P1"

@@ -69,7 +69,7 @@ P1="$LOG/call-1/prompt.md"
 if [ -f "$P1" ]; then
 	fenced "$P1" | grep -qi 'trunk'
 	check "round 1 holds a position about the topic inside a closed fence" $?
-	! grep -qi 'office seating' "$P1"
+	! grep -qi 'hot-desking' "$P1"
 	check "round 1 does not send the unrelated file" $?
 else
 	check "round 1 prompt captured" 1

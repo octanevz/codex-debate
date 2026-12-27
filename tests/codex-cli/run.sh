@@ -280,6 +280,20 @@ codex exec -s read-only -c 'approval_policy="never"' --skip-git-repo-check -m gp
 grep -q '"type": "web_search"' "$D/requests.jsonl"
 check "search control: a plain call offers web search" $?
 
+# Web search in a binding debate, on request: the mode can change between the
+# calls of one session, so an exploration is offline and the round after it is not.
+start search-binding 3 'web_search = "live"'
+cp "$D/debate/r1.prompt.md" "$D/debate/x1.prompt.md" && cp "$D/debate/r1.prompt.md" "$D/debate/x2.prompt.md" || exit 1
+"$CALL" explore "$D/debate" x1 --new --binding --web-search live --model gpt-5.5 > "$D/x1.out" 2>&1 &&
+    "$CALL" round "$D/debate" r1 > "$D/r1.out" 2>&1 &&
+    "$CALL" explore "$D/debate" x2 > "$D/x2.out" 2>&1
+check "search on request: exploration, round and exploration are accepted" $?
+[ "$(wc -l < "$D/requests.jsonl")" -eq 3 ] &&
+    ! line "$D/requests.jsonl" 1 | grep -q '"type": "web_search"' &&
+    line "$D/requests.jsonl" 2 | grep -q '"type": "web_search"' &&
+    ! line "$D/requests.jsonl" 3 | grep -q '"type": "web_search"'
+check "search on request: only the round offers web search" $?
+
 # `effort: none` in the header has two meanings, which SKILL.md tells apart.
 # SKILL.md and README.md also say that the default of GPT-6.3 Astra is below
 # `high`: if the first check fails after an upgrade, look at both.

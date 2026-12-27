@@ -89,11 +89,12 @@ isolate() { # isolate <dir>: a temporary Codex home and an empty working directo
 }
 
 {
-    round1 advisory-inline-extras.md
+    round1 advisory-text-only.md
     fenced "ARTIFACT v1"
 } > "$WD/p1.md"
 {
-    round1 binding-extras.md "manifest: subject.md -> fenced this round (round 1)"
+    round1 binding-extras.md "manifest: subject.md -> fenced this round (round 1)" |
+        sed 's/{{WEB_LINE}}/Do not search the web./'
     fenced "FILE 1 of 1: subject.md"
 } > "$WD/b1.md"
 
@@ -127,7 +128,7 @@ contract() { # contract <i>
     {
         echo "[O1: conceded] [all other points: conceded; the position is withdrawn]"
         echo
-        strip "$FRAG/rules-footer.md" | sed 's/{{RIGOR_LINE}}/Still ADVISORY; text only./'
+        strip "$FRAG/rules-footer.md" | sed 's/{{RIGOR_LINE}}/Still ADVISORY; text only, and web search if available./'
     } > "$d/r2.prompt.md"
     "$CALL" round "$d" r2 > "$d/r2.out" 2>&1
     rc=$?

@@ -281,6 +281,78 @@ only 1 --no-read-memories --no-subagents --web-search disabled -o "$D/x1.reply.m
     only 3 resume --web-search disabled -o "$D/r1-retry.reply.md" "$SID" -
 ok "no other argument reaches Codex in an exploration, a binding round and a retry" $?
 
+# --- binding with web search, on request: on in rounds, off in explorations ---
+for mode in cached indexed live; do
+    setup
+    reply 1 'map of the code\n'
+    reply 2 "$BAD"
+    reply 3 "$GOOD"
+    reply 4 'no stale reference\n'
+    reply 5 "$AGREE"
+    call explore x1 --new --binding --web-search "$mode"
+    expect "binding with $mode search, exploration" ok 0
+    says 'web search: disabled'
+    ok "binding with $mode search: the output says that the exploration has none" $?
+    call round r1
+    says "web search: $mode"
+    ok "binding with $mode search: the output names the mode of a round" $?
+    call retry r1-retry
+    call explore x2
+    call round r2
+    expect "binding with $mode search, last round" ok 0
+    pair 1 --web-search disabled && pair 4 --web-search disabled &&
+        pair 2 --web-search "$mode" && pair 3 --web-search "$mode" && pair 5 --web-search "$mode"
+    ok "binding with $mode search: every exploration is offline, every other call has the mode" $?
+    grep -qx 1 "$CASE/log/call-5/no-replace"
+    ok "binding with $mode search is still a binding debate" $?
+done
+setup
+reply 1 "$GOOD"
+call round r1 --new --binding --web-search disabled
+expect "binding with web search turned off by name" ok 0
+pair 1 --web-search disabled
+ok "binding with web search turned off by name has none" $?
+
+# --- live search that Claude prefers gives way to every setting about search ---
+prefer() { # prefer <name> <live|as configured>: a new session and its next call
+    reply 1 "$GOOD"
+    reply 2 "$AGREE"
+    call round r1 --new --prefer-live-search --rules-confirmed
+    says "web search: $2"
+    ok "preferred live search, $1: $2" $?
+    call round r2
+    if [ "$2" = live ]; then
+        pair 1 --web-search live && pair 2 --web-search live
+    else
+        ! has 1 --web-search && ! has 2 --web-search
+    fi
+    ok "preferred live search, $1: both calls agree with it" $?
+}
+setup
+prefer "no configuration" live
+setup
+printf 'model = "x"\n# web_search = "disabled"\n  # web_search = "x"\n' > "$CODEX_HOME/config.toml"
+prefer "a commented setting" live
+for setting in 'web_search = "disabled"' '[tools]\nweb_search = false' '[features]\nweb_search_request = false' '"web\\u005fsearch" = "disabled"'; do
+    setup
+    printf '%b\n' "$setting" > "$CODEX_HOME/config.toml"
+    prefer "the user's configuration ($setting)" "as configured"
+done
+setup
+mkdir "$CASE/cwd/.codex" && printf 'web_search = "cached"\n' > "$CASE/cwd/.codex/config.toml"
+prefer "the project's configuration" "as configured"
+for file in config.toml managed_config.toml requirements.toml; do
+    setup
+    mkdir "$SYSTEM" && printf 'allowed_web_search_modes = []\n' > "$SYSTEM/$file"
+    prefer "the system's $file" "as configured"
+    rm -r "$SYSTEM"
+done
+if [ "$(id -u)" -ne 0 ]; then
+    setup
+    : > "$CODEX_HOME/config.toml" && chmod 000 "$CODEX_HOME/config.toml"
+    prefer "a configuration that cannot be read" "as configured"
+fi
+
 # --- a scoped re-exploration between rounds: same session, not a round ---
 setup
 reply 1 'map of the code\n'
@@ -546,7 +618,9 @@ misuse "tag with newline" round 'r1
 x' --new
 misuse "retry as first call" retry r1 --new
 misuse "round without a session" round r1
-misuse "binding with web search" round r1 --new --binding --web-search live
+misuse "binding with preferred live search" round r1 --new --binding --prefer-live-search
+misuse "a search mode and preferred live search" round r1 --new --web-search cached --prefer-live-search
+misuse "preferred live search on a later call" round r1 --prefer-live-search
 misuse "exploration without --binding" explore x1 --new
 misuse "option without value" round r1 --new --model
 misuse "option value that looks like a flag" round r1 --new --model --yolo
@@ -920,7 +994,7 @@ if [ "$(id -u)" -ne 0 ]; then
     shown "unreadable managed defaults" "$SYSTEM/managed_config.toml: cannot be read"
 fi
 rm -rf "$SYSTEM"
-# references/managed-settings.md explains some of them by name, and Claude does
+# references/confirm-rules.md explains some of them by name, and Claude does
 # not open the configuration file.
 rules_case system/managed_config.toml 'approval_policy = "x"\ndefault_permissions = "x"\nmodel = "x"\nmodel_reasoning_effort = "x"\nsandbox_mode = "x"\nweb_search = "x"\n[agents]\n  [features]\n  x = ["y"]\n[hooks]\n[mcp_servers.x]\n[permissions.x]\n[tools]\n'
 mv "$CASE/system" "$SYSTEM"
@@ -960,6 +1034,10 @@ for mode in indexed live; do
 done
 call round r1 --new --binding
 expect "required search modes, binding debate" ok 0
+setup
+reply 1 "$GOOD"
+call round r1 --new --binding --web-search live
+expect "required search modes, binding debate with search" confirm-rules 3
 setup
 reply 1 "$GOOD"
 no_question "required search modes, debate without a mode"

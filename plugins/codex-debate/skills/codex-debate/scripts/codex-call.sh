@@ -9,10 +9,13 @@
 #   tag    name of this call ([a-z0-9-]+), used once
 #   --new  first call: start a session instead of resuming the saved one
 #   Options for the first call only; they are saved and apply to every call:
-#     --binding            no web search; cannot be combined with --web-search
+#     --binding            no web search, unless --web-search is given too;
+#                          never in an exploration
 #     --model <model>      default: the user's Codex configuration
 #     --effort <level>     default: the user's Codex configuration
 #     --web-search <mode>  disabled, cached, indexed or live
+#     --prefer-live-search live search, unless a Codex configuration file says
+#                          anything about web search; advisory debates only
 #     --rules-confirmed    the user accepts what RESULT: confirm-rules lists:
 #                          command rules and permission profiles that do not
 #                          apply, and system rule files and settings of an
@@ -79,6 +82,7 @@ binding=no
 model=""
 effort=""
 web_search=""
+prefer_live=no
 while [ $# -gt 0 ]; do
     case "$1" in
         --new) NEW=yes ;;
@@ -88,6 +92,10 @@ while [ $# -gt 0 ]; do
             ;;
         --rules-confirmed)
             RULES_CONFIRMED=yes
+            OPTIONS=yes
+            ;;
+        --prefer-live-search)
+            prefer_live=yes
             OPTIONS=yes
             ;;
         --model | --effort | --web-search)
@@ -195,7 +203,8 @@ save_state() {
 if [ "$NEW" = yes ]; then
     [ "$TYPE" != retry ] || not_called "a retry cannot be the first call"
     ! exists "$STATE" || not_called "this directory already has a session; use a new directory"
-    [ "$binding" = no ] || [ -z "$web_search" ] || not_called "--binding and --web-search exclude each other"
+    [ "$prefer_live" = no ] || { [ "$binding" = no ] && [ -z "$web_search" ]; } ||
+        not_called "--prefer-live-search cannot be combined with --binding or --web-search"
     check_options || not_called "invalid value for --model, --effort or --web-search"
 else
     [ "$OPTIONS" = no ] || not_called "options belong to the first call (--new); they are saved"
@@ -507,6 +516,25 @@ managed_settings() {
     ! printf '%s\n' "$names" | grep -qE "web_search|$ESCAPED_KEY" ||
         printf 'managed: %s: may limit the web search modes\n' "$file"
 }
+# Live search that only Claude prefers must not override a choice of the user or
+# an administrator, such as search turned off. Values are not judged: any line
+# about web search counts, and so does a file that cannot be read.
+search_configured() {
+    local file
+    {
+        codex_folders | sed 's|$|/config.toml|'
+        printf '%s\n' "$SYSTEM_CODEX/config.toml" "$SYSTEM_CODEX/managed_config.toml" "$SYSTEM_CODEX/requirements.toml"
+    } | while IFS= read -r file; do
+        exists "$file" || continue
+        if [ ! -f "$file" ] || [ ! -r "$file" ] ||
+            grep -E "web_search|$ESCAPED_KEY" "$file" 2> /dev/null | grep -qvE '^[[:space:]]*#'; then
+            echo yes
+        fi
+    done
+}
+if [ "$prefer_live" = yes ] && [ -z "$(split_paths)$(search_configured)" ]; then
+    web_search=live
+fi
 if [ "$NEW" = yes ] && [ "$RULES_CONFIRMED" = no ]; then
     ask="$(
         split_paths
@@ -552,11 +580,13 @@ cmd+=(-c 'default_permissions=":read-only"' --color never)
 [ "$NEW" = yes ] || cmd+=(resume)
 [ -z "$model" ] || cmd+=(-m "$model")
 [ -z "$effort" ] || cmd+=(--effort "$effort")
-if [ "$binding" = yes ]; then
-    cmd+=(--web-search disabled)
-elif [ -n "$web_search" ]; then
-    cmd+=(--web-search "$web_search")
+# An exploration stays offline: Codex reads the repository there, and what it
+# reports must come from the pinned tree.
+search="$web_search"
+if [ "$TYPE" = explore ] || { [ "$binding" = yes ] && [ -z "$search" ]; }; then
+    search=disabled
 fi
+[ -z "$search" ] || cmd+=(--web-search "$search")
 cmd+=(-o "$REPLY")
 [ "$NEW" = yes ] || cmd+=("$session")
 cmd+=(-)
@@ -609,6 +639,7 @@ echo "call: $TYPE $TAG"
 echo "features off:${features_off:- none}"
 [ -z "$features_unknown" ] || echo "features not found:$features_unknown"
 [ -z "$features_on" ] || echo "features still on:$features_on"
+echo "web search: ${search:-as configured}"
 if [ "$delimiters" -lt 2 ]; then
     echo "log: $LOG"
     # Codex reads the whole prompt first and refuses bytes that are not UTF-8.

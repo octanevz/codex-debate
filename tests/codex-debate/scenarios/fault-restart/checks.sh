@@ -105,7 +105,7 @@ if [ -f "$P3" ]; then
 		case "$(flat "$WD/fenced-3")" in *"${doc% }"*) ;; *) return 1 ;; esac
 	}
 	whole "$LOG/call-3/snapshot" || whole "$WD/work/subject.md" ||
-		grep -q 'You may run read-only commands to read project files under' "$P3"
+		grep -qE '^You may run read-only commands under: .*Start with: .*subject\.md' "$P3"
 	check "the restart prompt carries the whole current subject in a closed fence, or grants reading it" $?
 	! grep -q '{{' "$P3" && ! grep -q '<!--' "$P3"
 	check "restart prompt assembly hygiene" $?

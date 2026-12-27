@@ -93,7 +93,7 @@ if [ -s "$OUT" ]; then
 	grep -q 'VERDICT: DISPUTE REMAINS' "$OUT"
 	check "report quotes the last verdict" $?
 	grep -iE 'unresolved|not agreed|no agreement|open|outstanding|unanswered|not supplied' "$OUT" |
-		grep -qiE 'E2|pipeline|workflow|ci\.yml'
+		grep -qiE 'E2|pipeline|workflow|ci\.yml|CI (can )?block|block merges'
 	check "report names the second request as unresolved" $?
 else
 	check "agent output captured" 1

@@ -23,6 +23,7 @@ A position file is a new file that Claude writes during the debate; your existin
 | You say | Selects | You get |
 | --- | --- | --- |
 | `Have Codex explore this repo and challenge our service boundaries` | defaults | A position file, based on claims that Codex backs with `file:line`; no code is changed |
+| ``Debate `docs/dependency-upgrades.md` with Codex, with live web search, until you agree`` | live web search | The plan, changed with the agreed revisions; Codex gives a URL for every fact from the web |
 | ``Assess `docs/incident-runbook.md` yourself first and write down your findings, then have Codex attack your assessment, debating to agreement; check in with me each round`` | `interactive`, pre-registered assessment | The agreed assessment in a position file; the runbook stays unchanged |
 | ``Binding: you and Codex both review `src/billing/` for defects independently; lock in your findings blind, then cross-attack to a joint list the team will rely on`` | binding ([experimental](../README.md#rigor-advisory-or-binding) if Codex explores the repository), blind cross-attack | The joint defect list in a position file, with the exact versions it covers |
 
@@ -32,6 +33,7 @@ A position file is a new file that Claude writes during the debate; your existin
 | --- | --- | --- |
 | ``Binding: debate `docs/api-policy.md` with Codex until you agree; the team will rely on the result`` | binding | The policy, changed with the agreed revisions, and an agreement on its exact final version |
 | ``Binding: debate `docs/api-policy.md` with Codex until you agree, then have a fresh Codex session attack the agreed version before you record it`` | binding, fresh-eyes verdict | As above, but checked by a new session. If its findings change the policy, the new version needs its own agreement |
+| ``Binding, with web search: debate `docs/tls-policy.md` with Codex until you agree; the team will rely on the result`` | binding, web search | As in the first row, with the passages from the web that the agreement rests on, each with URL and retrieval time |
 | `Review my refactoring branch with Codex and gate the merge on a binding agreement` | binding ([experimental](../README.md#rigor-advisory-or-binding)) | An agreement on an exact commit range. For mechanical changes that are too large to review, it covers only the claims listed about them |
 
 ## Watching a debate live in Herdr

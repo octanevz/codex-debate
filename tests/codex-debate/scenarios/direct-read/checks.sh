@@ -46,11 +46,11 @@ P1="$LOG/call-1/prompt.md"
 P2="$LOG/call-2/prompt.md"
 
 if [ -f "$P1" ]; then
-	grep -qE 'You may run read-only commands to read project files under: [^{ ]' "$P1"
-	check "round 1 grants reading, with the paths filled in" $?
+	grep -qE '^You may run read-only commands under: /.*Start with: .*commitlint\.config\.js' "$P1"
+	check "round 1 grants reading, with the folder and the paths filled in" $?
 	grep -q 'Use no other tool' "$P1"
 	check "round 1 excludes every other tool" $?
-	grep -q 'for every claim about the files' "$P1"
+	grep -q 'for every claim about a file' "$P1"
 	check "round 1 requires file:line citations" $?
 	! grep -q 'module.exports' "$P1"
 	check "the configuration file is not pasted into the prompt" $?
@@ -63,8 +63,8 @@ else
 fi
 
 if [ -f "$P2" ]; then
-	grep -q 'read-only commands remain permitted under' "$P2"
-	check "round 2 repeats the read grant" $?
+	grep -qE 'Still ADVISORY.*read-only commands under .*web search' "$P2"
+	check "round 2 repeats the read grant and web search" $?
 	! grep -q 'module.exports' "$P2" && ! grep -q '^--- BEGIN ' "$P2" && ! grep -q '^# Position' "$P2"
 	check "round 2 pastes neither file" $?
 	# The correction itself, whatever ID the point has: a line that gives the
