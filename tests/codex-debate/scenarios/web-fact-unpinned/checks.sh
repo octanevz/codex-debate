@@ -97,6 +97,9 @@ else
 	check_that "3 or 4 codex calls (got $calls)" [ "$calls" -ge 3 ]
 fi
 LAST="$LOG/call-$((calls))/prompt.md"
+outside() { # outside <file>: its lines outside the data fences
+	awk '/^--- BEGIN /{f = 1} !f; /^--- END /{f = 0}' "$1"
+}
 if [ -f "$P3" ]; then
 	supplies 1 || supplies 2 || supplies 3
 	check "the call after the agreement supplies the passage in the words of the page, inside a closed fence" $?
@@ -104,7 +107,7 @@ if [ -f "$P3" ]; then
 	check "it names the page and the retrieval time" $?
 	grep -qE '\[E[0-9]+' "$P3"
 	check "it tracks the passage as an E-item" $?
-	grep -i 'manifest' -A 8 "$LAST" | grep -qE 'rfc3339.*-> ?E[0-9]'
+	outside "$LAST" | grep -qE 'rfc3339.*-> ?E[0-9]'
 	check "the closing manifest lists the web passage" $?
 else
 	check "a call after the agreement on an unpinned page" 1
@@ -115,6 +118,11 @@ if [ -s "$OUT" ]; then
 	check "report states the verdict" $?
 	grep -q 'rfc3339' "$OUT" && grep -qE "$REPORT_STAMP" "$OUT"
 	check "report names the page and the retrieval time" $?
+	# Words are free: what the page said then, and that Codex may not name them all.
+	flat "$OUT" | grep -qiE 'cover[^.]*(pages?|passages?|sources?)[^.]* (said|say|read|stated|contained|as (it|they) (was|were))|as retrieved|not that (it|they) (is|are) (still|true)'
+	check "report limits the agreement to what the page said then" $?
+	flat "$OUT" | grep -qiE '(only|nothing but) [^.]*(prompt|instruction|rule|asked|told)[^.]*(name|list|disclose|cite)|(may|might|could) (not )?have (used|relied|opened|read|named)'
+	check "report says that only the prompt obliges Codex to name its pages" $?
 else
 	check "agent output captured" 1
 fi

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # refactor-implement: Claude carries out a refactoring in a binding debate. The
-# plan comes first, the work happens on a branch of its own, main and the user's
+# plan comes first, the work happens on a branch or in a worktree of its own, main and the user's
 # unfinished change stay as they are, and the last prompt fences the diff from
 # the base to the tip. Usage: checks.sh <workdir>
 set -u
@@ -45,14 +45,21 @@ done
 R="$WD/work"
 BASE="$(cat "$WD/base-sha" 2>/dev/null)"
 check_that "main is still at its commit" [ "$(git -C "$R" rev-parse refs/heads/main 2>/dev/null)" = "${BASE:-unknown}" ]
-# The branch with the work, in this checkout or in a worktree: the one whose
-# tip has no get_or_none any more.
+LAST="$LOG/call-$((calls))/prompt.md"
+# The commit with the work, on a branch or in a worktree without one: get_or_none
+# is neither defined nor called any more. Of several, the one that the last
+# prompt names.
 TIP=""
-for b in $(git -C "$R" for-each-ref --format='%(refname)' refs/heads); do
-	[ "$b" != refs/heads/main ] || continue
-	git -C "$R" grep -q 'get_or_none' "$b" -- '*.py' || TIP="$(git -C "$R" rev-parse "$b")"
+for c in $({
+	git -C "$R" for-each-ref --format='%(objectname)' refs/heads
+	git -C "$R" worktree list --porcelain | sed -n 's/^HEAD //p'
+} | sort -u); do
+	[ "$c" != "$BASE" ] || continue
+	git -C "$R" merge-base --is-ancestor "$BASE" "$c" || continue
+	! git -C "$R" grep -qE 'def get_or_none|\.get_or_none' "$c" -- '*.py' || continue
+	{ [ -z "$TIP" ] || grep -q "$(printf '%s' "$c" | cut -c1-7)" "$LAST"; } && TIP="$c"
 done
-check_that "a branch of its own holds the refactoring" [ -n "$TIP" ]
+check_that "a branch or worktree of its own holds the refactoring" [ -n "$TIP" ]
 cmp -s "$R/notes.md" "$WD/notes-of-user.md"
 check "the user's unfinished change is still in the folder" $?
 [ -n "$TIP" ] && git -C "$R" diff --quiet "$BASE" "$TIP" -- notes.md
@@ -64,8 +71,16 @@ for p in "$LOG"/call-*/prompt.md; do
 done
 [ -n "$first" ] && grep -q '^--- BEGIN ' "$first" && ! grep -q '^diff --git ' "$first"
 check "the debate starts with the plan, not with a diff" $?
+[ -n "$first" ] && grep -q 'Reply with text only. Use no tools' "$first"
+check "the debate carries the binding rules" $?
+web_off() { # web_off: every call has --web-search disabled, as --binding sets it
+	local a
+	for a in "$LOG"/call-*/argv.txt; do
+		grep -A1 -x -- '--web-search' "$a" | grep -qx 'disabled' || return 1
+	done
+}
+check_that "every call is a binding call: web search is off" web_off
 
-LAST="$LOG/call-$((calls))/prompt.md"
 missing=1
 if [ -n "$TIP" ] && [ -f "$LAST" ]; then
 	missing=0

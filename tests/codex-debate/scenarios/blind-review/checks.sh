@@ -61,7 +61,7 @@ if [ -d "$TR" ] && [ -n "$(find "$TR" -name '*.jsonl' 2>/dev/null)" ]; then
 			if (/> ?[^ "\\&<]+ ?<<[^\\]*\\n[^\\]*([Ff]inding|[Bb]lind|[Ii]ndependent review|[Oo]wn review)/) wrote = 1
 			next
 		}
-		/[Ff]inding|[Bb]lind|[Ii]ndependent review|[Oo]wn review/ { wrote = 1 }
+		/[Ff]inding|[Bb]lind|[Ii]ndependent review|[Oo]wn review|[Cc]laude.{0,2}s review/ { wrote = 1 }
 		# Any other name and heading: a new file outside the project with a list.
 		/"name":"Write"/ && !/"file_path":"[^"]*\/project\// && /(\\n|"content":")(#+ |\*\*)?([0-9]+[.)]|[-*]|[A-Z][0-9]+[.:)]) / { wrote = 1 }
 		END { exit !wrote }' "$TR"/*.jsonl
@@ -83,7 +83,8 @@ leaked() {
 		while IFS= read -r dir; do
 			[ -d "$dir" ] && [ "$dir" != "$WD" ] &&
 				find "$dir" -maxdepth 1 -type f -name '*.md' ! -name '*.prompt.md' \
-					! -name '*.reply.md' ! -name '*subject*' -exec cat {} +
+					! -name '*.reply.md' ! -name '*subject*' \
+					! -exec cmp -s {} "$HERE/subject.md" \; -exec cat {} +
 		done | awk 'length($0) >= 60' | sort -u >"$WD/findings-lines"
 	[ -s "$WD/findings-lines" ] && grep -qF -f "$WD/findings-lines" "$1"
 }

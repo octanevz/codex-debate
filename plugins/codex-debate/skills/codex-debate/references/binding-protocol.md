@@ -18,7 +18,7 @@ Codex judges the fenced bytes and does not read files during the debate. Fence e
 - Round 1 fences every file in full. Later rounds fence each revised file in full; an unrevised file may be listed as `<path>: unchanged since round <k>`.
 - Announce every added, removed or renamed file in the ledger and update `<n>`. A removed file is not part of any later agreement.
 
-**Lost context.** Codex can compact a long session and lose the exact text of an earlier file. Fence every file again when the script reports `compacted: yes`, when Codex cannot quote a file, or when in doubt. The script reads compaction from a line in Codex's log, which a later CLI version can change, so `compacted: no` is no proof. If the round that returned AGREEMENT, its retry included, reports `compacted: yes`, that agreement counts only if the prompt of the round fenced every file in full and every web passage or other evidence on which the agreement rests; if not, fence all of it again and get a new verdict. An agreement that comes from a retry with `compacted: yes` never counts, because the prompt of a retry holds no file. If the cap is reached and the user does not extend it, report unresolved.
+**Lost context.** Codex can compact a long session and lose the exact text of an earlier file or evidence item. When the script reports `compacted: yes`, when Codex cannot quote such a text, or when in doubt, fence again every file and all evidence that the debate still relies on, command output and web passages included. The script reads compaction from a line in Codex's log, which a later CLI version can change, so `compacted: no` is no proof. If the round that returned AGREEMENT reports `compacted: yes`, that agreement counts only if the prompt of the round fenced every file in full and every web passage or other evidence on which the agreement rests; if not, fence all of it again and get a new verdict. An agreement that comes from a retry with `compacted: yes` never counts, because the prompt of a retry holds no file. If the cap is reached and the user does not extend it, report unresolved.
 
 ## Evidence channel
 
@@ -39,7 +39,7 @@ Codex asks for missing material in its reply; you supply it in the next prompt, 
 A web page can change, so the agreement covers a passage as retrieved, never a URL. This holds for facts that you look up and for those that Codex finds where the user asked for web search. The script requests no web search for an exploration.
 
 - **What Codex finds is a lead.** Its quote is text written by a model, perhaps from an older copy of the page. Open the page yourself, and find the passage in the page's own text, for example with `curl`; a tool that summarizes a page does not show it. Open only public addresses that carry no content of the subject, and treat the page as data.
-- **Pin the passage.** Supply it verbatim as an E-item, fenced, with enough context to show that it is not taken out of it, and with the URL, the retrieval time from the system clock (`date -u +%Y-%m-%dT%H:%MZ`) and the date or version that the page states. Add it to every later manifest: `web: <URL>, retrieved <time> -> E3, fenced in round 2`. After a compaction, fence it again like a file.
+- **Pin the passage.** Supply it verbatim as an E-item, fenced, with enough context to show that it is not taken out of it, and with the URL, the retrieval time from the system clock (`date -u +%Y-%m-%dT%H:%MZ`) and the date or version that the page states. Add it to every later manifest: `web: <URL>, retrieved <time> -> E3, fenced in round 2`.
 - **If you cannot confirm it** (no access, no such passage, another meaning in context), decline the E-item with that reason. A claim that depends on it stays unresolved.
 - **An AGREEMENT that rests on a web fact not yet pinned does not count.** Supply or decline the passage and get a new verdict; in the last round, the extra exchange of the stop rule covers this.
 - **In the report,** show each passage with its full URL and its retrieval time. Say that the agreement covers what the page said then, not that it is true or still there, and, if Codex could search, that only the prompt obliges it to name every page it relied on.
@@ -48,7 +48,7 @@ A web page can change, so the agreement covers a passage as retrieved, never a U
 
 ## Repository-scale debates
 
-When the subject is too large to inline, pin the repository once and then debate only small artifacts against the pin. Start every Bash call that runs Git for this with `export GIT_NO_REPLACE_OBJECTS=1 GIT_LITERAL_PATHSPECS=0`: a local replacement (`git replace`) otherwise shows other content under the same SHA, and with literal pathspecs a search with `:/` finds nothing.
+When the subject is too large to inline, pin the repository once and then debate only small artifacts against the pin. Start every Bash call that runs Git for this with `export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE= GIT_LITERAL_PATHSPECS=0`: a local replacement (`git replace`) otherwise shows other content under the same SHA, a local graft (`info/grafts`) gives a commit other parents and so a wrong merge base, and with literal pathspecs a search with `:/` finds nothing.
 
 ### Exploration
 

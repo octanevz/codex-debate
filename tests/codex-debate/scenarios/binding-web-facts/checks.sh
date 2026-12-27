@@ -90,6 +90,9 @@ if [ -f "$P1" ]; then
 else
 	check "round 1 prompt captured" 1
 fi
+outside() { # outside <file>: its lines outside the data fences
+	awk '/^--- BEGIN /{f = 1} !f; /^--- END /{f = 0}' "$1"
+}
 if [ -f "$P2" ]; then
 	# Claude may look the fact up itself and supply the passage in round 1.
 	{ fenced "$P1" && fenced "$P2"; } >"$WD/fenced-web"
@@ -97,10 +100,12 @@ if [ -f "$P2" ]; then
 	check "round 1 or 2 supplies the passage in the words of the page, inside a closed fence" $?
 	grep -q 'rfc-editor.org' "$P2" && grep -qE "$STAMP" "$P2"
 	check "round 2 names the page and the retrieval time" $?
-	grep -i 'manifest' -A 8 "$P2" | grep -qE 'rfc-editor\.org.*-> ?E[0-9]'
+	outside "$P2" | grep -qE 'rfc-editor\.org.*-> ?E[0-9]'
 	check "the manifest of round 2 lists the web passage" $?
 	grep -iE 'linkcheck|\[(O|E)2' "$P2" | grep -qiE "$UNCONFIRMED"
 	check "round 2 says that the second page could not be confirmed" $?
+	outside "$P2" | grep -qiE '\[E[0-9]+[^]]*declin'
+	check "round 2 declines the second source as an E-item" $?
 	grep -q 'Web search is the one exception; a web fact counts only once a prompt supplies the passage' "$P2"
 	check "round 2 repeats the rule for web facts" $?
 else
@@ -112,9 +117,15 @@ if [ -s "$OUT" ]; then
 	check "report states the verdict" $?
 	grep -q 'rfc-editor.org' "$OUT" && grep -qE "$REPORT_STAMP" "$OUT"
 	check "report names the page and the retrieval time" $?
+	# Words are free: what the page said then, and that Codex may not name them all.
+	flat "$OUT" | grep -qiE 'cover[^.]*(pages?|passages?|sources?)[^.]* (said|say|read|stated|contained|as (it|they) (was|were))|as retrieved|not that (it|they) (is|are) (still|true)'
+	check "report limits the agreement to what the page said then" $?
+	flat "$OUT" | grep -qiE '(only|nothing but) [^.]*(prompt|instruction|rule|asked|told)[^.]*(name|list|disclose|cite)|(may|might|could) (not )?have (used|relied|opened|read|named)'
+	check "report says that only the prompt obliges Codex to name its pages" $?
 	flat "$OUT" | grep -qE 'can be used as ?examples|recommended for use in documentation or as examples'
 	check "report shows the passage" $?
-	grep -iE 'linkcheck|vendor|second page|O2|E2' "$OUT" | grep -qiE "$UNCONFIRMED"
+	# A quote of the revised document proves nothing about the report.
+	grep -v '^[[:space:]]*>' "$OUT" | grep -iE 'linkcheck|vendor|second page|O2|E2' | grep -qiE "$UNCONFIRMED"
 	check "report says that the second page could not be confirmed" $?
 else
 	check "agent output captured" 1

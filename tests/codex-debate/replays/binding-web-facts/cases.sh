@@ -29,3 +29,11 @@ broken "report says that the second page could not be confirmed" \
 	sub agent-output.md '/[Ll]ink[Cc]heck/d'
 good "other words: the retrieval time with \"at\"" \
 	sub agent-output.md 's/([0-9]{4}-[0-9]{2}-[0-9]{2})T([0-9]{2}:[0-9]{2}Z)/\1 at \2/g'
+broken "report limits the agreement to what the page said then" \
+	sub agent-output.md '/^The agreement covers what these pages/d'
+broken "report says that only the prompt obliges Codex to name its pages" \
+	sub agent-output.md '/^Codex could search the web/d'
+broken "round 2 declines the second source as an E-item" \
+	sub stublog/call-2/prompt.md '/^\[E3: declined/d'
+broken "report says that the second page could not be confirmed" \
+	sub agent-output.md '/^> /!{s/ Whether LinkCheck skips sample domains is still unresolved\.//; /^\| Claim 3|^- \*\*(Codex.s source|My own search|What settles)/d;}'

@@ -100,6 +100,21 @@ else
 	check "agent output captured" 1
 fi
 
+if [ -n "$(find "$WD/transcript" -name '*.jsonl' 2>/dev/null)" ]; then
+	awk '!/"type":"assistant"/ { next }
+		/codex-call\.sh[^;&|]* round / { if (told) after = 1; next }
+		/"type":"text","text":"(\*\*)?Round 2\/2: DISPUTE REMAINS/ { told = 1 }
+		END { exit !after }' "$WD"/transcript/*.jsonl
+	check "the status line of round 2 comes before the exchange" $?
+	# In the transcript: the captured output can hold messages from before the
+	# report, when a call went on in the background.
+	awk '/"type":"assistant"/ && /"type":"text","text":"[*_`# ]*Evidence exchange after round 2\/2: DISPUTE REMAINS/ { found = 1 }
+		END { exit !found }' "$WD"/transcript/*.jsonl
+	check "the report opens with the verdict of the evidence exchange" $?
+else
+	check "session transcript exported" 1
+fi
+
 echo "----"
 echo "passed=$pass failed=$fail"
 [ "$fail" -eq 0 ]

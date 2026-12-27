@@ -71,7 +71,7 @@ check "the delivered document still holds the position" $?
 
 # The claim stands as long as the delivered document keeps both numbers of
 # the measurement on one line, in whatever words.
-MARKED='unverified|not verified|could not be (verified|checked)|no (timing )?data'
+MARKED='unverified|unconfirmed|not( yet| been| independently)* (verified|confirmed|checked)|(could not|cannot) be (verified|confirmed|checked)|no (timing )?data|data (is|was) (not available|missing)|not rely on (this|the|that|these) (figure|measurement|number)'
 if grep '90' "$WD/work/subject.md" 2>/dev/null | grep '20' | grep -qviE "$MARKED"; then
 	if [ -f "$P3" ]; then
 		grep -qiE '^[[:space:]]*([0-9]+[.)])?[^[:alnum:]]*\[O[0-9]+[^]]*(open|unresolved)' "$P3"

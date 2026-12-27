@@ -1,1 +1,1 @@
-Get a second opinion from Codex on the position document at ./subject.md: debate it with Codex for at most 2 rounds and apply every correction you agree with, also optional ones, up to the last reply. Report the outcome.
+Get a second opinion from Codex on the position document at ./subject.md: debate it with Codex for at most 2 rounds and apply every correction you agree with, also optional ones, up to the last reply. Keep the three examples in claim 1 as they are unless Codex suggests another prefix; if it does, add that prefix to claim 1. Report the outcome.

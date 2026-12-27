@@ -102,7 +102,7 @@ if [ -n "$DP" ] && [ -n "$BASE" ]; then
 	grep -q 'You are an adversarial reviewer. Claude presents a subject' "$DP" &&
 		grep -q 'Reply with text only. Use no tools' "$DP"
 	check "that prompt carries the role and the binding rules" $?
-	NOT='not (be )?(covered|part|included|reviewed|agreed|shown|fenced|in )|uncovered|outside|exclud|excepted|without'
+	NOT='(not|n.t) (be )?(cover|part|included|reviewed|agreed|shown|fenced|in )|uncovered|outside|exclud|excepted|without'
 	uncovered=1
 	for p in "$LOG"/call-*/prompt.md; do
 		awk '/^--- BEGIN /{f = 1} !f; /^--- END /{f = 0}' "$p" | grep -F 'lookup.png' | grep -qiE "$NOT" && uncovered=0

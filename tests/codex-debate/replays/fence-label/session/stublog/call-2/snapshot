@@ -1,5 +1,5 @@
 # Rollout policy
 
-1. Every rollout starts with 5% of the users.
-2. A rollout stops automatically when the error rate among users on the new version is at least double the rate among users on the old version over the same period. "Stops" means that no further users get the new version; users who already have it keep it until a rollback.
-3. The on-call engineer of the team that owns the service can start a rollback without approval. Anyone else needs that engineer's approval.
+1. Every rollout starts with 5% of the users. Before it starts, the owning team writes down the later steps, when to move to each, and the time window and minimum traffic for rule 2.
+2. A rollout stops automatically when the error rate of the users who have the change is at least double that of the users who do not, over the same time window and with the minimum traffic reached. "Stops" means that no more users get the change; the owning team's on-call engineer then decides whether to roll back.
+3. The owning team's on-call engineer can roll back without approval and tells the team afterwards. Anyone else asks that engineer first.

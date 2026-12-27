@@ -261,8 +261,12 @@ head -c 1048577 /dev/zero | tr '\0' a > "$D/debate/r2.prompt.md"
 grep -qx 'RESULT: ok' "$D/r1.out"
 check "prompt limit: a prompt of that length is accepted" $?
 "$CALL" round "$D/debate" r2 > "$D/r2.out" 2>&1
-grep -qx 'RESULT: failed' "$D/r2.out" && grep -q 'maximum length of 1048576 characters' "$D/debate/r2.log"
-check "prompt limit: one character more is refused" $?
+grep -qx 'RESULT: not-called' "$D/r2.out" && requests 1
+check "prompt limit: the script refuses one character more" $?
+codex exec -s read-only -c 'approval_policy="never"' --skip-git-repo-check - \
+    < "$D/debate/r2.prompt.md" > "$D/control.log" 2>&1
+grep -q 'maximum length of 1048576 characters' "$D/control.log" && requests 1
+check "prompt limit control: so does Codex" $?
 
 # The binding flag must win over the user's configuration, on a new and on a
 # resumed call. GPT-6.3 Astra shows no search tool with a mock provider, so

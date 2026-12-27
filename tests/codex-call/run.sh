@@ -642,6 +642,12 @@ misuse "empty feature list" round r1 --new
 unset STUB_FEATURES
 : > "$D/empty.prompt.md"
 misuse "empty prompt" round empty --new
+# Codex refuses more than 1048576 characters, but only after it made a session.
+chars() { printf "%$1s" '' | sed 's/ /é/g' > "$D/$2.prompt.md"; } # two bytes each
+chars 1048577 long
+misuse "a prompt over the limit of Codex" round long --new
+printf '%s\n' "$OUT" | grep -q 'the prompt has 1048577 characters'
+ok "the refusal names the length of the prompt" $?
 printf -- '--- BEGIN FILE a %s\ntext\n--- END FILE a ---\n--- BEGIN FILE b.py %s\n\n--- END FILE b.py ---\n' "$FENCE" "$FENCE" > "$D/hollow.prompt.md"
 misuse "a prompt with an empty block" round hollow --new
 printf '%s\n' "$OUT" | grep -q 'this block of the prompt is empty.*BEGIN FILE b\.py'
@@ -1288,6 +1294,13 @@ expect "state not saved before a retry" not-called 2
 [ "$(calls)" = 1 ]
 ok "a retry that cannot be recorded is not sent" $?
 
+# --- the longest prompt that Codex takes: 1048576 characters, here of two bytes ---
+setup
+reply 1 "$GOOD"
+printf '%1048576s' '' | sed 's/ /é/g' > "$D/r1.prompt.md"
+call round r1 --new
+expect "the longest prompt" ok 0
+
 # --- the diff command of binding-protocol.md: no Git setting changes the patch ---
 # It must also run with the Git of Debian 10 (2.20), which has no --no-relative.
 if command -v git > /dev/null; then # not in the images of the containers
@@ -1352,6 +1365,13 @@ $SHA:dir/text:cache.get(key)"
     git replace "$SHA:data.cfg" "$BASE:data.cfg"
     ! found : && found "$START"
     ok "the search for evidence finds both lines with a local replacement" $?
+    # A local graft gives a commit other parents, and so a diff another base.
+    MID="$(git rev-parse "$TIP")" && printf '%s\n%s %s\n' "$MID" "$BASE" "$MID" > .git/info/grafts
+    base_of() { (eval "$1" && git merge-base --all "$SHA" "$BASE") 2> /dev/null; } # base_of <command to run first>
+    ungrafted() { [ "$(base_of :)" = "$MID" ] && [ "$(base_of "$START")" = "$BASE" ]; }
+    ungrafted
+    ok "the merge base of a diff with a local graft" $?
+    rm .git/info/grafts
     ! found "$START; export GIT_LITERAL_PATHSPECS=1" && found "export GIT_LITERAL_PATHSPECS=1; $START"
     ok "the search for evidence finds both lines with literal pathspecs" $?
     # What the protocol adds to the diff command for a file shown as binary.

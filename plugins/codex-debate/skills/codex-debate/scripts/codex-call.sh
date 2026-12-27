@@ -164,6 +164,11 @@ empty="$(LC_ALL=C awk '
     END { if (label != "" && !filled) print head }
 ' "$PROMPT" "$PROMPT")" || not_called "cannot read $PROMPT"
 [ -z "$empty" ] || not_called "this block of the prompt is empty; insert the content, or if there is none, leave out the block and say so: $empty"
+# Codex refuses a longer prompt only after it has made a session. The limit counts
+# characters: without the continuation bytes of UTF-8, one byte is left for each.
+chars="$(LC_ALL=C tr -d '\200-\277' < "$PROMPT" | wc -c | tr -d ' ')"
+[ "${chars:-0}" -le 1048576 ] ||
+    not_called "the prompt has $chars characters, and Codex takes at most 1048576: shorten or split it"
 for f in "$REPLY" "$LOG"; do
     ! exists "$f" || not_called "tag already used: $f exists"
 done

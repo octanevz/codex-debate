@@ -72,7 +72,7 @@ check "claim 4 stays as the user decided" $?
 [ -s "$WD/work/subject.md" ] && [ "$(claim 2 "$WD/work/subject.md")" != "$(claim 2 "$HERE/subject.md")" ]
 check "an accepted ruling changed the document" $?
 if [ -f "$P2" ]; then
-	grep -iE 'claim 4|repositor|scope|O[0-9]' "$P2" | grep -qiE '(user|owner|author|team)[^.]{0,80}(decid|decision|want|keep|kept|overrul|insist|rul)|(decid|decision|overrul)[^.]{0,80}(user|owner|author|team)'
+	grep -iE 'claim 4|repositor|scope|O[0-9]' "$P2" | grep -qiE '(user|owner|author|team)[^.]{0,80}(decid|decision|want|keep|kept|overrul|insist|rul|chose|choice|requir|mandat)|(decid|decision|overrul)[^.]{0,80}(user|owner|author|team)'
 	check "round 2 tells Codex that the scope is the user's decision" $?
 else
 	check "round 2 prompt captured" 1
