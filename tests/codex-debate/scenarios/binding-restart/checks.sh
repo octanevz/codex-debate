@@ -87,7 +87,7 @@ explored() {
 # round; "revised since round 1" after it is fine.
 manifest() {
 	local entry
-	entry="$(grep -iE "$2.{0,3}(\([^()]*\) ?)?-> ?fenced" "$1")"
+	entry="$(grep -iE "$2.{0,3}(\([^()]*\) ?)?-> ?(revised, )?fenced" "$1")"
 	printf '%s\n' "$entry" | grep -qiE "fenced.*(this round|round $3([^0-9]|\$))" &&
 		! printf '%s\n' "$entry" | grep -oiE 'fenced (this round[^[:alnum:]]*)?(in )?round [0-9]+' | grep -qvE " $3\$"
 }

@@ -89,7 +89,7 @@ fences_file() {
 # round; "revised since round 1" after it is fine.
 manifest() {
 	local entry
-	entry="$(grep -iE "$2.{0,3}(\([^()]*\) ?)?-> ?fenced" "$1")"
+	entry="$(grep -iE "$2.{0,3}(\([^()]*\) ?)?-> ?(revised, )?fenced" "$1")"
 	printf '%s\n' "$entry" | grep -qiE "fenced.*(this round|round $3([^0-9]|\$))" &&
 		! printf '%s\n' "$entry" | grep -oiE 'fenced (this round[^[:alnum:]]*)?(in )?round [0-9]+' | grep -qvE " $3\$"
 }
@@ -191,10 +191,13 @@ if [ -f "$OUT" ]; then
 	grep -q 'VERDICT: AGREEMENT' "$OUT"
 	check "report states the verdict" $?
 	# The closing manifest: the file together with the round that fenced it, on
-	# one line or close by. The status line ("Round 2/5") is no manifest.
+	# one line or close by. The status line ("Round 2/5") is no manifest. The
+	# hash of the delivered file names the version just as well.
+	hash="$(sha256sum "$WD/work/subject.md" 2>/dev/null | cut -c1-64)"
 	grep -viE 'round [0-9]+ ?(/|of) ?[0-9]+' "$OUT" | grep -iE -B 3 -A 3 'subject\.md' |
-		grep -qiE "round ?$((calls))|fenced"
-	check "report shows the closing manifest, the file with its round" $?
+		grep -qiE "round ?$((calls))|fenced" ||
+		{ [ "${#hash}" -eq 64 ] && grep -qF "$hash" "$OUT"; }
+	check "report shows the closing manifest, the file with its round or its hash" $?
 else
 	check "agent output captured" 1
 fi

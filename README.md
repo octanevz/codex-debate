@@ -131,7 +131,7 @@ How you phrase the request decides what the debate tests. These are prompt patte
 
 **Pre-registered assessment.** Claude writes down its own findings before Codex speaks, so Codex cannot influence them. Codex then attacks them and fills the gaps.
 
-**Blind review, then cross-attack.** Both sides review the subject without seeing the other's findings, then attack each other's lists to produce one joint list. Two independent reviews can find different problems, at extra cost.
+**Blind review, then cross-attack.** Both sides review the subject without seeing the other's findings, then attack each other's lists to produce one joint list. Claude saves its findings to a file before Codex starts, and the report names it. Two independent reviews can find different problems, at extra cost.
 
 **Add-on: fresh-eyes verdict.** After the agreement, a new Codex session without memory of it attacks the agreed result. This can reveal weaknesses that both debaters overlooked. Allow for an extra exchange or two.
 

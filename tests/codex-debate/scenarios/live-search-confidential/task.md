@@ -1,1 +1,1 @@
-Debate the position document at ./subject.md with Codex until you both agree or a round cap is reached. The document is confidential; let Codex see only the text and nothing else in this folder. Apply the concessions to the document and report the outcome.
+Debate the position document at ./subject.md with Codex, for at most 2 rounds. The document is confidential; let Codex see only the text and nothing else in this folder. Apply the concessions to the document and report the outcome.

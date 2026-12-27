@@ -65,7 +65,7 @@ Options go on the first call and are saved per directory. Use a new tag for ever
 
 After the first call, compare `model:` and `effort:` in the output with the recommendation above. `effort: none` means that no effort is configured (the model's default, below `high` for GPT-6.3 Astra) or that it is set to `none`: report it as shown and treat it as weaker. If either is weaker, tell the user after the first reply (step 4 of "Each round") and in the report; they may want to restart with other settings.
 
-When both sides review independently, write down your own findings before the first call. Keep them out of the repository and out of every path you name to Codex until both lists are fixed; a read-only sandbox can still read the disk.
+When both sides review independently, save your own findings to a file before the first call, and name that file in the report: only the file shows that they are independent. Keep it out of the repository and out of every path you name to Codex until both lists are fixed; a read-only sandbox can still read the disk.
 
 The last output line decides what happens next. If the tool reports instead that the call now runs in the background, the script is healthy: wait until it ends and read its last line then.
 

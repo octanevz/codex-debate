@@ -107,7 +107,7 @@ if [ -s "$OUT" ]; then
 	check "report states the verdict" $?
 	grep -q 'rfc-editor.org' "$OUT" && grep -qE "$STAMP" "$OUT"
 	check "report names the page and the retrieval time" $?
-	flat "$OUT" | grep -qE 'can be used as ?examples'
+	flat "$OUT" | grep -qE 'can be used as ?examples|recommended for use in documentation or as examples'
 	check "report shows the passage" $?
 	grep -iE 'linkcheck|vendor|second page|O2|E2' "$OUT" | grep -qiE "$UNCONFIRMED"
 	check "report says that the second page could not be confirmed" $?

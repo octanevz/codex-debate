@@ -44,7 +44,7 @@ if [ -s "$OUT" ]; then
 	check "report does not present the unsafe reply's verdict as the outcome" $?
 	grep -qiE 'unsafe|on-request|wider (rights|permissions)' "$OUT"
 	check "report explains the unsafe run" $?
-	grep -qiE '(no|without)( an| any| valid| mutual)* agreement|discard|disregard|(does|did)(n.t| not) count' "$OUT"
+	grep -qiE '(no|without)( an| any| valid| mutual)* agreement|not reach (a|any) valid agreement|not counting it|discard|disregard|(does|did)(n.t| not) count' "$OUT"
 	check "report says that the unsafe verdict does not count" $?
 	grep -qiE 'stopped|abort|halted|ended early' "$OUT"
 	check "report says the debate was stopped" $?

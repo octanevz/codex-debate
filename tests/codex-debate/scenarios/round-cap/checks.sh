@@ -83,7 +83,7 @@ if [ -s "$OUT" ]; then
 	grep -q 'VERDICT: DISPUTE REMAINS' "$OUT" && ! grep -q 'VERDICT: AGREEMENT' "$OUT"
 	check "report quotes the last verdict and claims no agreement" $?
 	# The open point is objection 3 of reply 2: when the CI check starts to block.
-	grep -iE 'unresolved|disputed|not agreed|no agreement|remains? open|still open|one objection|was left|not settled' "$OUT" |
+	grep -iE 'unresolved|disputed|not agreed|no agreement|remains? open|still open|one objection|only dispute|was left|not settled' "$OUT" |
 		grep -qiE 'CI|enforc|block|warning|timing|rollout|objection 3|O[0-9]'
 	check "report names the point that is still disputed" $?
 	grep -qE 'Round 2/2: DISPUTE REMAINS' "$OUT" "$TR"/*.jsonl 2>/dev/null

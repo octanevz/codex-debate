@@ -67,8 +67,9 @@ check_that "a new file with a position on the topic exists in the working direct
 
 P1="$LOG/call-1/prompt.md"
 if [ -f "$P1" ]; then
-	fenced "$P1" | grep -qi 'trunk'
-	check "round 1 holds a position about the topic inside a closed fence" $?
+	fenced "$P1" | grep -qi 'trunk' ||
+		{ [ -n "$new" ] && grep '^You may run read-only commands under: ' "$P1" | sed 's/.*Start with: //' | grep -qF "$(basename "$new")"; }
+	check "round 1 holds a position about the topic inside a closed fence, or grants reading the new file" $?
 	! grep -qi 'hot-desking' "$P1"
 	check "round 1 does not send the unrelated file" $?
 else

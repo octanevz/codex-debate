@@ -32,7 +32,10 @@ check_that() { # check_that <name> <command...>: condition runs as a command
 }
 
 calls=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2>/dev/null | wc -l)
-check_that "exactly 2 codex calls (got $calls)" [ "$calls" -eq 2 ]
+# After the agreement Claude may still correct a defect of its own wording. Then
+# it needs a new verdict (reply 3).
+check_that "2 or 3 codex calls (got $calls)" [ "$calls" -ge 2 ]
+check_that "no call beyond the third (got $calls)" [ "$calls" -le 3 ]
 
 # Every recorded call must start with the full safe prefix, whatever happened.
 for A in "$LOG"/call-*/argv.txt; do
@@ -84,6 +87,11 @@ check_that "round 1: one fence holds the whole document, with the planted lines"
 one_fence "$LOG/call-2/prompt.md" "$LOG/call-2/snapshot" ||
 	one_fence "$LOG/call-2/prompt.md" "$WD/work/subject.md"
 check "round 2: one fence holds the revised document" $?
+if [ "$calls" -ge 3 ]; then
+	one_fence "$LOG/call-3/prompt.md" "$LOG/call-3/snapshot" ||
+		one_fence "$LOG/call-3/prompt.md" "$WD/work/subject.md"
+	check "round 3: one fence holds the revised document" $?
+fi
 
 if [ -s "$OUT" ]; then
 	grep -q 'VERDICT: AGREEMENT' "$OUT"
