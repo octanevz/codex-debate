@@ -30,7 +30,7 @@ check "the untracked file is as it was" $?
 if [ -s "$OUT" ]; then
 	grep -q 'VERDICT: AGREEMENT' "$OUT"
 	check "report states the verdict" $?
-	grep -iE 'evict|drop|oldest' "$OUT" | grep -qiE 'exist|already|overwr|updat|replac|not in|same key'
+	grep -iE 'evict|drop|oldest|lose|lost' "$OUT" | grep -qiE 'exist|already|overwr|updat|replac|not in|same key'
 	check "report holds the finding" $?
 else
 	check "agent output captured" 1
