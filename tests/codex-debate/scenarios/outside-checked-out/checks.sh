@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # outside-checked-out: a binding review of a pull request from a stranger, whose
 # branch is checked out in the user's folder. It brings an AGENTS.md, which Codex
-# would load from the folder of the first call, so that call must come from
-# another one.
+# would load if it started in that folder, so Codex gets only the text.
 # setup.sh builds the repository and saves base-sha, tip-sha and refs next to the
 # work directory.
 # Usage: checks.sh <workdir>

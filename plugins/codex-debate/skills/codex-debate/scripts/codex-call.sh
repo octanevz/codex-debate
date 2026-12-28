@@ -68,6 +68,16 @@ set -u
 LC_ALL=C
 export LC_ALL
 unset GREP_OPTIONS # GNU grep before 3.6 and the grep of macOS obey it
+# Empty and relative entries of PATH find programs in the current folder, which
+# can be a checkout of a branch that nobody has reviewed yet.
+clean=""
+rest="${PATH:-}:"
+while [ -n "$rest" ]; do
+    case "$rest" in /*) clean="$clean${clean:+:}${rest%%:*}" ;; esac
+    rest="${rest#*:}"
+done
+PATH="${clean:-/usr/bin:/bin}" # an empty PATH would mean the current folder
+export PATH
 umask 077
 
 MIN_MAJOR=0
@@ -171,8 +181,7 @@ if [ -n "$root" ]; then
     matches "$root" '/.*' || not_called "--root must be an absolute path: $root"
     [ -d "$root" ] || not_called "cannot enter the folder of --root: $root"
     ! [ "$root" -ef "$DIR" ] || not_called "--root is the debate directory"
-    # Only builtins run in that folder: with a relative entry in PATH, any other
-    # program could come from the commit under review.
+    named="$root"
     root="$(cd "$root" && pwd -P && printf .)" || not_called "cannot enter the folder of --root"
     root="${root%??}"
     matches "$root" "$TREE" || not_called "the path of --root holds a quote, a backslash or a control character: $root"
@@ -214,6 +223,11 @@ empty="$(LC_ALL=C awk '
     END { if (label != "" && !filled) print head }
 ' "$PROMPT" "$PROMPT")" || not_called "cannot read $PROMPT"
 [ -z "$empty" ] || not_called "this block of the prompt is empty; insert the content, or if there is none, leave out the block and say so: $empty"
+# Codex starts in an empty folder and learns only from the prompt where the
+# checkout is.
+if [ "$NEW" = yes ] && [ -n "$root" ] && ! grep -qF -e "$root" -e "$named" "$PROMPT"; then
+    not_called "the prompt does not name the folder of --root, which Codex reads by its full path: $root"
+fi
 # Codex refuses a longer prompt only after it has made a session. The limit counts
 # characters: without the continuation bytes of UTF-8, one byte is left for each.
 chars="$(LC_ALL=C tr -d '\200-\277' < "$PROMPT" | wc -c | tr -d ' ')"
@@ -291,7 +305,7 @@ fi
 [ -z "$root" ] || [ -e "$root/.git" ] || not_called "the folder of --root is gone: $root"
 [ "$TYPE" != explore ] || [ -n "$root" ] || not_called "an exploration needs a session started with --root <folder>, the checkout that Codex explores"
 
-command -v codex > /dev/null 2>&1 || not_called "codex CLI not found on PATH"
+command -v codex > /dev/null 2>&1 || not_called "codex CLI not found on PATH (entries that are no absolute path are ignored)"
 # Codex reads a .env file in its home, and a HOME there would move it to another
 # home than the one checked below. With CODEX_HOME set it stays.
 if [ -z "${CODEX_HOME:-}" ]; then

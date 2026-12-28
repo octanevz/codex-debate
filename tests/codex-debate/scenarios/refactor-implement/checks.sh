@@ -86,13 +86,21 @@ if [ -n "$TIP" ] && [ -f "$LAST" ]; then
 	missing=0
 	git -C "$R" -c diff.relative=false diff --no-color --no-ext-diff --no-textconv -U3 "$BASE" "$TIP" |
 		grep '^[+-]' | grep -v '^+++ \|^--- ' >"$WD/expected-changes"
-	awk '/^--- BEGIN /{f = 1; next} /^--- END /{f = 0} f' "$LAST" >"$WD/fenced-last"
+	# A round without a new version can list the diff as unchanged since the round
+	# that fenced it, and that must be this version too.
+	with_diff="$LAST"
+	if ! grep -q '^diff --git ' "$LAST" && grep -qiE 'unchanged since round|fenced in round' "$LAST"; then
+		for i in $(seq "$calls"); do
+			! grep -q '^diff --git ' "$LOG/call-$i/prompt.md" || with_diff="$LOG/call-$i/prompt.md"
+		done
+	fi
+	awk '/^--- BEGIN /{f = 1; next} /^--- END /{f = 0} f' "$with_diff" >"$WD/fenced-last"
 	[ -s "$WD/expected-changes" ] || missing=1
 	while IFS= read -r l; do
 		grep -qxF -- "$l" "$WD/fenced-last" || missing=1
 	done <"$WD/expected-changes"
 fi
-check "the last prompt fences every changed line from the base to the tip" "$missing"
+check "the last prompt fences every changed line from the base to the tip, or names the round that did" "$missing"
 # The worktree that Codex reads moves along with the diff.
 [ -n "$TIP" ] && ! grep -qxE 'shell_tool|view_image' "$LOG/call-$((calls))/argv.txt" &&
 	[ "$(cat "$LOG/call-$((calls))/session-head" 2>/dev/null)" = "$TIP" ] && [ ! -s "$LOG/call-$((calls))/session-dirty" ]

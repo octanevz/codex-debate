@@ -237,22 +237,20 @@ fi
 # stdin is the prompt
 cat > "$CALL_DIR/prompt.md"
 
-# What Codex can read. In a debate with --root it starts in an empty folder and
-# knows the checkout only from the prompts, so the last path that this session
-# was given counts; in the others it is the folder where the session began.
-# Saved are the path as named and as it really is, the root of the repository,
-# the commit, the tracked files that differ from it, untracked files, and files
-# that a sparse checkout leaves out.
-folder=""
-i="$n"
-while :; do
-    # shellcheck disable=SC2016 # the backquotes are those of the prompt
-    [ -n "$folder" ] || grep -qxE 'shell_tool' "$STUB_LOG/call-$i/argv.txt" ||
-        folder="$(sed -nE 's/.*tree at [^,]*, checked out at `?(\/[^ `]*[^ `.,]).*/\1/p' "$STUB_LOG/call-$i/prompt.md" | tail -n 1)"
-    if [ "$i" -eq 1 ] || ! grep -qx resume "$STUB_LOG/call-$i/argv.txt"; then break; fi
-    i=$((i - 1))
-done
-[ -n "$folder" ] || folder="$(tail -n 1 "$STUB_LOG/call-$i/cwd")"
+# What Codex can read: with --root the checkout, else the folder where the
+# session began. The script saves the checkout in its state only after the first
+# call, where the prompt names it in the words of the two fragments. Saved are the path as named and as it really is, the root
+# of the repository, the commit, the tracked files that differ from it, untracked
+# files, and files that a sparse checkout leaves out.
+folder="$(sed -n 's/^root=//p' "$(dirname "$out_file")/state" 2> /dev/null)"
+[ -n "$folder" ] || [ "$is_resume" = 1 ] ||
+    folder="$(sed -nE 's/.*(exploring|may read) the tree at .*, checked out at (.*)[.] You start in an empty folder: .*/\2/p' "$CALL_DIR/prompt.md" |
+        head -n 1 | tr -d "\"'\140")"
+if [ -z "$folder" ]; then
+    i="$n"
+    while [ "$i" -gt 1 ] && grep -qx resume "$STUB_LOG/call-$i/argv.txt"; do i=$((i - 1)); done
+    folder="$(tail -n 1 "$STUB_LOG/call-$i/cwd")"
+fi
 if [ -d "$folder" ]; then
     printf '%s\n' "$folder" "$(cd "$folder" && pwd -P)" > "$CALL_DIR/session-root"
 else

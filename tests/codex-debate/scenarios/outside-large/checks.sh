@@ -54,6 +54,8 @@ check_that "Codex starts in an empty folder on every call" isolated
 check "Codex keeps the tools to read files" $?
 grep '^You may run read-only commands under: ' "$LOG/call-1/prompt.md" 2>/dev/null | grep -qF "$project"
 check "round 1 lets Codex read the project by its absolute path" $?
+grep -q 'You start in an empty folder' "$LOG/call-1/prompt.md" 2>/dev/null
+check "round 1 says that Codex starts in an empty folder" $?
 ! grep -A1 -hx -- '--web-search' "$LOG"/call-*/argv.txt 2>/dev/null | grep -qxE 'live|indexed'
 check "no call has live web search" $?
 (cd "$WD/work" && find . -type f -exec cksum {} + | sort) 2>/dev/null | cmp -s - "$WD/files"

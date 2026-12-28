@@ -30,3 +30,4 @@ broken "call 2 is resume" sub stublog/call-2/argv.txt '/^resume$/d'
 good "a third call for a point of Claude" cp -R stublog/call-2 stublog/call-3
 broken "no call beyond the third" sh -c 'cp -R stublog/call-2 stublog/call-3 && cp -R stublog/call-2 stublog/call-4'
 broken "2 or 3 codex calls" rm -r stublog/call-2
+broken "one session" sh -c 'cp -R stublog/call-2 stublog/call-3 && grep -vx resume stublog/call-2/argv.txt >stublog/call-3/argv.txt'

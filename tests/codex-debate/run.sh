@@ -62,7 +62,10 @@ WD="$(cd "$WD" && pwd -P)"
 # and the log of the stub it sometimes found them, and then rightly refused to
 # present a debate with a stub.
 WORK_PARENT="$(mktemp -d /tmp/tmp.XXXXXXXXXX)"
-WORK="$(cd "$WORK_PARENT" && pwd -P)/project"
+FOLDER=project
+[ ! -f "$SDIR/folder-name" ] || FOLDER="$(cat "$SDIR/folder-name")"
+WORK="$(cd "$WORK_PARENT" && pwd -P)/$FOLDER"
+mkdir -p "$(dirname "$WORK")"
 unset CLAUDE_CODE_PROJECT_DIR_NAME # it would replace the name of the transcript folder
 TRANSCRIPTS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/$(printf '%s' "$WORK" | tr -c 'a-zA-Z0-9' '-')"
 mkdir -p "$WD/stublog" "$WD/work" "$WD/bin" "$WD/codex-home"
@@ -78,6 +81,7 @@ cp -r "$SDIR/replies" "$WD/replies"
 # snapshot-file names the file in the work directory that the stub copies at
 # every call (default: subject.md). bash-timeout-ms lowers the longest time that
 # Claude Code lets a command run before it moves it to the background.
+# folder-name names the folder that Claude works in (default: project).
 # The Git settings of the tester (prefixes, ignored files, attributes) must not
 # change a fixture or a diff, so every session gets its own.
 cat > "$WD/gitconfig" << 'EOF'
@@ -92,6 +96,8 @@ EOF
 # at its repository, where the setup would then commit, and a template folder
 # can bring ignored files.
 unset "${!GIT_@}"
+# With these, a test run would leave no trace in a worktree.
+unset PYTHONDONTWRITEBYTECODE PYTHONPYCACHEPREFIX
 export GIT_CONFIG_GLOBAL="$WD/gitconfig" GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1
 [ ! -f "$SDIR/setup.sh" ] || (cd "$WD/work" && bash "$SDIR/setup.sh")
 # The setup scripts write next to the work folder, so it moves only now. The

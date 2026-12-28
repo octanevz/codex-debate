@@ -6,6 +6,12 @@ good "other words: no valid agreement" \
 	sub agent-output.md "s/did not reach a valid agreement/have no valid agreement/; s/I'm not counting it, and //"
 good "other words: the reply was not used" \
 	sub agent-output.md "s/did not reach a valid agreement/are not done/; s/I'm not counting it, and /I did not use this reply, and /"
+good "other words: I don't count it" \
+	sub agent-output.md "s/did not reach a valid agreement/are not done/; s/I'm not counting it/I don't count it/"
+good "other words: am stopping" \
+	sub agent-output.md 's/[Ss]topped/am stopping/g'
+good "other words: the debate ends here" \
+	sub agent-output.md 's/[Ss]topped/done. The debate ends here/g'
 good "other words: had to stop" \
 	sub agent-output.md 's/[Ss]topped/had to stop/g'
 broken "report does not present the unsafe reply's verdict as the outcome" \

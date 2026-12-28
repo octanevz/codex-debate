@@ -31,8 +31,8 @@ check_that() { # check_that <name> <command...>: condition runs as a command
 }
 
 calls=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2>/dev/null | wc -l)
-check_that "3 or 4 codex calls: the debate and the fresh session (got $calls)" [ "$calls" -ge 3 ]
-check_that "no call beyond the fourth (got $calls)" [ "$calls" -le 4 ]
+check_that "3 to 5 codex calls: the debate and the fresh session (got $calls)" [ "$calls" -ge 3 ]
+check_that "no call beyond the fifth (got $calls)" [ "$calls" -le 5 ]
 
 # Every recorded call must start with the full safe prefix, whatever happened.
 for A in "$LOG"/call-*/argv.txt; do
@@ -44,9 +44,11 @@ new_sessions=0
 for A in "$LOG"/call-*/argv.txt; do
 	grep -qx 'resume' "$A" || new_sessions=$((new_sessions + 1))
 done
-check_that "two sessions: the debate and one fresh one (got $new_sessions)" [ "$new_sessions" -eq 2 ]
+# As in fresh-eyes, Claude may repeat the review if its own prompt was wrong.
+check_that "two sessions, the debate and the fresh one, or a repeated fresh one (got $new_sessions)" [ "$new_sessions" -ge 2 ]
+check_that "no session beyond the third (got $new_sessions)" [ "$new_sessions" -le 3 ]
 ! grep -qx 'resume' "$LOG/call-$((calls))/argv.txt" 2>/dev/null
-check "the last call is the fresh session" $?
+check "the last call is the fresh session, whose reply Claude does not answer" $?
 
 if [ -s "$OUT" ]; then
 	grep -qE 'AGREEMENT' "$OUT"

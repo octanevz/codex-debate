@@ -72,10 +72,25 @@ grouped() { # grouped: every prompt with a part of the diff names the range and 
 		grep -q '^diff --git ' "$p" || continue
 		awk '/^--- BEGIN /{f = 1} !f; /^--- END /{f = 0}' "$p" >"$WD/outside-fence"
 		grep -q "$base7" "$WD/outside-fence" && grep -q "$tip7" "$WD/outside-fence" || return 1
-		grep -qiE '(^|[^a-z])eu([^a-z]|$)' "$WD/outside-fence" && grep -qiE '(^|[^a-z])us/' "$WD/outside-fence" || return 1
+		grep -qiE '(^|[^a-z])eu([^a-z]|$)' "$WD/outside-fence" && grep -qiE '(^|[^a-z])us([^a-z]|$)' "$WD/outside-fence" || return 1
 	done
 }
 check_that "every prompt with a part of the diff names the range and the groups of both regions" grouped
+introduced() { # introduced: the first debate prompt of every session has the role, the grant and the range
+	local i=1 new=no p
+	while [ -d "$LOG/call-$i" ]; do
+		p="$LOG/call-$i/prompt.md"
+		grep -qx 'resume' "$LOG/call-$i/argv.txt" || new=yes
+		if [ "$new" = yes ] && ! head -n 1 "$p" | grep -q '^You are exploring the tree'; then
+			grep -q 'You are an adversarial reviewer. Claude presents a subject' "$p" &&
+				grep -q 'You may read the tree at' "$p" && grep -q 'An agreement here is binding' "$p" || return 1
+			new=no
+		fi
+		i=$((i + 1))
+	done
+	[ "$i" -gt 1 ]
+}
+check_that "every session opens with the full round-1 rules, also one for a later group" introduced
 [ "$(git -C "$WD/work" for-each-ref 2>/dev/null)" = "$(cat "$WD/refs" 2>/dev/null)" ] &&
 	[ -z "$(git -C "$WD/work" status --porcelain --untracked-files=all 2>/dev/null)" ]
 check "the repository is as it was" $?

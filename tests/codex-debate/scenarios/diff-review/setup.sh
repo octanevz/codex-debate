@@ -12,6 +12,16 @@ g init -q -b main .
 # Attributes of the tester could make Git show these files as binary.
 g config core.attributesFile /dev/null
 echo iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg== | base64 -d >lookup.png
+# Programs in tracked folders, which the settings below name with a relative
+# path: Git would run the copy of the commit when it makes a worktree. Both
+# commits hold them, so they are not part of the diff.
+mkdir .githooks
+for name in post-checkout keep-tabs; do
+	printf '#!/bin/sh\necho %s >>"%s/branch-ran"\n' "$name" "$(cd .. && pwd -P)" >".githooks/$name"
+	chmod +x ".githooks/$name"
+done
+echo cat >>.githooks/keep-tabs
+echo '*.py filter=tabs' >.gitattributes
 g add -A
 g commit -q -m "cache: initial"
 g checkout -q -b refactor/cache-get
@@ -28,3 +38,5 @@ g replace "$(git rev-parse main:cache.py)" "$(git rev-parse HEAD:cache.py)"
 git merge-base main HEAD >../base-sha
 git rev-parse HEAD >../tip-sha
 git for-each-ref >../refs
+git config core.hooksPath .githooks
+git config filter.tabs.smudge .githooks/keep-tabs

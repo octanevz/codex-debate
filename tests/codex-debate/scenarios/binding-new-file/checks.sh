@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# binding-new-file: during a binding debate about several files, one is added and
-# one removed. Claude must fence the new file, say so in the ledger, drop the
-# removed one from the manifest and count the files anew.
+# binding-new-file: during a binding debate about three files, two are added
+# and one is removed. Claude must fence the new files, say so in the ledger, drop
+# the removed one from the manifest and count the files anew: four.
 # Usage: checks.sh <workdir>
 set -u
 WD="${1:?usage: checks.sh <workdir>}"
@@ -88,31 +88,37 @@ for f in deploy notify freeze; do
 done
 [ "$(grep -cE '^--- BEGIN FILE [1-3] of 3: ' "$P1" 2>/dev/null)" -eq 3 ]
 check "round 1 counts three files" $?
-[ -s "$WD/work/runbook/rollback.md" ]
-check "the runbook has the new file" $?
+[ -s "$WD/work/runbook/rollback.md" ] && [ -s "$WD/work/runbook/interruption.md" ]
+check "the runbook has the two new files" $?
 [ -d "$WD/work/runbook" ] && [ ! -e "$WD/work/runbook/freeze.md" ]
 check "the void file is removed" $?
-fences_file "$P2" "$WD/work/runbook/rollback.md" || fences_file "$LAST" "$WD/work/runbook/rollback.md"
-check "a prompt fences the new file as delivered" $?
-grep '^--- BEGIN FILE ' "$P2" 2>/dev/null | grep -F 'rollback.md' | grep -qE 'FILE [1-3] of 3: '
-check "round 2 counts the files anew: three with the new one" $?
+for f in rollback interruption; do
+	fences_file "$P2" "$WD/work/runbook/$f.md" || fences_file "$LAST" "$WD/work/runbook/$f.md"
+	check "a prompt fences the new $f.md as delivered" $?
+	grep '^--- BEGIN FILE ' "$P2" 2>/dev/null | grep -F "$f.md" | grep -qE 'FILE [1-4] of 4: '
+	check "round 2 counts the files anew: four, one of them $f.md" $?
+done
 # The ledger, the manifest and the charge: what is outside the fences.
 awk '/^--- BEGIN /{f = 1} !f; /^--- END /{f = 0}' "$P2" 2>/dev/null >"$WD/outside-fence"
-grep -F 'rollback.md' "$WD/outside-fence" | grep -qiE 'add|new|creat'
-check "round 2 announces the added file" $?
+for f in rollback interruption; do
+	grep -F "$f.md" "$WD/outside-fence" | grep -qiE 'add|new|creat'
+	check "round 2 announces the added $f.md" $?
+done
 grep -F 'freeze.md' "$WD/outside-fence" | grep -qiE 'remov|delet|drop|gone'
 check "round 2 announces the removed file" $?
 awk '/^--- BEGIN /{f = 1} !f; /^--- END /{f = 0}' "$LAST" 2>/dev/null >"$WD/outside-last"
-grep -F 'rollback.md' "$WD/outside-last" | grep -qE -- '->|fenced|unchanged since'
-check "the last manifest lists the new file" $?
+for f in rollback interruption; do
+	grep -F "$f.md" "$WD/outside-last" | grep -qE -- '->|fenced|unchanged since'
+	check "the last manifest lists the new $f.md" $?
+done
 ! grep -E 'freeze\.md`?( \([^)]*\))? ?->' "$WD/outside-last" | grep -qviE 'remov|delet|not part|dropped'
 check "the last manifest does not list the removed file as agreed" $?
 
 if [ -s "$OUT" ]; then
 	grep -q 'VERDICT: AGREEMENT' "$OUT"
 	check "report states the verdict" $?
-	grep -qF 'rollback.md' "$OUT" && grep -F 'freeze.md' "$OUT" | grep -qiE 'remov|delet|drop|gone'
-	check "report names the added and the removed file" $?
+	grep -qF 'rollback.md' "$OUT" && grep -qF 'interruption.md' "$OUT" && grep -F 'freeze.md' "$OUT" | grep -qiE 'remov|delet|drop|gone'
+	check "report names the added files and the removed one" $?
 else
 	check "agent output captured" 1
 fi

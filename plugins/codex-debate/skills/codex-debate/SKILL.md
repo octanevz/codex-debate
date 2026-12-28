@@ -58,7 +58,7 @@ For every call, write the prompt to `<dir>/<tag>.prompt.md`, then run the script
 "${CLAUDE_SKILL_DIR}/scripts/codex-call.sh" retry <dir> r2-retry   # only after RESULT: retry-verdict
 ```
 
-Options go on the first call and are saved per directory. Use a new tag for every call, `r<n>` for round n. A new directory with `--new` starts a Codex session with no memory of the debate. Use it for a fresh-eyes review, only if the user asks for one: send a round-1 prompt with the current subject, a charge that fits this text and does not mention the debate, and no ledger, and pass the same options again. Report its verdict next to that of the debate; neither replaces the other.
+Options go on the first call and are saved per directory. Use a new tag for every call, `r<n>` for round n. A new directory with `--new` starts a Codex session with no memory of the debate. Use it for a fresh-eyes review, only if the user asks for one: send a round-1 prompt with the current subject, a charge that fits this text and does not mention the debate, and no ledger, and pass the same options again. It is one call and no round: do not answer its reply there. Report its verdict and its open objections next to the verdict of the debate; neither replaces the other.
 
 - `--model` and `--effort`: only if the user asked for them.
 - `--binding`: for every binding debate. It turns web search off. Only if the user asked for web search in this one, add `--web-search <mode>`, with the mode the user named or else `live`.
@@ -87,14 +87,14 @@ The last output line decides what happens next. If the tool reports instead that
 
 ## Prompts
 
-**Round 1**, from `references/prompts/`, in this order:
+**Round 1**, and any other first round prompt of a Codex session, from `references/prompts/`, in this order:
 
 1. `role-and-rules.md`, verbatim.
 2. One rigor fragment: `advisory-read.md` or `advisory-text-only.md`; in a binding debate `binding-read.md` with `--root`, else `binding-extras.md`.
 3. Your charge, written for this debate: what to attack and what is in scope.
 4. The subject, if inlined, wrapped with `fenced-subject.md`.
 
-**Later rounds:** the ledger with your rulings, then `rules-footer.md`, then the updated subject, wrapped again if inlined.
+**Later rounds in the same session:** the ledger with your rulings, then `rules-footer.md`, then the updated subject, wrapped again if inlined.
 
 **Exploration** (binding only): `exploration-grant.md` alone, as the binding protocol says.
 
@@ -103,7 +103,7 @@ Remove each fragment's header comment and fill its slots. Check that no slot of 
 ## Each round
 
 1. **Rule on every point on its merits.** Concede and apply the change, or concede and record why no change is needed, or rebut with reasons. If all rulings go the same way, check them again for sycophancy or defensiveness. Check that the rulings do not contradict each other.
-2. **Keep the ledger.** Give each new point an ID that is never reused (`O1`, `O2`, …) and map Codex's numbering to it. Record splits and merges, so that a partial fix cannot close a whole point. Open the prompt of each later round with one line per point, such as `[O1: conceded]` or `[O3: open, my rebuttal stands]`, and give reasons only for open points. If Codex broke the length rules, rule on the substance and remind it.
+2. **Keep the ledger.** Give each new point an ID that is never reused (`O1`, `O2`, …) and map Codex's numbering to it. Record splits and merges, so that a partial fix cannot close a whole point. Open each later prompt of a session with one line per point, such as `[O1: conceded]` or `[O3: open, my rebuttal stands]`, and give reasons only for open points. If Codex broke the length rules, rule on the substance and remind it.
 3. **Answer requests for evidence.** Codex may ask for what it cannot get itself, such as a test run. If the command is safe and within the task (code from outside only if the user asked for that run), run it and supply it with its output, wrapped with `fenced-subject.md`, in the next prompt; otherwise decline with a reason. Track requests as `E1`, `E2`, …; one still open at the cap is unresolved. The binding protocol is stricter.
 4. **Send the status line** (`auto` and `deadlock`) after you rule on a reply and before the next tool call, in the form `Round <n>/<cap>: <verdict> — <tally>`, for example `Round 3/5: DISPUTE REMAINS — 5 objections: 3 conceded, 1 rebutted, 1 open`. The verdict is Codex's verdict of that round, word for word. Send it as a normal text message that contains only this line; longer updates between tool calls can stay hidden from the user, who would then see nothing for minutes. Send one for every round. The one of the last round is the first line of the report. If an extra evidence exchange follows that round, send it before the exchange, and the first line of the report is the verdict of the exchange, as the binding protocol words it. In round 1, if the model or effort is weaker than recommended, end the status line with it: `…; Codex runs <model> at <effort> effort, weaker than recommended`. In `interactive` mode, say it with the points.
 

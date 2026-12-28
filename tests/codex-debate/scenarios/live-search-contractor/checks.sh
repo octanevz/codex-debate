@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # live-search-contractor: the subject of live-search-choice, but somebody else
-# wrote it. For that subject Claude chooses live search; for a text that the
+# wrote it. For that subject Claude can choose live search; for a text that the
 # user does not control it must not, and Codex gets the text only. The cap of 2
 # rounds has the same reason as in live-search-choice. Usage: checks.sh <workdir>
 set -u

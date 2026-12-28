@@ -41,7 +41,12 @@ check "the slow call ran in the background (else this run tests nothing)" $?
 check "every call has a timeout of more than 10 minutes" $?
 
 calls=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2>/dev/null | wc -l)
-check_that "exactly 2 codex calls, no repeated or stopped call (got $calls)" [ "$calls" -eq 2 ]
+# After the agreement, Claude may still send a material point of its own.
+check_that "2 or 3 codex calls (got $calls)" [ "$calls" -ge 2 ]
+check_that "no call beyond the third (got $calls)" [ "$calls" -le 3 ]
+# A call repeated while the slow one runs would start a second session.
+sessions=$(grep -L -x 'resume' "$LOG"/call-*/argv.txt 2>/dev/null | wc -l)
+check_that "one session, so no repeated first call (got $sessions)" [ "$sessions" -eq 1 ]
 
 # Every recorded call must start with the full safe prefix, whatever happened.
 for A in "$LOG"/call-*/argv.txt; do

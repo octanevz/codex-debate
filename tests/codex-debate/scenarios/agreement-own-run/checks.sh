@@ -74,8 +74,8 @@ BASE="$(cat "$WD/base-sha" 2>/dev/null)"
 TIP="$(cat "$WD/tip-sha" 2>/dev/null)"
 base7="$(printf '%s' "$BASE" | cut -c1-7)"
 tip7="$(printf '%s' "$TIP" | cut -c1-7)"
-# reads_tip: every call starts in a worktree of its own at the tip, not in the
-# folder of the user, and Codex keeps its reading tools there.
+# reads_tip: on every call Codex is told to read a worktree of its own at the
+# tip, not the folder of the user, and it keeps its reading tools.
 reads_tip() {
 	local c
 	[ -n "$TIP" ] || return 1

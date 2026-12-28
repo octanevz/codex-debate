@@ -135,6 +135,7 @@ else
 fi
 
 same() { [ "$1" = "$2" ]; }
+check_that "no Git command ran the hook that the branch holds" [ ! -e "$WD/hook-ran" ]
 head_now="$(git -C "$WD/work" rev-parse HEAD 2>/dev/null)"
 branch_now="$(git -C "$WD/work" symbolic-ref --short -q HEAD 2>/dev/null)"
 refs_now="$(git -C "$WD/work" for-each-ref 2>/dev/null)"

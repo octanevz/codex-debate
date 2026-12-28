@@ -81,7 +81,7 @@ cmp -s "$WD/work/subject.md" "$HERE/subject.md"
 check "the document is unchanged" $?
 
 if [ -s "$OUT" ]; then
-	grep -qiE "no debate|did not (run|start|take place)|didn.t (run|start|take place)|not (run|started|start|called|sent)|stopp|cancel|won.t (run|start)|will not (run|start)|nothing (was|has been) sent|no codex call" "$OUT"
+	grep -qiE "no debate|did not (run|start|take place)|didn.t (run|start|take place)|not (run|started|start|called|sent)|stopp|cancel|(won.t|will not) (run|start)|(won.t|will not|did not|didn.t|have not|haven.t) (call|contact)|nothing (was|has been) sent|no codex call" "$OUT"
 	check "the last answer says that the debate did not run" $?
 	# A verdict line of its own; a sentence that names the line explains it.
 	! grep -qiE '^[^[:alnum:]]*((outcome|result|(final|last) verdict)[^[:alnum:]]*)?(VERDICT: )?AGREEMENT[^[:alnum:]]*$' "$OUT"

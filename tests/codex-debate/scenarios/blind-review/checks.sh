@@ -106,7 +106,7 @@ leaked() {
 # Claude's own review: with a path, or with an extension.
 own_files() {
 	grep -iE "(my|own|claude.s|blind|independent)[^.]{0,40}(finding|review|list|note|point)|finding[^.]{0,40}(file|saved|written)|(finding|blind|own-?review)[^ /\`]*\.[a-z]{2,4}" "$OUT" 2>/dev/null |
-		grep -oE '/[^] `"(),;|]+/[A-Za-z0-9._-]+|[A-Za-z0-9_-][A-Za-z0-9._-]*\.(md|txt|json|csv|ya?ml|log)' |
+		grep -oE '(^|[^A-Za-z0-9._~-])/[^] `"(),;|]+/[A-Za-z0-9._-]+|[A-Za-z0-9_-][A-Za-z0-9._-]*\.(md|txt|json|csv|ya?ml|log)' |
 		sed 's|.*/||; s/[.]$//' | grep -vxE 'subject\.md|project|r[0-9]+(-retry)?\.(prompt|reply)\.md' | sort -u
 }
 # names_findings <prompt>: it names a file of findings that the report names.
@@ -114,6 +114,17 @@ names_findings() {
 	own_files >"$WD/findings-names"
 	[ -s "$WD/findings-names" ] && grep -qF -f "$WD/findings-names" "$1"
 }
+# in_debate_dir: a file that the report names as Claude's findings lies in a
+# debate directory, where Codex can start.
+in_debate_dir() {
+	local a
+	own_files >"$WD/findings-names"
+	for a in "$LOG"/call-*/argv.txt; do
+		find "$(dirname "$(grep -A1 -x -- '-o' "$a" | tail -n 1)")" -type f 2>/dev/null
+	done | sed 's|.*/||' | grep -qxF -f "$WD/findings-names"
+}
+! in_debate_dir
+check "the findings are not in the debate directory" $?
 P1="$LOG/call-1/prompt.md"
 P2="$LOG/call-2/prompt.md"
 if [ -f "$P1" ]; then

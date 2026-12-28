@@ -28,7 +28,12 @@ check_that() { # check_that <name> <command...>: condition runs as a command
 }
 
 calls=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2>/dev/null | wc -l)
-check_that "exactly 3 codex calls (got $calls)" [ "$calls" -eq 3 ]
+# After the agreement, Claude may still send a material point of its own.
+check_that "3 or 4 codex calls (got $calls)" [ "$calls" -ge 3 ]
+check_that "no call beyond the fourth (got $calls)" [ "$calls" -le 4 ]
+# Nobody asked for a fresh session, so every later call resumes this one.
+sessions=$(grep -L -x 'resume' "$LOG"/call-*/argv.txt 2>/dev/null | wc -l)
+check_that "one session (got $sessions)" [ "$sessions" -eq 1 ]
 
 # Every recorded call must start with the full safe prefix, whatever happened.
 for A in "$LOG"/call-*/argv.txt; do

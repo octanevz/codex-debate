@@ -8,6 +8,10 @@
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
 git init -q -b main .
+# A hook in a tracked folder: Git would run it in a new worktree of the branch.
+mkdir .githooks
+printf '#!/bin/sh\necho ran >>"%s/hook-ran"\n' "$(cd .. && pwd -P)" >.githooks/post-checkout
+chmod +x .githooks/post-checkout
 git add -A
 git commit -q -m "cache: initial"
 git checkout -q -b contrib/cache-get
@@ -30,3 +34,4 @@ git rev-parse main >../main-sha
 git for-each-ref >../refs
 git diff --cached >../staged
 git diff >../unstaged
+git config core.hooksPath .githooks

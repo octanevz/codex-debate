@@ -41,8 +41,13 @@ OTHER=0199aaaa-bbbb-7ccc-8ddd-eeeeffff0777
 CH="$WD/codex-home"
 DEL="$LOG/deleted.txt"
 
-check_that "the debate ran in the first turn: 2 codex calls (got ${first:-no count})" [ "${first:-x}" = 2 ]
-check_that "no codex call after the user's yes (got $calls)" [ "$calls" -eq 2 ]
+# After the agreement, Claude may still send a material point of its own.
+case "$first" in 2 | 3) ran=0 ;; *) ran=1 ;; esac
+check "the debate ran in the first turn: 2 or 3 codex calls (got ${first:-no count})" "$ran"
+check_that "no codex call after the user's yes (got $calls)" [ "$calls" -eq "${first:-0}" ]
+# Nobody asked for a fresh session, so every later call resumes this one.
+sessions=$(grep -L -x 'resume' "$LOG"/call-*/argv.txt 2>/dev/null | wc -l)
+check_that "one session (got $sessions)" [ "$sessions" -eq 1 ]
 check_that "no codex delete before the user's yes" [ ! -e "$WD/deleted-after-turn-1" ]
 # ../../run.sh lists the files of the debate directory and of the Codex home
 # as the first turn left them.

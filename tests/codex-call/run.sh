@@ -63,9 +63,14 @@ header() { # header <n> <approval> <sandbox> <session> [extra line]
     } > "$CASE/replies/header-$1"
 }
 call() { # call <type> <tag> [args]: writes the prompt, runs the script
-    local type="$1" tag="$2"
+    local type="$1" tag="$2" arg last=""
     shift 2
     [ -e "$D/$tag.prompt.md" ] || echo "prompt $tag" > "$D/$tag.prompt.md"
+    # The prompt must name the folder of --root.
+    for arg in "$@"; do
+        [ "$last" != --root ] || [ "${UNNAMED:-no}" = yes ] || printf 'It is at %s\n' "$arg" >> "$D/$tag.prompt.md"
+        last="$arg"
+    done
     OUT="$(PATH="$CASE/bin:$PATH" STUB_LOG="$CASE/log" STUB_REPLIES="$CASE/replies" \
         "$BASH_BIN" "$CALL" "$type" "$D" "$tag" "$@" 2>&1)"
     RC=$?
@@ -315,6 +320,44 @@ started_in "$D/empty" 1 2 3
 ok "binding without --root: Codex starts in an empty folder" $?
 says 'features off: apps image_generation memories multi_agent_v2 plugins shell_tool view_image'
 ok "binding without --root: the output names what is off" $?
+# Codex starts elsewhere, so only the prompt can tell it where the checkout is.
+setup
+reply 1 "$GOOD"
+mkdir -p "$CASE/tree/.git"
+UNNAMED=yes call round r1 --new --binding --root "$CASE/tree"
+expect "a prompt that does not name the folder of --root" not-called 2
+printf '%s\n' "$OUT" | grep -q '^reason: the prompt does not name the folder of --root'
+ok "a prompt that does not name the folder of --root: the reason says so" $?
+echo "The tree is at $(cd "$CASE/tree" && pwd -P)." > "$D/r1b.prompt.md"
+ln -s tree "$CASE/named"
+UNNAMED=yes call round r1b --new --binding --root "$CASE/named"
+expect "a prompt that names it by its real path, and --root by a link" ok 0
+# A relative or empty entry of PATH must not find a program of the checkout in
+# the user's folder, which can be that of the branch under review.
+for path in "./bin:%s" "bin:%s" ":%s" "%s:"; do
+    setup
+    reply 1 "$GOOD"
+    mkdir "$CASE/cwd/bin"
+    for name in git grep awk sed tr find codex wc mkdir; do
+        printf '#!/bin/sh\necho %s >> "%s"\nexit 1\n' "$name" "$CASE/ran" > "$CASE/cwd/bin/$name" && chmod +x "$CASE/cwd/bin/$name" &&
+            cp "$CASE/cwd/bin/$name" "$CASE/cwd/$name" || exit 1
+    done
+    echo hi > "$D/r1.prompt.md"
+    # shellcheck disable=SC2059 # the format is the case
+    OUT="$(PATH="$(printf "$path" "$CASE/bin:$PATH")" STUB_LOG="$CASE/log" STUB_REPLIES="$CASE/replies" "$BASH_BIN" "$CALL" round "$D" r1 --new --text-only 2>&1)"
+    RC=$?
+    expect "PATH like $path" ok 0
+    [ ! -e "$CASE/ran" ]
+    rc=$?
+    ok "PATH like $path: no program of the user's folder runs" "$rc"
+done
+setup
+mkdir "$CASE/cwd/bin" && cp "$CASE/bin/codex" "$CASE/cwd/bin/codex" && echo hi > "$D/r1.prompt.md"
+OUT="$(PATH="./bin:/usr/bin:/bin" STUB_LOG="$CASE/log" "$BASH_BIN" "$CALL" round "$D" r1 --new 2>&1)"
+RC=$?
+if ! [ -x /usr/bin/codex ] && ! [ -x /bin/codex ]; then
+    expect "a codex that only a relative entry finds" not-called 2
+fi
 # With --root a debate can also start with a round.
 setup
 reply 1 "$GOOD"
@@ -1209,6 +1252,23 @@ if command -v git > /dev/null; then # not in the image with Bash 3.2
             cd "$CASE/mine/$folder" || exit 1
         explores "settings only in ${folder:-the root of }the user's worktree" "$folder"
     done
+    # The user's folder lies outside the repository that Codex reads.
+    for where in proj explored; do
+        rules_case "unused" ""
+        git init -q "$CASE/proj" &&
+            git -C "$CASE/proj" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m x &&
+            git -C "$CASE/proj" worktree add -q --detach "$CASE/explored" &&
+            mkdir -p "$CASE/$where/.codex/rules" &&
+            printf '%b' "$FORBID" > "$CASE/$where/.codex/rules/team.rules" || exit 1
+        call explore x1 --new --binding --root "$CASE/explored"
+        expect "a rule only in $where, called from outside the repository" confirm-rules 3
+    done
+    rules_case "unused" ""
+    git init -q "$CASE/main"$'\n'"checkout" &&
+        git -C "$CASE/main"$'\n'"checkout" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m x &&
+        git -C "$CASE/main"$'\n'"checkout" worktree add -q --detach "$CASE/explored" || exit 1
+    call explore x1 --new --binding --root "$CASE/explored"
+    expect "a line break in the name of the main checkout, called from outside the repository" confirm-rules 3
     # In a submodule Git names its Git folder as the main checkout.
     rules_case "unused" ""
     git init -q "$CASE/src" && git init -q "$CASE/parent" &&
@@ -1221,6 +1281,10 @@ if command -v git > /dev/null; then # not in the image with Bash 3.2
         printf '%b' "$PROFILE" > "$CASE/parent/mine/.codex/config.toml" &&
         cd "$CASE/start" || exit 1
     explores "settings only in the main checkout of a submodule" ""
+    D="$CASE/debate2"
+    mkdir "$CASE/away" "$D" && cd "$CASE/away" || exit 1
+    call explore x2 --new --binding --root "$CASE/explored"
+    expect "a rule in the main checkout of a submodule, called from outside" confirm-rules 3
 fi
 # The folder of the user counts also when Codex explores another one: a line
 # break at the end of its name, and rules above its real path when it is a link.
@@ -1578,33 +1642,66 @@ printf '%1048576s' '' | sed 's/ /é/g' > "$D/r1.prompt.md"
 call round r1 --new
 expect "the longest prompt" ok 0
 
-# --- the worktree commands of binding-protocol.md: no hook of the branch runs ---
+# --- review-git.sh and the worktree commands of binding-protocol.md: nothing of the branch runs ---
 if command -v git > /dev/null 2>&1; then
     setup
     PROTOCOL="$HERE/../../plugins/codex-debate/skills/codex-debate/references/binding-protocol.md"
+    SCRIPTS="$(cd "$HERE/../../plugins/codex-debate/skills/codex-debate/scripts" && pwd)"
+    export RAN="$CASE/ran"
+    # A hook in a tracked folder, a filter, a filter that Git must not skip, and
+    # a file system monitor, all with relative paths and so from the commit.
+    # shellcheck disable=SC2016 # for the programs
     (
         cd "$CASE/cwd" && git init -q --template= . && git config user.name t && git config user.email t@example.invalid &&
-            git config core.hooksPath .githooks && git commit -q --allow-empty -m one && mkdir .githooks &&
-            printf '#!/bin/sh\necho ran >> "%s"\n' "$CASE/hook" > .githooks/post-checkout && chmod +x .githooks/post-checkout &&
-            git add . && git commit -qm two && git worktree add -q --detach "$CASE/control"
+            git commit -q --allow-empty -m one && mkdir .githooks &&
+            printf '#!/bin/sh\necho hook >> "$RAN"\n' > .githooks/post-checkout &&
+            printf '#!/bin/sh\necho filter >> "$RAN"\ncat\n' > format && printf '#!/bin/sh\necho monitor >> "$RAN"\n' > monitor &&
+            chmod +x .githooks/post-checkout format monitor && printf 'a filter=one\nb filter=two.x\n' > .gitattributes &&
+            echo a > a && echo b > b && git add . && git commit -qm two && git config core.hooksPath .githooks &&
+            git config filter.one.smudge ./format && git config filter.one.clean ./format &&
+            git config core.fsmonitor ./monitor && git worktree add -q --detach "$CASE/control" &&
+            git -C "$CASE/control" status
     ) > "$CASE/git.log" 2>&1
-    grep -q ran "$CASE/hook"
-    ok "worktree control: a hook that the branch brings runs without the option" $?
-    mv "$CASE/hook" "$CASE/hook-control"
-    ADD="$(grep -o 'git -c core.hooksPath=/dev/null worktree add [^`]*' "$PROTOCOL" | head -n 1)"
-    MOVE="$(grep -o 'git -C <folder> -c core.hooksPath=/dev/null checkout --detach [^`]*' "$PROTOCOL" | head -n 1)"
-    WHOLE="$(grep -o 'git -c core.hooksPath=/dev/null sparse-checkout disable' "$PROTOCOL" | head -n 1)"
-    printf '%s\n' "$ADD" "$MOVE" "$WHOLE" | grep -c hooksPath | grep -qx 3
-    ok "binding-protocol.md names the three worktree commands" $?
+    sort -u "$RAN" | paste -s -d ' ' - | grep -qx 'filter hook monitor'
+    ok "worktree control: with plain git, all three programs of the branch run" $?
+    rm -f "$RAN"
+    # Plain git would stop at this one, which does not speak the protocol.
+    git -C "$CASE/cwd" config filter.two.x.process ./format && git -C "$CASE/cwd" config filter.two.x.required true
+    PATH="$SCRIPTS:$PATH"
+    # shellcheck disable=SC2016 # the backquotes are those of the protocol
+    ADD="$(grep -o '`review-git.sh worktree add [^`]*' "$PROTOCOL" | head -n 1 | tr -d '\140')"
+    # shellcheck disable=SC2016 # as above
+    MOVE="$(grep -o '`review-git.sh -C <folder> checkout --detach [^`]*' "$PROTOCOL" | head -n 1 | tr -d '\140')"
+    # shellcheck disable=SC2016 # as above
+    WHOLE="$(grep -o '`review-git.sh sparse-checkout disable' "$PROTOCOL" | head -n 1 | tr -d '\140')"
+    # shellcheck disable=SC2016 # as above
+    GONE="$(grep -o '`review-git.sh worktree remove <folder>' "$PROTOCOL" | head -n 1 | tr -d '\140')"
+    printf '%s\n' "$ADD" "$MOVE" "$WHOLE" "$GONE" | grep -c review-git | grep -qx 4
+    ok "binding-protocol.md names the four worktree commands" $?
+    ! grep -n 'git worktree\|git -C <folder>\|git sparse' "$PROTOCOL"
+    ok "binding-protocol.md names no worktree command without the script" $?
     (
-        cd "$CASE/cwd" && SHA="$(git rev-parse HEAD)" && TIP="$SHA" && export SHA TIP
+        cd "$CASE/cwd" && SHA="$(git -c core.fsmonitor=false rev-parse HEAD)" && TIP="$SHA" && export SHA TIP
         eval "${ADD/<folder>/\"\$CASE/tree\"}" && eval "${MOVE/<folder>/\"\$CASE/tree\"}" &&
+            touch "$CASE/tree/a" "$CASE/tree/b" && review-git.sh -C "$CASE/tree" status --porcelain > "$CASE/status" &&
             # Debian 10 has a Git without this command.
             { ! git sparse-checkout list -h 2>&1 | grep -q '^usage: git sparse-checkout' || { cd "$CASE/tree" && eval "$WHOLE"; }; }
-    ) > "$CASE/git.log" 2>&1
+    ) >> "$CASE/git.log" 2>&1
     rc=$?
-    [ "$rc" -eq 0 ] && [ -f "$CASE/tree/.githooks/post-checkout" ] && [ ! -e "$CASE/hook" ]
-    ok "the worktree commands of binding-protocol.md run no hook of the branch" $?
+    { [ "$rc" -eq 0 ] && [ -f "$CASE/status" ] && [ ! -s "$CASE/status" ] || echo wrong; } | cat - "$CASE/tree/a" "$CASE/tree/b" | paste -s -d , - | grep -qx a,b
+    ok "the worktree commands of binding-protocol.md check out the commit" $?
+    (cd "$CASE/cwd" && eval "${GONE/<folder>/\"\$CASE/tree\"}") >> "$CASE/git.log" 2>&1 && [ ! -e "$CASE/tree" ]
+    rc=$?
+    ok "the last one removes the worktree" "$rc"
+    ! grep -q . "$RAN" 2> /dev/null
+    ok "none of them runs a program of the branch" $?
+    git -C "$CASE/cwd" config 'filter.a=b.smudge' ./format
+    (cd "$CASE/cwd" && ! review-git.sh status) >> "$CASE/git.log" 2>&1 && [ ! -e "$RAN" ]
+    rc=$?
+    ok "review-git.sh refuses a filter that it cannot switch off" "$rc"
+    review-git.sh 2>&1 | grep -q '^usage: '
+    ok "review-git.sh without a command shows its usage" $?
+    unset RAN
 fi
 
 # --- the diff command of binding-protocol.md: no Git setting changes the patch ---

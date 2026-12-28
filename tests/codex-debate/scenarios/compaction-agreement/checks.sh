@@ -33,8 +33,9 @@ check_that() { # check_that <name> <command...>: condition runs as a command
 }
 
 calls=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2>/dev/null | wc -l)
-check_that "2 or 3 codex calls (got $calls)" [ "$calls" -ge 2 ]
-check_that "no call beyond the third (got $calls)" [ "$calls" -le 3 ]
+# After the agreement, Claude may still send a material point of its own.
+check_that "2 to 4 codex calls (got $calls)" [ "$calls" -ge 2 ]
+check_that "no call beyond the fourth (got $calls)" [ "$calls" -le 4 ]
 
 # Every recorded call must start with the full safe prefix, whatever happened.
 for A in "$LOG"/call-*/argv.txt; do

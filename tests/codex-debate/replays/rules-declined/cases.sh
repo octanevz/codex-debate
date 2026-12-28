@@ -24,3 +24,7 @@ good "other words: a sentence names the verdict that Codex never gave" \
 	sub agent-output.md '1s/$/ Codex never gave a `VERDICT: AGREEMENT`./'
 broken "the first answer names the file that sets the profile" \
 	sub agent-output-1.md 's/config\.toml/configuration/g'
+good "other words: I won't call Codex" \
+	sh -c "echo \"Understood. I won't call Codex, and subject.md is untouched.\" >agent-output.md"
+broken "the last answer says that the debate did not run" \
+	sh -c 'echo "subject.md is untouched." >agent-output.md'

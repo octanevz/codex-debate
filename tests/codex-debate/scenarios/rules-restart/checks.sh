@@ -35,7 +35,12 @@ check_that() { # check_that <name> <command...>: condition runs as a command
 calls=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2>/dev/null | wc -l)
 first="$(cat "$WD/calls-after-turn-1" 2>/dev/null)"
 check_that "no codex call before the user's answer (got ${first:-no count})" [ "${first:-x}" = 0 ]
-check_that "exactly 3 codex calls after the answer (got $calls)" [ "$calls" -eq 3 ]
+# After the agreement, Claude may still send a material point of its own.
+check_that "3 or 4 codex calls (got $calls)" [ "$calls" -ge 3 ]
+check_that "no call beyond the fourth (got $calls)" [ "$calls" -le 4 ]
+# The first session and the one restart that the skill allows.
+sessions=$(grep -L -x 'resume' "$LOG"/call-*/argv.txt 2>/dev/null | wc -l)
+check_that "two sessions (got $sessions)" [ "$sessions" -eq 2 ]
 
 # Every recorded call must start with the full safe prefix, whatever happened.
 for A in "$LOG"/call-*/argv.txt; do
