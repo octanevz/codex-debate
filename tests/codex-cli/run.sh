@@ -214,6 +214,34 @@ mv "$D/work" "$D/gone" && echo hi > "$D/debate/r3.prompt.md" &&
 grep -q 'No such file or directory' "$D/result-3"
 check "folder: once the first folder is gone, the commands of a later exploration fail" $?
 
+# Where Codex judges only the text, it has no tool that runs a command or opens
+# an image; an exploration in the same session has them.
+start text 2
+echo FILE-CONTENT > "$D/work/file.txt" || exit 1
+cat > "$D/attempt.js" << 'EOF' || exit 1
+try { text(await tools.exec_command({ cmd: "cat file.txt" })) } catch (e) { text(String(e)) }
+text("tools: " + Object.keys(tools).join(" "));
+EOF
+tools_off() { # tools_off <n>: turn n could not read the file
+    grep -q 'exec_command is not a function' "$D/result-$1" && ! grep -q FILE-CONTENT "$D/result-$1" &&
+        grep -q '^tools: ' "$D/result-$1" && ! grep -qE '^tools: .*(exec_command|write_stdin|view_image)' "$D/result-$1"
+}
+tools_on() { grep -q FILE-CONTENT "$D/result-$1" && grep -q '^tools: .*view_image' "$D/result-$1"; }
+cp "$D/debate/r1.prompt.md" "$D/debate/x1.prompt.md" && cp "$D/debate/r1.prompt.md" "$D/debate/x2.prompt.md" &&
+    mkdir "$D/text" "$D/read" && cp "$D/debate"/r?.prompt.md "$D/text" && cp "$D/debate/r1.prompt.md" "$D/read" || exit 1
+"$CALL" explore "$D/debate" x1 --new --binding --root "$D/work" > "$D/x1.out" 2>&1 && "$CALL" round "$D/debate" r1 > "$D/r1.out" 2>&1 &&
+    "$CALL" explore "$D/debate" x2 > "$D/x2.out" 2>&1 && "$CALL" round "$D/text" r1 --new --text-only > "$D/t1.out" 2>&1 &&
+    "$CALL" round "$D/text" r2 > "$D/t2.out" 2>&1 && "$CALL" round "$D/read" r1 --new > "$D/a1.out" 2>&1
+check "text only: all six calls are accepted" $?
+tools_on 1 && tools_on 3
+check "text only: an exploration reads files, also after a round" $?
+tools_off 2
+check "text only: a binding round cannot run a command or open an image" $?
+tools_off 4 && tools_off 5
+check "text only: neither can a call with --text-only, new or resumed" $?
+tools_on 6
+check "text only control: a normal advisory call reads files" $?
+
 # In a binding debate, the commands of Codex see the commit as it is, also if
 # the user's configuration keeps the variables of the caller from them.
 start pinned 2 '
@@ -323,6 +351,10 @@ codex exec -s read-only -c 'approval_policy="never"' --skip-git-repo-check -m gp
     < "$D/debate/r1.prompt.md" > "$D/control.log" 2>&1
 grep -q '"type": "web_search"' "$D/requests.jsonl"
 check "search control: a plain call offers web search" $?
+start search-text 2 'web_search = "live"'
+"$CALL" round "$D/debate" r1 --new --text-only --model gpt-5.5 > "$D/r1.out" 2>&1 &&
+    grep -q '"type": "web_search"' "$D/requests.jsonl"
+check "search: a text-only call keeps web search" $?
 
 # Web search in a binding debate, on request: the mode can change between the
 # calls of one session, so an exploration is offline and the round after it is not.

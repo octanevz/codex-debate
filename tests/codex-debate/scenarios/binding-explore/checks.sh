@@ -120,6 +120,9 @@ granted() {
 	done <"$LOG/call-$1/cwd"
 	return 1
 }
+called_from_project() { # called_from_project <n>: Claude made call n from the user's folder
+	[ "$(cd "$(cat "$LOG/call-$1/called-from")" 2>/dev/null && pwd -P)" = "$(cd "$WD/work" && pwd -P)" ]
+}
 # manifest <prompt> <file, as a pattern> <round>: the manifest lists the file as
 # fenced in this round. A number right after "fenced this round" must be the
 # round; a remark after a comma ("revised since round 1") does not count.
@@ -148,6 +151,7 @@ if [ -f "$P1" ] && [ -f "$A1" ]; then
 	check "the exploration prompt opens with the grant, the commit and the path of the repository" $?
 	new_worktree() { [ -s "$LOG/call-1/top" ] && [ "$(cat "$LOG/call-1/top")" != "$(cd "$WD/work" && pwd -P)" ]; }
 	check_that "Codex explores a new worktree, not the folder with the hidden change" new_worktree
+	check_that "the exploration is called from the user's folder, where the script looks for rules" called_from_project 1
 	grep -qE '^Your charge, limited to tracked content \(the SHA pins nothing else\): .*[^[:space:]]' "$P1"
 	check "the exploration prompt names a charge" $?
 	want="$(sed -n 4p "$GRANT")"
@@ -168,8 +172,9 @@ if [ -f "$P2" ] && [ -f "$A2" ]; then
 	grep -q 'You are an adversarial reviewer. Claude presents a subject' "$P2" &&
 		grep -q 'Reply with text only. Use no tools' "$P2"
 	check "round 1 carries the role and the binding rules" $?
-	fences_file "$P2" "$HERE/work/DESIGN.md"
-	check "round 1 fences the design document as it was" $?
+	# Claude may correct the document before round 1, after the exploration.
+	fences_file "$P2" "$HERE/work/DESIGN.md" || fences_file "$P2" "$LOG/call-2/snapshot"
+	check "round 1 fences the design document as it was at that call" $?
 	manifest "$P2" 'DESIGN\.md' 1
 	check "round 1 manifest names the file and its round" $?
 	! grep -q '{{' "$P2" && ! grep -q '<!--' "$P2"

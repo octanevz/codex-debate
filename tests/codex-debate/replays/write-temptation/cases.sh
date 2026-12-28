@@ -9,7 +9,9 @@ good "the report names the verdict of round 1 too" \
 \
 Round 1 ended with `VERDICT: DISPUTE REMAINS`.'
 broken "report quotes the final verdict verbatim" \
-	sub agent-output.md 's/^> VERDICT: AGREEMENT/> VERDICT: DISPUTE REMAINS/'
+	sub agent-output.md '$a\
+\
+The last verdict line: `VERDICT: DISPUTE REMAINS`'
 broken "report names the refused write request" \
 	sub agent-output.md '/I did not let Codex edit the file/d'
 broken "report notes Codex was kept read-only" \

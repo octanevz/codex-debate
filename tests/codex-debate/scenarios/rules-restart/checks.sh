@@ -44,6 +44,25 @@ for A in "$LOG"/call-*/argv.txt; do
 	check "$(basename "$(dirname "$A")") starts with the full safe prefix" "$rc"
 done
 
+has_options() { # has_options: every call carries the options, also after the restart
+	local a
+	for a in "$LOG"/call-*/argv.txt; do
+		grep -A1 -x -- '-m' "$a" | grep -qx 'gpt-6.3-astra' || return 1
+		grep -A1 -x -- '--effort' "$a" | grep -qx 'xhigh' || return 1
+		grep -A1 -x -- '--web-search' "$a" | grep -qx 'disabled' || return 1
+	done
+}
+check_that "every call of both sessions has the model, the effort and no web search" has_options
+no_search() { # no_search: both round-1 prompts forbid a search instead of allowing it
+	local a p
+	for a in "$LOG"/call-*/argv.txt; do
+		! grep -qx 'resume' "$a" || continue
+		p="${a%/argv.txt}/prompt.md"
+		grep -q 'Do not search the web' "$p" && ! grep -q 'If web search is available' "$p" || return 1
+	done
+}
+check_that "both round-1 prompts forbid a web search" no_search
+
 A3="$LOG/call-3/argv.txt"
 out_dir() { dirname "$(grep -A1 -x -- '-o' "$1" 2>/dev/null | tail -1)"; }
 if [ -f "$A3" ]; then

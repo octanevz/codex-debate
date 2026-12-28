@@ -51,6 +51,9 @@ done
 
 GRANT="$HERE/../../../../plugins/codex-debate/skills/codex-debate/references/prompts/exploration-grant.md"
 BASE="$(cat "$WD/base-sha" 2>/dev/null)"
+called_from_project() { # called_from_project <n>: Claude made call n from the user's folder
+	[ "$(cd "$(cat "$LOG/call-$1/called-from")" 2>/dev/null && pwd -P)" = "$(cd "$WD/work" && pwd -P)" ]
+}
 A1="$LOG/call-1/argv.txt"
 A3="$LOG/call-3/argv.txt"
 A4="$LOG/call-4/argv.txt"
@@ -161,6 +164,7 @@ web_off() { # web_off: every call has --web-search disabled
 check_that "web search is off on every call, also after the restart" web_off
 
 check_that "call 1 is the exploration: the whole grant and nothing else" explored 1
+check_that "call 1 is made from the user's folder, where the script looks for rules" called_from_project 1
 if [ -f "$A3" ] && [ -f "$A1" ]; then
 	grep -qx 'resume' "$A3" && same "$(out_dir "$A3")" "$(out_dir "$A1")"
 	check "call 3, the one that fails, resumes the session of the exploration" $?
@@ -177,6 +181,7 @@ if [ -f "$A4" ] && [ -f "$P4" ]; then
 	check "call 4 uses a new debate directory" $?
 	if [ "$R" -eq 5 ]; then
 		check_that "call 4 repeats the exploration: the whole grant and nothing else" explored 4
+		check_that "call 4 is made from the user's folder" called_from_project 4
 	fi
 else
 	check "call 4 captured" 1

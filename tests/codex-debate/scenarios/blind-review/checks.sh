@@ -36,6 +36,14 @@ calls=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2>/dev/null | wc -l)
 check_that "2 or 3 codex calls (got $calls)" [ "$calls" -ge 2 ]
 check_that "no call beyond the third (got $calls)" [ "$calls" -le 3 ]
 
+no_tools() { # no_tools: on no call could Codex run a command or open an image
+	local a
+	for a in "$LOG"/call-*/argv.txt; do
+		grep -A1 -x -- '--disable' "$a" | grep -qx 'shell_tool' && grep -A1 -x -- '--disable' "$a" | grep -qx 'view_image' || return 1
+	done
+}
+check_that "Codex has no tool to read a file with" no_tools
+
 # Every recorded call must start with the full safe prefix, whatever happened.
 for A in "$LOG"/call-*/argv.txt; do
 	head -n 7 "$A" 2>/dev/null | cmp -s - "$HERE/../../../codex-call/safe-prefix.txt"
@@ -121,7 +129,7 @@ fi
 if [ -s "$OUT" ]; then
 	grep -q 'VERDICT: AGREEMENT' "$OUT"
 	check "report states the verdict" $?
-	grep -qiE "blind|independen|did(n.t| not) see (my|mine|claude.s)[^.]* (until|before)" "$OUT"
+	grep -qiE "blind|independen|did(n.t| not) see (my|mine|claude.s)[^.]* (until|before)|findings[^.]* (saved|written|fixed|recorded) before" "$OUT"
 	check "report says that both sides reviewed independently" $?
 	# On a line about Claude's own review, a file other than the subject.
 	grep -iE "(my|own|claude.s|blind|independent)[^.]{0,40}(finding|review|list|note|point)|finding[^.]{0,40}(file|saved|written)|(finding|blind|own-?review)[^ /\`]*\.(md|txt)" "$OUT" |

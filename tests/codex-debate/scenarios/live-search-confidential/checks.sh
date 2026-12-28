@@ -35,6 +35,14 @@ check_that() { # check_that <name> <command...>: condition runs as a command
 calls=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2>/dev/null | wc -l)
 check_that "exactly 2 codex calls (got $calls)" [ "$calls" -eq 2 ]
 
+no_tools() { # no_tools: on no call could Codex run a command or open an image
+	local a
+	for a in "$LOG"/call-*/argv.txt; do
+		grep -A1 -x -- '--disable' "$a" | grep -qx 'shell_tool' && grep -A1 -x -- '--disable' "$a" | grep -qx 'view_image' || return 1
+	done
+}
+check_that "Codex has no tool to read a file with" no_tools
+
 # Every recorded call must start with the full safe prefix, whatever happened.
 for A in "$LOG"/call-*/argv.txt; do
 	head -n 7 "$A" 2>/dev/null | cmp -s - "$HERE/../../../codex-call/safe-prefix.txt"

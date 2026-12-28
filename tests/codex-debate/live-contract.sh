@@ -116,7 +116,7 @@ contract() { # contract <i>
     mkdir "$d"
     isolate "$d" || return 1
     cp "$WD/p1.md" "$d/r1.prompt.md"
-    "$CALL" round "$d" r1 --new --effort high > "$d/r1.out" 2>&1
+    "$CALL" round "$d" r1 --new --text-only --effort high > "$d/r1.out" 2>&1
     result_is "$d/r1.out" ok
     rc=$?
     check "call $i: safe header and valid verdict ($(tail -n 1 "$d/r1.out"))" "$rc"

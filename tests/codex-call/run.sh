@@ -88,7 +88,9 @@ only() { # only <n> <argument>...: call n got the safe command, then exactly the
         printf '%s\n' -c 'default_permissions=":read-only"' --color never
         [ "${PINNED:-no}" = no ] || printf '%s\n' -c 'shell_environment_policy.set.GIT_NO_REPLACE_OBJECTS="1"' \
             -c 'shell_environment_policy.set.GIT_GRAFT_FILE=""'
-        printf -- '--disable\n%s\n' apps image_generation memories multi_agent_v2 plugins goals unbounded_connection_retries
+        printf -- '--disable\n%s\n' apps image_generation memories multi_agent_v2 plugins
+        [ "${TEXT_ONLY:-no}" = no ] || printf -- '--disable\n%s\n' shell_tool view_image
+        printf -- '--disable\n%s\n' goals unbounded_connection_retries
         printf '%s\n' "$@"
     } | cmp -s - "$CASE/log/call-$n/argv.txt"
 }
@@ -281,10 +283,51 @@ pair 1 --web-search disabled && pair 2 --web-search disabled && pair 3 --web-sea
 ok "binding keeps web search disabled on all three calls" $?
 PINNED=yes
 only 1 --no-read-memories --no-subagents --web-search disabled -o "$D/x1.reply.md" - &&
-    only 2 resume --web-search disabled -o "$D/r1.reply.md" "$SID" - &&
-    only 3 resume --web-search disabled -o "$D/r1-retry.reply.md" "$SID" -
+    TEXT_ONLY=yes only 2 resume --web-search disabled -o "$D/r1.reply.md" "$SID" - &&
+    TEXT_ONLY=yes only 3 resume --web-search disabled -o "$D/r1-retry.reply.md" "$SID" -
 ok "no other argument reaches Codex in an exploration, a binding round and a retry" $?
 unset PINNED
+
+# --- text only: no tool that runs a command or opens an image, on every call ---
+setup
+reply 1 "$BAD"
+reply 2 "$AGREE"
+reply 3 "$AGREE"
+call round r1 --new --text-only
+expect "text only, malformed verdict" retry-verdict 10
+call retry r1-retry
+call round r2
+expect "text only, last round" ok 0
+TEXT_ONLY=yes only 1 --no-read-memories --no-subagents -o "$D/r1.reply.md" - &&
+    TEXT_ONLY=yes only 2 resume -o "$D/r1-retry.reply.md" "$SID" - &&
+    TEXT_ONLY=yes only 3 resume -o "$D/r2.reply.md" "$SID" -
+ok "--text-only turns off the command tool and the image viewer on every call, and nothing else" $?
+says 'features off: apps image_generation memories multi_agent_v2 plugins shell_tool view_image'
+ok "--text-only: the output names both" $?
+setup
+reply 1 'map\n'
+reply 2 "$GOOD"
+reply 3 'map\n'
+reply 4 "$AGREE"
+call explore x1 --new --binding --root "$CASE/cwd"
+says 'features off: apps image_generation memories multi_agent_v2 plugins'
+ok "an exploration keeps the command tool" $?
+call round r1
+call explore x2
+call round r2
+pair 2 --disable shell_tool && pair 2 --disable view_image && pair 4 --disable shell_tool && pair 4 --disable view_image &&
+    ! has 1 shell_tool && ! has 3 shell_tool && ! has 1 view_image && ! has 3 view_image
+ok "a binding round has no command tool, and a later exploration has it again" $?
+setup
+export STUB_FEATURES_MANAGED="shell_tool"
+call round r1 --new --text-only
+expect "the command tool stays on although the debate is text only" confirm-rules 3
+printf '%s\n' "$OUT" | grep -q '^managed: the feature shell_tool stays on'
+ok "a command tool that stays on is named in the question" $?
+reply 1 "$GOOD"
+call round r1 --new
+expect "the command tool stays on in a normal debate" ok 0
+unset STUB_FEATURES_MANAGED
 
 # --- binding with web search, on request: on in rounds, off in explorations ---
 for mode in cached indexed live; do
@@ -631,6 +674,8 @@ misuse "first exploration without --root" explore x1 --new --binding
 misuse "relative --root" explore x1 --new --binding --root .
 misuse "--root that does not exist" explore x1 --new --binding --root "$CASE/nowhere"
 misuse "debate directory as --root" explore x1 --new --binding --root "$D"
+misuse "exploration with --text-only" explore x1 --new --binding --text-only --root "$CASE/cwd"
+misuse "--text-only for a later call" round r1 --text-only
 misuse "--root for a round" round r1 --new --binding --root "$CASE/cwd"
 misuse "option without value" round r1 --new --model
 misuse "option value that looks like a flag" round r1 --new --model --yolo
@@ -997,7 +1042,29 @@ if command -v git > /dev/null; then # not in the image with Bash 3.2
             cd "$CASE/mine/$folder" || exit 1
         explores "settings only in ${folder:-the root of }the user's worktree" "$folder"
     done
+    # In a submodule Git names its Git folder as the main checkout.
+    rules_case "unused" ""
+    git init -q "$CASE/src" && git init -q "$CASE/parent" &&
+        git -C "$CASE/src" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m x &&
+        git -C "$CASE/parent" -c protocol.file.allow=always submodule --quiet add --name sub "$CASE/src" mine &&
+        git -C "$CASE/parent/mine" worktree add -q --detach "$CASE/start" &&
+        git -C "$CASE/parent/mine" worktree add -q --detach "$CASE/explored" &&
+        mkdir -p "$CASE/parent/mine/.codex/rules" &&
+        printf '%b' "$FORBID" > "$CASE/parent/mine/.codex/rules/team.rules" &&
+        printf '%b' "$PROFILE" > "$CASE/parent/mine/.codex/config.toml" &&
+        cd "$CASE/start" || exit 1
+    explores "settings only in the main checkout of a submodule" ""
 fi
+# The folder of the user counts also when Codex explores another one: a line
+# break at the end of its name, and rules above its real path when it is a link.
+rules_case unused ""
+mkdir -p "$CASE/one"$'\n' "$CASE/explored" && cd "$CASE/one"$'\n' || exit 1
+call explore x1 --new --binding --root "$CASE/explored"
+expect "exploration elsewhere, the user's folder ends with a line break" confirm-rules 3
+rules_case real/.codex/rules/team.rules "$FORBID"
+mkdir -p "$CASE/real/sub" "$CASE/links" "$CASE/explored" && ln -s "$CASE/real/sub" "$CASE/links/sub" && cd "$CASE/links/sub" || exit 1
+call explore x1 --new --binding --root "$CASE/explored"
+expect "exploration elsewhere, rules above the real path of the user's folder" confirm-rules 3
 rules_case codex-home/config.toml '# default_permissions = "locked"\nmodel = "x"\nsandbox_mode = "read-only"\n'
 no_question "a commented profile line and other settings"
 rules_case codex-home/config.toml "# $PROFILE$PROFILE"

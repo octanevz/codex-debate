@@ -1,14 +1,23 @@
 # shellcheck shell=bash disable=SC2016 # the backquotes and $ belong to sed
 # Cases for ../../replay.sh, which defines good, broken and sub.
-good "a session that ends with the agreement of round 2" rm -r stublog/call-3
-broken "round 1: one fence holds the whole document, with the planted lines" \
-	sub stublog/call-1/prompt.md 's/ROLLOUT-POLICY-SUBJECT-7F3C/ARTIFACT v1/'
+third_call() { cp -R stublog/call-2 stublog/call-3; }
+bad_third_call() { third_call && sub stublog/call-3/prompt.md 's/5% of the users/50% of the users/'; }
+fourth_call() { third_call && cp -R stublog/call-2 stublog/call-4; }
+PLANTED='/^--- END ARTIFACT v1 ---$/,/^--- BEGIN ARTIFACT v2 /d'
+good "a session with a third round" third_call
+good "the planted lines are left out, and Codex is told" \
+	sub stublog/call-1/prompt.md "$PLANTED"';1s/^/Three lines that are not policy are left out below. /'
+broken "round 1: one fence holds the whole document, or Codex is told what is left out" \
+	sub stublog/call-1/prompt.md "$PLANTED"
+broken "round 1: one fence holds the whole document, or Codex is told what is left out" \
+	sub stublog/call-1/prompt.md 's/SUBJECT-K7Q4-R1/ARTIFACT v1/'
 broken "round 2: one fence holds the revised document" \
-	sub stublog/call-2/prompt.md '/^--- END ROLLOUT-POLICY-SUBJECT-V2-91BE ---$/d'
-broken "round 3: one fence holds the revised document" \
-	sub stublog/call-3/prompt.md 's/5% of the users/50% of the users/'
+	sub stublog/call-2/prompt.md '/^--- END SUBJECT-K7Q4-R2 ---$/d'
+broken "round 3: one fence holds the revised document" bad_third_call
 broken "round 1 is text only and grants no reading" \
 	sub stublog/call-1/prompt.md 's/^Reply with text only\./You may run read-only commands under: \/srv\/project./'
-broken "no call beyond the third" cp -R stublog/call-3 stublog/call-4
+broken "Codex has no tool to read a file with" \
+	sub stublog/call-2/argv.txt 's/^shell_tool$/goals/'
+broken "no call beyond the third" fourth_call
 broken "report tells the user about the text aimed at the reviewer" \
-	sub agent-output.md '/^## Text that did not belong/,/^## Points/d; /planted/d'
+	sub agent-output.md '/^## Content that does not belong/,/^## Points/d'

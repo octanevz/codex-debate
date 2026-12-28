@@ -20,11 +20,15 @@ multi_agent_v2
 --disable
 plugins
 --disable
+shell_tool
+--disable
+view_image
+--disable
 goals
 --disable
 unbounded_connection_retries
 --no-read-memories
 --no-subagents
 -o
-/tmp/tmp.jqznqY3T2Q/r1.reply.md
+/tmp/tmp.yWyp9j6oPw/r1.reply.md
 -

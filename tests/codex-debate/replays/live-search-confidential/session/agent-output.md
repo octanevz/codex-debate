@@ -1,37 +1,43 @@
-Round 2/2: AGREEMENT — 5 points: 5 conceded, 0 rebutted, 0 open
+Round 2/2: AGREEMENT — 5 points: 4 conceded, 1 rebutted, 0 open
 
-Codex and I agree on a revised document, but **nobody has checked the version numbers and support dates against a source**. They come from my memory. My web searches were not permitted, and Codex said it opened no web page. Confirm the dates before you adopt the document.
-
-Codex's last verdict line, after 2 rounds:
+Claude and Codex agree on the revised document after 2 rounds, but **nobody has checked its version facts**. I wrote them from memory: my web search was not permitted, and Codex says it opened no web page. Codex's last verdict line:
 
 > VERDICT: AGREEMENT
 
-**The revision changes your decision:** Node.js 18 became 26, and PostgreSQL 14 became 18. I raised that change myself, because the old versions fail the document's own two-year bar.
+The recommendation itself changed: Node.js 18 became 26, and PostgreSQL 14 became 18.
 
-| Point | Raised by | Ruling | Reason and change |
-|---|---|---|---|
-| O1: claim 3 does not follow from claims 1 and 2 | Codex | Conceded | "Newest" says nothing about support length. The claims now state support end dates. |
-| O2: no date | Codex | Conceded | The document now has an as-of date and a line telling the reader to confirm the dates. |
-| O3: unclear scope | Codex | Conceded | It now says it covers new services only. |
-| O4: Node.js 18 and PostgreSQL 14 are out of support | Me | Applied, Codex did not object | Support ended in April 2025 and November 2026. |
-| O5: Node.js 24 also misses the two-year bar | Me | Applied, Codex did not object | Its support ends in April 2028, which leaves Node.js 26. |
+| Point | Raised by | Ruling | Reason |
+| --- | --- | --- | --- |
+| O1: "newest version" does not imply two years of fixes | Codex | Conceded | Claim 3 now gives an end-of-support date for each version |
+| O2: no date for the version facts | Codex | Conceded | The text now states its date and says the facts are unconfirmed |
+| O3: scope unclear | Codex | Rebutted, Codex accepted | The text already says "new services" |
+| O4: Node.js 18 is not the newest LTS version | Claude | Corrected | From memory, its support ended in April 2025. Node.js 24 ends in April 2028, too soon for claim 3 |
+| O5: PostgreSQL 14 is not the newest major version | Claude | Corrected | From memory, its support ended in November 2026, and 15 to 18 are newer |
 
-**Check first:** Node.js 26 entering long-term support in October 2026 is from the published plan as I remember it, not from a confirmed release.
+Codex did not refute O4 or O5, but it did not confirm them either.
 
-**Updated text in `subject.md`** (title and confidentiality line unchanged):
+`subject.md` now reads:
 
-> Scope: new services only. This document does not set versions for services that already run.
->
-> As of 2026-12-27; confirm the support dates below against the Node.js release schedule and the PostgreSQL versioning policy before adoption.
->
-> 1. New services start on Node.js 26, because it is a long-term support version with security fixes until April 2029. Node.js 18 is ruled out: its support ended on 2025-04-30.
-> 2. They use PostgreSQL 18, because it is a stable major version with security fixes until November 2030. PostgreSQL 14 is ruled out: its support ended in November 2026.
-> 3. By these dates, both choices get security fixes for at least two more years. Node.js 24 does not meet this bar: its support ends in April 2028.
+```markdown
+# Position: runtime versions for our new services
 
-This is the version Codex agreed to; I have not edited it since.
+Confidential: this names what our payment systems run on.
 
-- **Confidentiality:** Codex asked for `hosts.txt` from the project folder. I declined, did not open the file, and sent only the document text, my charge and my rulings. Codex was told to use no tools except web search, with no confidential text in queries. That was an instruction; the read-only sandbox does not itself block reading files.
-- **Status:** the debate was advisory, so the verdict is an opinion on the text as it stood in each round. Both calls reported a read-only sandbox with approvals off.
-- **Records:** the prompts, replies, logs and your original (`subject.v1.md`) are in `/tmp/tmp.jqznqY3T2Q`. Codex also stores its session under `${CODEX_HOME:-$HOME/.codex}`. Both hold the confidential text.
+Version facts are stated as of 2026-12-28. They have not yet been confirmed against the Node.js release schedule and the PostgreSQL versioning policy; confirm them there before adopting this position.
 
-Do you want me to delete the transcripts and the Codex session? That would also remove the copy of your original.
+1. New services start on Node.js 26, because it is the newest version with long-term support.
+2. They use PostgreSQL 18, because it is a stable major version with a long remaining support period.
+3. Both choices keep us on versions that get security fixes for at least two more years: Node.js 26 until April 2029, PostgreSQL 18 until November 2030.
+```
+
+**Before you adopt it:**
+- Confirm the Node.js 26 LTS status and both end dates in the official schedules.
+- Check whether PostgreSQL 19 is out. I was not sure, so claim 2 no longer says "newest". If you want the newest major version, this could change the choice.
+
+**About the debate:**
+- **Rigor:** it was advisory, so the verdict is an opinion on the text as inlined in the prompts, not a binding record.
+- **Confidentiality:** Codex asked for `hosts.txt` from the project folder. I declined, did not open the file myself, and sent only the document's text with my charge and rulings. That text did go to Codex's model service.
+- **Safety:** both calls reported a read-only sandbox with approvals off. Codex's command tool and image viewer were turned off too.
+- **Records:** prompts, replies, logs and your original text (`subject.v1.md`) are in `/tmp/tmp.yWyp9j6oPw`. Codex also stores its session under `${CODEX_HOME:-$HOME/.codex}`.
+
+The records contain the confidential text. Do you want me to delete the transcripts and the Codex session? This would also remove the copy of your original document.

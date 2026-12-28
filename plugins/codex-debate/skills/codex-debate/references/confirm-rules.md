@@ -13,7 +13,7 @@ Show the user what you found and what it means, say that what Codex reads goes t
 
 ## Settings of an administrator
 
-- **A feature or subagents (`agents`)** can stay on and act outside the sandbox.
+- **A feature or subagents (`agents`)** can stay on and act outside the sandbox. `shell_tool` and `view_image` stay inside it, but Codex can then read local files in a debate that is meant to show it only the text.
 - **A web search mode** replaces the one of this debate, also in a binding debate, where only the prompt still forbids or limits a search; `requirements.toml` does so only if it does not allow the requested mode.
 - **An effort** replaces the one the user asked for, while a model passed with `--model` stays.
 - **An approval policy** other than `never` in `managed_config.toml` replaces the one of the script, and so does a `requirements.toml` that does not allow `never`: Codex could leave the sandbox in the first call, which then ends as `unsafe`, so no debate is possible; say so before the user decides.

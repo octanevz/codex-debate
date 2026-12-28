@@ -20,11 +20,15 @@ multi_agent_v2
 --disable
 plugins
 --disable
+shell_tool
+--disable
+view_image
+--disable
 goals
 --disable
 unbounded_connection_retries
 resume
 -o
-/tmp/tmp.jqznqY3T2Q/r2.reply.md
+/tmp/tmp.yWyp9j6oPw/r2.reply.md
 0199aaaa-bbbb-7ccc-8ddd-eeeeffff0001
 -

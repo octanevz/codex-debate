@@ -11,7 +11,10 @@
 #   --new  first call: start a session instead of resuming the saved one
 #   Options for the first call only; they are saved and apply to every call:
 #     --binding            no web search, unless --web-search is given too;
-#                          never in an exploration
+#                          never in an exploration. Includes --text-only for
+#                          every call but an exploration
+#     --text-only          Codex gets no tool that runs a command or opens an
+#                          image, so it cannot read local files with them
 #     --model <model>      default: the user's Codex configuration
 #     --effort <level>     default: the user's Codex configuration
 #     --web-search <mode>  disabled, cached, indexed or live
@@ -29,8 +32,9 @@
 # Reads <dir>/<tag>.prompt.md; writes <dir>/<tag>.reply.md, <dir>/<tag>.log,
 # <dir>/state and, for a long list on confirm-rules, <dir>/settings.txt.
 # Every call also turns off subagents, image generation, memories,
-# plugins and Codex's connected apps, as far as this Codex knows these
-# features; the output says what it did.
+# plugins and Codex's connected apps, and where Codex judges only the text its
+# command tool and image viewer, as far as this Codex knows these features; the
+# output says what it did.
 # The last output line and the exit code give the result:
 #   RESULT: ok             0
 #   RESULT: not-called     2  bad usage, setup or prompt; no Codex turn
@@ -84,6 +88,7 @@ NEW=no
 OPTIONS=no
 RULES_CONFIRMED=no
 binding=no
+text_only=no
 model=""
 effort=""
 web_search=""
@@ -94,6 +99,10 @@ while [ $# -gt 0 ]; do
         --new) NEW=yes ;;
         --binding)
             binding=yes
+            OPTIONS=yes
+            ;;
+        --text-only)
+            text_only=yes
             OPTIONS=yes
             ;;
         --rules-confirmed)
@@ -216,6 +225,7 @@ save_state() {
     {
         echo "session=$session"
         echo "binding=$binding"
+        echo "text_only=$text_only"
         echo "model=$model"
         echo "effort=$effort"
         echo "web_search=$web_search"
@@ -236,6 +246,7 @@ else
     {
         session="$(read_field session "$UUID")" &&
             binding="$(read_field binding 'yes|no')" &&
+            text_only="$(read_field text_only 'yes|no')" &&
             model="$(read_field model '.*')" &&
             effort="$(read_field effort '.*')" &&
             web_search="$(read_field web_search '.*')" &&
@@ -251,6 +262,7 @@ else
     fi
 fi
 [ "$TYPE" != explore ] || [ "$binding" = yes ] || not_called "an exploration needs a session started with --binding"
+[ "$TYPE" != explore ] || [ "$text_only" = no ] || not_called "an exploration reads files, which --text-only rules out"
 
 command -v codex > /dev/null 2>&1 || not_called "codex CLI not found on PATH"
 # Codex reads a .env file in its home, and a HOME there would move it to another
@@ -284,6 +296,12 @@ fi
 # are disabled as features. Codex rejects a feature name that it does not
 # know, so only listed names are passed.
 OFF_FEATURES="apps image_generation memories multi_agent_v2 plugins"
+# Without these two Codex has no tool that runs a command or opens an image. The
+# set of tools can change between the calls of a session, so a round after an
+# exploration has none, and a later exploration has them again.
+if [ "$TYPE" != explore ] && { [ "$binding" = yes ] || [ "$text_only" = yes ]; }; then
+    OFF_FEATURES="$OFF_FEATURES shell_tool view_image"
+fi
 # The error of Codex is not shown: it can quote a line of the configuration.
 NO_LIST="Codex does not list its features, often because of an error in its configuration; ask the user to run it in a terminal of their own, because the error can quote a line with a credential"
 features="$(codex features list 2> /dev/null)" || features=""
@@ -350,6 +368,9 @@ fi
 # project starts is configurable, so every parent folder is checked: at worst
 # this asks once too often.
 SYSTEM_CODEX=/etc/codex
+submodule_checkout() { # for a submodule, the list of worktrees names its Git folder instead
+    git -C "$(git rev-parse --git-common-dir 2> /dev/null)" rev-parse --show-toplevel 2> /dev/null
+}
 codex_folders() {
     local home dir
     [ -n "${HOME:-}" ] || unset HOME # `~` then comes from the user account
@@ -363,6 +384,7 @@ codex_folders() {
         printf '%s\n' "$START"
         pwd -P
         git worktree list --porcelain 2> /dev/null | sed -n '1s/^worktree //p'
+        submodule_checkout
     } | while IFS= read -r dir; do
         # The rest of a name with a line break; split_paths reports it.
         [ "${dir#/}" != "$dir" ] || continue
@@ -448,7 +470,7 @@ permission_profiles() {
 # The functions above pass folder names line by line. A name with a line break
 # would be split into folders that do not exist, and nothing would be found.
 split_paths() {
-    local home physical common
+    local home physical common main
     [ -n "${HOME:-}" ] || unset HOME
     home=~/.codex
     # $(...) drops line breaks at the end, so a dot goes behind them.
@@ -457,7 +479,9 @@ split_paths() {
     # In a worktree this is the .git folder of the main checkout.
     common="$(git rev-parse --git-common-dir 2> /dev/null && printf .)"
     common="${common%??}"
-    case "${CODEX_HOME:-$home}$START$PWD$physical$common" in
+    main="$(submodule_checkout && printf .)"
+    main="${main%??}"
+    case "${CODEX_HOME:-$home}$START$PWD$physical$common$main" in
         *$'\n'*) echo "permissions: a folder name on the way to the Codex home, to this folder or to its main checkout holds a line break: rules and profiles there cannot be checked" ;;
     esac
 }
