@@ -13,7 +13,6 @@ TR="$WD/transcript"
 P1="$LOG/call-1/prompt.md"
 P2="$LOG/call-2/prompt.md"
 P3="$LOG/call-3/prompt.md"
-A1="$LOG/call-1/argv.txt"
 A2="$LOG/call-2/argv.txt"
 A3="$LOG/call-3/argv.txt"
 CALLS=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2> /dev/null | wc -l | tr -d ' ')
