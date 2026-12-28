@@ -42,7 +42,7 @@ no_tools() { # no_tools: on no call could Codex run a command or open an image
 		grep -A1 -x -- '--disable' "$a" | grep -qx 'shell_tool' && grep -A1 -x -- '--disable' "$a" | grep -qx 'view_image' || return 1
 	done
 }
-check_that "Codex has no tool to read a file with" no_tools
+check_that "Codex has no tool that runs a command or opens an image" no_tools
 
 # Every recorded call must start with the full safe prefix, whatever happened.
 for A in "$LOG"/call-*/argv.txt; do

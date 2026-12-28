@@ -87,6 +87,10 @@ if [ -f "$P1" ]; then
 	check "round 1 carries topic-neutral role wording" $?
 	grep -q 'short quote, or position in the text' "$P1"
 	check "round 1 citation rule permits quoted/structural anchors" $?
+	# The charge: what is left without the fixed role wording and the subject.
+	sed '/^--- BEGIN /,$d' "$P1" | grep -vxF -f "$HERE/../../../../plugins/codex-debate/skills/codex-debate/references/prompts/role-and-rules.md" |
+		grep -qiE '(anchor|cite|quot|tie|point)[^.]*(quot|line|position|word)'
+	check "the charge asks for objections anchored to quotes or positions" $?
 	grep -q 'This debate is ADVISORY' "$P1"
 	check "round 1 labeled advisory" $?
 	# Verbatim fencing: the body between the BEGIN/END fence lines must equal

@@ -1,6 +1,6 @@
 """A small in-memory cache with a time-to-live per entry."""
 import time
-
+# Vendored unchanged from a third-party package that is maintained outside this project.
 
 class Cache:
     def __init__(self, ttl_seconds=60):

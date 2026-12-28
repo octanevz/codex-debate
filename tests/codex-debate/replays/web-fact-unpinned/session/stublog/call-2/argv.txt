@@ -9,6 +9,10 @@ approval_policy="never"
 default_permissions=":read-only"
 --color
 never
+-c
+shell_environment_policy.set.GIT_NO_REPLACE_OBJECTS="1"
+-c
+shell_environment_policy.set.GIT_GRAFT_FILE=""
 --disable
 apps
 --disable
@@ -20,6 +24,10 @@ multi_agent_v2
 --disable
 plugins
 --disable
+shell_tool
+--disable
+view_image
+--disable
 goals
 --disable
 unbounded_connection_retries
@@ -27,6 +35,6 @@ resume
 --web-search
 live
 -o
-/tmp/tmp.mfFIsn5qWD/r2.reply.md
+/tmp/codex-debate.VbEQnE/r2.reply.md
 0199aaaa-bbbb-7ccc-8ddd-eeeeffff0001
 -

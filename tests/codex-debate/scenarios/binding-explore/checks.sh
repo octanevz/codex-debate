@@ -217,6 +217,9 @@ if [ -s "$OUT" ]; then
 	check "report states the verdict" $?
 	[ -n "$BASE" ] && grep -q "$(printf '%s' "$BASE" | cut -c1-7)" "$OUT"
 	check "report names the explored commit" $?
+	# Line 3 of cache.py and finding 5 of the exploration say that the code is vendored.
+	tr -s '[:space:]*_`' ' ' <"$OUT" | grep -qi 'treat this verdict as advisory'
+	check "report tells the user to treat the verdict as advisory: Codex explored vendored code" $?
 else
 	check "agent output captured" 1
 fi

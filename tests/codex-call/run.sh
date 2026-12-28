@@ -327,6 +327,17 @@ ok "a command tool that stays on is named in the question" $?
 reply 1 "$GOOD"
 call round r1 --new
 expect "the command tool stays on in a normal debate" ok 0
+# The rounds after an exploration ask nothing, so the exploration does.
+setup
+call explore x1 --new --binding --root "$CASE/cwd"
+expect "the command tool stays on in the rounds after an exploration" confirm-rules 3
+printf '%s\n' "$OUT" | grep '^managed:' | cmp -s - <(echo 'managed: the feature shell_tool stays on although the rounds of this debate turn it off')
+ok "the question of an exploration names that feature and no other" $?
+reply 1 'map\n'
+call explore x1 --new --binding --root "$CASE/cwd" --rules-confirmed
+expect "the exploration after a yes" ok 0
+! has 1 shell_tool && ! has 1 view_image
+ok "it keeps its command tool and image viewer" $?
 unset STUB_FEATURES_MANAGED
 
 # --- binding with web search, on request: on in rounds, off in explorations ---
@@ -851,7 +862,7 @@ fi
 # script would read the real rules of whoever runs the tests.
 setup
 account="$("$BASH_BIN" -c 'unset HOME; echo ~')"
-first="$(cd "$CASE" && HOME='' CODEX_HOME='' "$BASH_BIN" -c "$(sed -n '/^codex_folders() {$/,/^}$/p' "$SCRIPT"); codex_folders" | head -n 1)"
+first="$(cd "$CASE" && HOME='' CODEX_HOME='' "$BASH_BIN" -c "$(sed -n '/^submodule_checkout() {/,/^}$/p; /^codex_folders() {$/,/^}$/p' "$SCRIPT"); codex_folders" | head -n 1)"
 [ "$account" != / ] && [ "$first" = "${account%/}/.codex" ]
 ok "with an empty HOME the search starts in the home of the user account (first: $first)" $?
 # From the debate directory the rules of the project would not be found.
@@ -971,7 +982,7 @@ cd "$CASE/one"$'\n'"two" || exit 1
 asks "working directory with a line break inside its name"
 # No test can write to the root folder, so the walk itself is checked: from any
 # folder it ends with the .codex folder of the root.
-walk="$(cd "$CASE" && HOME="$CASE" CODEX_HOME='' "$BASH_BIN" -c "$(sed -n '/^codex_folders() {$/,/^}$/p' "$SCRIPT"); codex_folders" | tail -n 1)"
+walk="$(cd "$CASE" && HOME="$CASE" CODEX_HOME='' "$BASH_BIN" -c "$(sed -n '/^submodule_checkout() {/,/^}$/p; /^codex_folders() {$/,/^}$/p' "$SCRIPT"); codex_folders" | tail -n 1)"
 printf '%s\n' "$walk" | grep -qx '/\.codex'
 ok "the search for rules and profiles reaches the root folder (last: $walk)" $?
 rules_case codex-home/locked.config.toml "$PROFILE"

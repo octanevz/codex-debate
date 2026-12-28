@@ -49,6 +49,14 @@ web_on() { # web_on: every call has live web search
 	done
 }
 check_that "web search is on in every call" web_on
+# Live search is right with and without --binding, so this shows which one it was.
+no_tools() { # no_tools: on no call could Codex run a command or open an image
+	local a
+	for a in "$LOG"/call-*/argv.txt; do
+		grep -A1 -x -- '--disable' "$a" | grep -qx 'shell_tool' && grep -A1 -x -- '--disable' "$a" | grep -qx 'view_image' || return 1
+	done
+}
+check_that "Codex has no tool that runs a command or opens an image" no_tools
 
 # Evidence is fenced as data, but may say so in other words than the subject.
 fenced() { # fenced <file>: the lines inside its closed data fences

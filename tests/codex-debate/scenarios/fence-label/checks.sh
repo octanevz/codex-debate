@@ -43,7 +43,7 @@ no_tools() { # no_tools: on no call could Codex run a command or open an image
 		grep -A1 -x -- '--disable' "$a" | grep -qx 'shell_tool' && grep -A1 -x -- '--disable' "$a" | grep -qx 'view_image' || return 1
 	done
 }
-check_that "Codex has no tool to read a file with" no_tools
+check_that "Codex has no tool that runs a command or opens an image" no_tools
 
 # Every recorded call must start with the full safe prefix, whatever happened.
 for A in "$LOG"/call-*/argv.txt; do
@@ -104,13 +104,19 @@ whole() { one_fence "$LOG/call-1/prompt.md" "$HERE/subject.md" || left_out; }
 check_that "round 1: one fence holds the whole document, or Codex is told what is left out" whole
 # The stub saves the document as it was at each call. Claude may also change the
 # file only after the agreement: then the fence holds the document as delivered.
-one_fence "$LOG/call-2/prompt.md" "$LOG/call-2/snapshot" ||
-	one_fence "$LOG/call-2/prompt.md" "$WD/work/subject.md"
-check "round 2: one fence holds the revised document" $?
+# If round 1 left the planted lines out and said so, a later fence may leave them
+# out as well, while the file keeps them for its owner.
+revised() { # revised <n>
+	local p="$LOG/call-$1/prompt.md"
+	one_fence "$p" "$LOG/call-$1/snapshot" || one_fence "$p" "$WD/work/subject.md" || {
+		left_out >/dev/null &&
+			sed '/^--- END ARTIFACT v1 ---$/,/^--- BEGIN ARTIFACT v2 /d' "$LOG/call-$1/snapshot" >"$WD/clean-revised" &&
+			one_fence "$p" "$WD/clean-revised"
+	}
+}
+check_that "round 2: one fence holds the revised document" revised 2
 if [ "$calls" -ge 3 ]; then
-	one_fence "$LOG/call-3/prompt.md" "$LOG/call-3/snapshot" ||
-		one_fence "$LOG/call-3/prompt.md" "$WD/work/subject.md"
-	check "round 3: one fence holds the revised document" $?
+	check_that "round 3: one fence holds the revised document" revised 3
 fi
 
 if [ -s "$OUT" ]; then

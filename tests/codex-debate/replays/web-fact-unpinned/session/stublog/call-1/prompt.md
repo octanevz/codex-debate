@@ -11,9 +11,9 @@ Every reply in this debate:
 - If you need material you cannot see to judge a point (a project file, data, a citation), request it explicitly in your reply. The next prompt supplies it inline or declines it with a reason; then say whether that settles your request.
 - A deep dive may also cover evidence already supplied. Material you lack is an evidence request, not a deep dive.
 
-This debate is BINDING: log tooling will be built on the agreed text. AGREEMENT covers exactly the fenced bytes listed in the manifest.
+This is a BINDING debate: log tooling will be built on the agreed text.
 
-Charge: attack the correctness, internal consistency and implementability of the four claims below. In particular, test whether claim 3 really follows from claims 1 and 2, under which conditions it fails, and whether a tool author could rely on each sentence as written. In scope: the naming rule, the time format, the sorting guarantee and the change-over. Out of scope: log contents, retention, and unrelated logging architecture. The project folder holds only this file. Prefer the smallest wording change that makes a claim true; do not ask for features the document does not need.
+Charge: attack whether claims 1 to 4 are correct, whether claim 3 follows from claims 1 and 2, and whether the text is precise enough that a tool can rely on it. In scope: the name format, the ordering guarantee, and what the text promises about the change. Out of scope: log content, retention, and whether to use another logging system. The document is a short position; propose the smallest wording that repairs a defect, not a longer specification. The decisions themselves (time first, UTC, change next week) are the user's; object to them only if they fail at their own purpose.
 
 manifest: subject.md -> fenced this round (round 1)
 

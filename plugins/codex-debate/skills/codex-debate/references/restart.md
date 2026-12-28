@@ -8,4 +8,4 @@ Once per debate, and only for a `round` call. All of this must hold; otherwise t
 
 Continue in a new directory with `--new` and the same options (`--root` only if the first call is an exploration). Do not repeat the call in the old session, which may hold a turn you never saw. The prompt is a full round-1 prompt that carries, between the charge and the subject, the ledger with your rulings, the evidence already supplied and the open requests. A binding debate fences every file again, and first repeats, as a call of its own, an exploration that later rounds depend on. If the first call of a fresh-eyes review fails, send its prompt again as it was, without the ledger of the debate.
 
-The round keeps its number. Name the restart in the report and offer both sessions for deletion.
+The round keeps its number. Name the restart in the report, and offer to delete every directory and session of the debate, also those of the failed call and of a fresh-eyes review.

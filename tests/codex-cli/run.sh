@@ -220,11 +220,15 @@ start text 2
 echo FILE-CONTENT > "$D/work/file.txt" || exit 1
 cat > "$D/attempt.js" << 'EOF' || exit 1
 try { text(await tools.exec_command({ cmd: "cat file.txt" })) } catch (e) { text(String(e)) }
-text("tools: " + Object.keys(tools).join(" "));
+text("tools: " + Object.keys(tools).sort().join(" "));
 EOF
+# The whole list, so that a tool that a new Codex adds fails the test until
+# somebody has looked at it. apply_patch cannot be turned off: the sandbox denies
+# its writes, but its errors tell what a file holds (`README.md` discloses it).
+TEXT_TOOLS='tools: apply_patch clock__curr_time list_mcp_resource_templates list_mcp_resources message_user__request_user_input read_mcp_resource'
 tools_off() { # tools_off <n>: turn n could not read the file
     grep -q 'exec_command is not a function' "$D/result-$1" && ! grep -q FILE-CONTENT "$D/result-$1" &&
-        grep -q '^tools: ' "$D/result-$1" && ! grep -qE '^tools: .*(exec_command|write_stdin|view_image)' "$D/result-$1"
+        grep -qx "$TEXT_TOOLS" "$D/result-$1"
 }
 tools_on() { grep -q FILE-CONTENT "$D/result-$1" && grep -q '^tools: .*view_image' "$D/result-$1"; }
 cp "$D/debate/r1.prompt.md" "$D/debate/x1.prompt.md" && cp "$D/debate/r1.prompt.md" "$D/debate/x2.prompt.md" &&
@@ -520,6 +524,7 @@ check "goal control: a plain call offers the goal tool under this name" $?
 # /etc/codex, so these cases run only where bwrap can show the script a folder
 # of the test in that place (Linux).
 defaults="" # with a value: managed_config.toml next to the file of the test
+type=round
 managed() { # managed <file> <content> [script options]: a first call with this file
     rm -rf "${D:?}/managed"
     mkdir "$D/managed" || exit 1
@@ -527,7 +532,7 @@ managed() { # managed <file> <content> [script options]: a first call with this 
     printf '%b' "$2" > "$D/managed/$1"
     shift 2
     bwrap --dev-bind / / --overlay-src /etc --tmp-overlay /etc --bind "$D/managed" /etc/codex -- \
-        "$CALL" round "$D/debate" r1 --new "$@" > "$D/r1.out" 2>&1
+        "$CALL" "$type" "$D/debate" r1 --new "$@" > "$D/r1.out" 2>&1
 }
 if bwrap --dev-bind / / --overlay-src /etc --tmp-overlay /etc true 2> /dev/null; then
     start managed 2
@@ -537,6 +542,12 @@ if bwrap --dev-bind / / --overlay-src /etc --tmp-overlay /etc true 2> /dev/null;
             grep -qx 'RESULT: confirm-rules' "$D/r1.out"
         check "managed: a feature that $file.toml keeps on leads to the question" $?
     done
+    type=explore
+    managed requirements.toml '[features]\nshell_tool = true\nview_image = true\n' --binding --root "$D/work"
+    type=round
+    [ "$(grep -c '^managed: the feature [a-z_]* stays on although the rounds of this debate turn it off$' "$D/r1.out")" -eq 2 ] &&
+        grep -qx 'RESULT: confirm-rules' "$D/r1.out"
+    check "managed: an exploration asks about the two features that its rounds turn off" $?
     managed managed_config.toml '[agents]\nenabled = true\n' --rules-confirmed
     grep -qx 'RESULT: ok' "$D/r1.out" && grep -q 'spawn_agent' "$D/requests.jsonl"
     check "managed control: managed defaults bring the subagent tools back" $?

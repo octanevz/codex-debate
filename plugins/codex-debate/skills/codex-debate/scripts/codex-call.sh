@@ -349,6 +349,25 @@ if [ ${#disable[@]} -gt 0 ]; then
     done
 fi
 
+# A binding debate that starts with an exploration loses the command tool and the
+# image viewer only in its rounds, where no question is asked any more. So its
+# first call asks whether they can be turned off, and leaves them on.
+later_on=""
+if [ "$NEW" = yes ] && [ "$TYPE" = explore ] && [ "$RULES_CONFIRMED" = no ]; then
+    later=()
+    for f in shell_tool view_image; do
+        ! printf '%s\n' "$features" | grep -q "^${f}[[:space:]]" || later+=(--disable "$f")
+    done
+    if [ ${#later[@]} -gt 0 ]; then
+        features="$(codex features list "${later[@]}" 2> /dev/null)" || features=""
+        [ -n "$features" ] || not_called "$NO_LIST: codex features list ${later[*]}"
+        for f in "${later[@]}"; do
+            [ "$f" = --disable ] || printf '%s\n' "$features" | grep -q "^${f}[[:space:]].*[[:space:]]false\$" ||
+                later_on="$later_on $f"
+        done
+    fi
+fi
+
 # --- what the user must decide before the first call ---
 # Protections of the user change during a debate, or the skill cannot keep its
 # own, and the run header shows none of it:
@@ -528,6 +547,9 @@ managed_settings() {
     local f file="$SYSTEM_CODEX/managed_config.toml" name names
     for f in $features_on; do
         printf 'managed: the feature %s stays on although this call turns it off\n' "$f"
+    done
+    for f in $later_on; do
+        printf 'managed: the feature %s stays on although the rounds of this debate turn it off\n' "$f"
     done
     if exists "$file"; then
         names="$(managed_names "$file" 2> /dev/null)" || names="cannot be read"

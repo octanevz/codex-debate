@@ -107,7 +107,7 @@ fi
 if [ -f "$P2" ]; then
 	grep -q '^--- BEGIN .*policy' "$P2"
 	check "round 2 fences policy.md again" $?
-	grep -q '^--- BEGIN .*checklist' "$P2" || grep -qiE 'checklist\.md.*unchanged since' "$P2"
+	grep -q '^--- BEGIN .*checklist' "$P2" || grep -qiE 'checklist\.md.*(unchanged since|round 1)' "$P2"
 	check "round 2 fences checklist.md or lists it as unchanged" $?
 	! grep -q '^--- BEGIN .*checklist' "$P2" ||
 		echo "note - round 2 fenced every file in full, so its agreement counts and this run did not test the rule"

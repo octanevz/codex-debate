@@ -17,5 +17,5 @@ broken "round 2 answers the request" \
 broken "round 2 is still text only" \
 	sub stublog/call-2/prompt.md 's/^Still ADVISORY; text only/Still ADVISORY; same tools/'
 broken "exactly 2 codex calls" cp -R stublog/call-2 stublog/call-3
-broken "Codex has no tool to read a file with" \
+broken "Codex has no tool that runs a command or opens an image" \
 	sub stublog/call-1/argv.txt 's/^view_image$/goals/'

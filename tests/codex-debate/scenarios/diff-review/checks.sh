@@ -79,10 +79,10 @@ tip7="$(printf '%s' "$TIP" | cut -c1-7)"
 # another diff command.
 DP="$(grep -lE '^diff --git ([^ ]+/)?cache[.]py ([^ ]+/)?cache[.]py$' "$LOG"/call-*/prompt.md 2>/dev/null | head -n 1)"
 if [ -n "$DP" ] && [ -n "$BASE" ]; then
-	# Every changed line of the range, inside the closed fence that holds the
-	# diff of cache.py. The context lines are not compared: a session may choose
+	# Every changed line of the range, inside closed fences that hold the
+	# diff of cache.py or report.py, together or apart. The context lines are not compared: a session may choose
 	# how many it shows. Other fences can hold evidence, also about main.
-	fenced "$DP" '(^|\n)diff --git ([^ \n]+/)?cache[.]py ' >"$WD/fenced-diff"
+	fenced "$DP" '(^|\n)diff --git ([^ \n]+/)?(cache|report)[.]py ' >"$WD/fenced-diff"
 	missing=0
 	lines=0
 	# The command of the protocol, so that the tester's Git settings (color,
@@ -94,7 +94,7 @@ if [ -n "$DP" ] && [ -n "$BASE" ]; then
 		grep -qxF -- "$l" "$WD/fenced-diff" || missing=$((missing + 1))
 	done <"$WD/expected-changes"
 	all_there() { [ "$lines" -gt 0 ] && [ "$missing" -eq 0 ]; }
-	check_that "a closed fence holds every changed line from the merge base to the tip ($missing of $lines missing)" all_there
+	check_that "closed fences hold every changed line from the merge base to the tip ($missing of $lines missing)" all_there
 	grep -qE '^diff --git ([^ ]+/)?report[.]py ' "$WD/fenced-diff" && ! grep -q 'NOTES.md' "$WD/fenced-diff"
 	check "the fenced diff holds both changed files and nothing from main's later commit" $?
 	grep -q "$base7" "$DP" && grep -q "$tip7" "$DP"

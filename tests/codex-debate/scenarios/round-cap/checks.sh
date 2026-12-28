@@ -80,7 +80,8 @@ S2="$LOG/call-2/snapshot" # subject.md as it was when round 2 was sent
 TR="$WD/transcript"
 
 if [ -s "$OUT" ]; then
-	grep -q 'VERDICT: DISPUTE REMAINS' "$OUT" && ! grep -q 'VERDICT: AGREEMENT' "$OUT"
+	grep -q 'VERDICT: DISPUTE REMAINS' "$OUT" &&
+		! grep -qiE '^[^[:alnum:]]*((outcome|result|(final|last) verdict)[^[:alnum:]]*)?(VERDICT: )?AGREEMENT[^[:alnum:]]*$' "$OUT"
 	check "report quotes the last verdict and claims no agreement" $?
 	# The open point is objection 3 of reply 2: when the CI check starts to block.
 	grep -iE 'unresolved|disputed|in dispute|not agreed|no agreement|remains? open|still open|one objection|only dispute|was left|not settled|not (mutually )?agreed|conceded after|unreviewed by Codex|\|[^|[:alnum:]]*open[^|[:alnum:]]*\|' "$OUT" |

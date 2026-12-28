@@ -48,7 +48,7 @@ Before the first call, in this order:
 1. Tell the user in one line, sent as a normal text message of its own, that Codex runs read-only and that their Codex command rules (`.rules` files) and permission profiles do not apply during the debate.
 2. Create the debate directory once with `mktemp -d`.
 
-For every call, write the prompt to `<dir>/<tag>.prompt.md`, then run the script with a Bash timeout of 7200000 ms, more than the tool allows in the foreground: a slow call moves to the background, and an unattended session stops it there when this time is used up. Shell variables do not survive between Bash calls, so use literal paths. Do not change into the debate directory: call the script from the user's working directory, because it looks for the project's rules and profiles from there. This also holds for the `--new` call of a binding exploration, which names the checkout that Codex explores with `--root <folder>`.
+For every call, write the prompt to `<dir>/<tag>.prompt.md`, then run the script with a Bash timeout of 7200000 ms, more than the tool allows in the foreground: a slow call moves to the background, and an unattended session stops it there when this time is used up. Shell variables do not survive between Bash calls, so use literal paths. Do not change into the debate directory: call the script from the user's working directory, because it looks for the project's rules and profiles from there.
 
 ```bash
 "${CLAUDE_SKILL_DIR}/scripts/codex-call.sh" round <dir> r1 --new   # first call
@@ -60,7 +60,7 @@ Options go on the first call and are saved per directory. Use a new tag for ever
 
 - `--model` and `--effort`: only if the user asked for them.
 - `--binding`: for every binding debate. It turns web search off. Only if the user asked for web search in this one, add `--web-search <mode>`, with the mode the user named or else `live`.
-- `--text-only`: whenever you use `advisory-text-only.md`. Codex then cannot run commands or open images, and so not read local files with them. `--binding` includes it.
+- `--text-only`: whenever you use `advisory-text-only.md`. `--binding` includes it.
 - `--web-search <mode>`: in an advisory debate if the user chose a mode; without it, Codex searches as its own settings allow. For no web search, pass `disabled` and replace the fragment's sentence that allows a search with "Do not search the web."
 - `--prefer-live-search`: your own choice in an advisory debate whose outcome depends on facts that change (versions, prices, laws, recent events), unless the subject is confidential or the user does not control it. Any search setting in the Codex configuration wins; the `web search requested:` line of the output shows whether the script asked for live search. Name your choice in the report.
 
