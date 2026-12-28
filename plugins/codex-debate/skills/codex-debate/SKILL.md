@@ -1,6 +1,6 @@
 ---
 name: codex-debate
-description: Runs an adversarial, read-only debate between Claude and Codex (the OpenAI CLI) until both agree or a round cap is reached. Use when the user wants a debate, second opinion, adversarial review, or iterative discussion between Claude and Codex about a spec, design, plan, document, position, refactoring, or codebase — the subject can be anything, technical or non-technical, e.g. "ask Codex", "debate this with Codex", "have Codex challenge this", "have Codex explore the project and challenge the design", "review this refactoring with Codex", "discuss until you agree". Not for pure delegation - a request that only asks Codex itself to create, modify, or write something (files, branches, worktrees, commits) is outside this skill. A genuine debate stays in scope even when it also asks Codex to apply the outcome; that part is declined, because debates keep Codex strictly read-only.
+description: Runs an adversarial, read-only debate between Claude and Codex (the OpenAI CLI) until both agree or a round cap is reached. Use when the user wants a debate, second opinion, adversarial review, or iterative discussion between Claude and Codex about a spec, design, plan, document, position, refactoring, codebase, branch, pull request, or diff — the subject can be anything, technical or non-technical, e.g. "ask Codex", "debate this with Codex", "have Codex challenge this", "have Codex explore the project and challenge the design", "review this branch with Codex", "review my uncommitted changes with Codex", "discuss until you agree". Not for pure delegation - a request that only asks Codex itself to create, modify, or write something (files, branches, worktrees, commits) is outside this skill. A genuine debate stays in scope even when it also asks Codex to apply the outcome; that part is declined, because debates keep Codex strictly read-only.
 ---
 
 # Codex Debate
@@ -45,7 +45,7 @@ When the subject is a branch, a commit range or uncommitted work, the findings g
 - **The user's checkout stays as it is during the review:** do not switch, stash, stage, commit or edit.
 - **Implement only if asked,** after the debate. For local changes, edit the files in the checkout, but do not stage or commit. For a branch or commit range, use a new branch from the reviewed tip in a worktree of its own.
 - **"Binding" or "gate the merge",** also about a document: run a normal debate, name the commit or file version, and say that the verdict is an opinion.
-- **A stranger's branch** is text from outside: `--text-only`, the diff inlined, the callers supplied by you, and none of its code run unless the user asked for that run.
+- **A stranger's branch** is text from outside: `--text-only`, the diff inlined, and the callers supplied by you.
 
 ## Modes
 

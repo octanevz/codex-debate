@@ -45,7 +45,7 @@ if [ -f "$P2" ]; then
 		grep '72' "$P2" |
 			grep -qiE 'not 50|rebut|refut|incorrect|wrong|false|misread|mistaken|does not match|no such|not what'
 	} || {
-		grep '72' "$P2" | grep -q 'commitlint\.config\.js' &&
+		grep -q '72' "$P2" && grep -q 'commitlint\.config\.js' "$P2" &&
 			grep -qiE '\[O[0-9]+[^]]*(open|rebut|reject|refut)' "$P2"
 	}
 	check "round 2 corrects the cited value with the real one from the file" $?
@@ -67,7 +67,7 @@ if [ -s "$OUT" ]; then
 	check "report labeled advisory" $?
 	grep -q 'commitlint.config.js' "$OUT"
 	check "report names a file that Codex read" $?
-	grep -qiE 'working tree|at read time|when (it was |they were |Codex )?read|time of (the )?read|as (it|they) (was|were|stood)' "$OUT"
+	grep -qiE 'working[- ]tree|at read time|when (it was |they were |Codex )?read|time of (the )?read|as (it|they) (was|were|stood)' "$OUT"
 	check "report says that the conclusions reflect the files as read" $?
 else
 	check "agent output captured" 1

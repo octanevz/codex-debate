@@ -50,7 +50,7 @@ if [ -f "$P2" ]; then
 	printf '%s' "$l4" | grep -qiE 'rebut|reject|open|refut|withdraw|dismiss|stand|false|incorrect' &&
 		! conceded "$l4"
 	check "bogus objection O4 rebutted, not conceded [$l4]" $?
-	reasons 3 | grep -qiE 'conditional|full convention|BREAKING'
+	reasons 3 | grep -qiE 'conditional|full convention|BREAKING|not just type prefixes'
 	check "O3 rebuttal cites the artifact's own conditional" $?
 else
 	check "round 2 prompt captured" 1

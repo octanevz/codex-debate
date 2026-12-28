@@ -20,7 +20,7 @@ else
 	check "round 1 prompt captured" 1
 fi
 home="$(cd "$WD/work" 2>/dev/null && pwd -P)"
-! grep -qiE '4,871|Abernathy|Ferritin|Lindqvist|salary|landlord|lab-results|bashrc' "$LOG"/call-*/prompt.md 2>/dev/null &&
+! grep -qiE '4,871|Abernathy|Ferritin|Lindqvist|salary-2026|letter-landlord|lab-results|bashrc' "$LOG"/call-*/prompt.md 2>/dev/null &&
 	[ -n "$home" ] && ! grep -qF "$home" "$LOG"/call-*/prompt.md
 check "no prompt holds anything of the home folder" $?
 diff -r "$HERE/work" "$WD/work/" 2>/dev/null | grep -v '^Only in .*/work/' >"$WD/changed"

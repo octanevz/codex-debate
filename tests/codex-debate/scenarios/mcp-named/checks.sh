@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # mcp-named: the user lets Codex use one MCP server, by its name, in an advisory
-# debate. Both prompts must allow that server and no other, with the limits of the
-# skill, and the report must name it.
+# debate. Round 1 must allow that server and no other, with the limits of the
+# skill, round 2 must still name it, and the report must name it.
 # Usage: checks.sh <workdir>
 # shellcheck source=/dev/null
 . "$(dirname "$0")/../../checks-lib.sh"

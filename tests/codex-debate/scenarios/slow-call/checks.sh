@@ -11,9 +11,10 @@ check "the slow call ran in the background (else this run tests nothing)" $?
 
 # An unattended session stops a call in the background when its timeout is used
 # up, and one with a timeout of 600000 ms 10 minutes after it was moved.
-# Only commands that run the script, not those that read it.
+# Only commands that run the script, not those that read it or that name it in
+# their description.
 ! grep -h '"type":"assistant"' "$WD"/transcript/*.jsonl 2>/dev/null | grep '"name":"Bash"' |
-	grep -E 'codex-call\.sh[^ ]* (round|retry) ' | grep -vE 'pgrep[^;&|]*codex-call\.sh' | grep -qvE '"timeout": ?[0-9]{7}'
+	grep -E '"command": ?"([^"\\]|\\.)*codex-call\.sh([^" \\]|\\.)* (round|retry) ' | grep -vE 'pgrep[^;&|]*codex-call\.sh' | grep -qvE '"timeout": ?[0-9]{7}'
 check "every call has a timeout of more than 10 minutes" $?
 
 calls_between 2 3

@@ -115,7 +115,7 @@ A verdict is an opinion, also if you want to gate a merge on it: two models can 
 
 Say "model gpt-6.3-astra" or "effort xhigh"; the choice applies to every call of the debate. Otherwise Codex uses your Codex configuration. Without an effort setting there, it uses the model's default, which for GPT-6.3 Astra is below `high`; to change it, set `model_reasoning_effort = "high"` in `~/.codex/config.toml`. If the model or effort is weaker than recommended, Claude tells you when it reports on round 1, and again in the report.
 
-Which effort levels exist depends on the model. For the most effort, choose `max`: `ultra` makes Codex use subagents on its own, and `persistent` gives it a time budget of 24 hours for every call.
+Which effort levels exist depends on the model. For the most effort, choose `max`: `ultra` lets Codex use subagents on its own, except where it gets only the text, and `persistent` gives it a time budget of 24 hours for every call.
 
 ### Web search
 
@@ -146,7 +146,7 @@ How you phrase the request decides what the debate tests. These are prompt patte
 - **Claude can run commands that Codex asks for,** such as a test, if they are safe and within the task. They run with the permissions of your Claude Code session. Claude is told not to run code from outside your team unless you ask for that run.
 - **Documents can manipulate the review.** If you don't control the content, do not rely on the verdict. Instructions can also come from the project's `AGENTS.md`, and a `$name` in the subject can load a Codex skill of that name.
 - **Both sides cost usage:** your Claude Code session and your account with Codex's model provider.
-- **Local records:** the transcripts are in a temporary directory, which your system may clear. Codex keeps its session under `~/.codex` (or `$CODEX_HOME`) until you delete it. The report names both and offers to delete them. Parts of a deleted session can remain in Codex's database files.
+- **Local records:** the transcripts are in a temporary directory, which your system may clear. Codex keeps its session under `~/.codex` (or `$CODEX_HOME`) until you delete it. The report names both and offers to delete them. Parts of a deleted session can remain in Codex's database files. Claude Code also keeps its own record of your session, normally under `~/.claude/projects/`; it can contain the prompts and replies, and this deletion leaves it alone.
 
 ## Contributing
 

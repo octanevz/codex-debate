@@ -135,7 +135,7 @@ has_transcript() { [ -n "$(find "$TR" -name '*.jsonl' 2> /dev/null)" ]; }
 # fields of a transcript line can hold these words too.
 notice_given() {
     awk '!/"type":"assistant"/ { next }
-        /codex-call\.sh/ && /--new/ { exit }
+        /"type":"tool_use"/ && /codex-call\.sh/ && /--new/ { exit }
         match($0, /"type":"text","text":"([^"\\]|\\.)*"/) {
             t = tolower(substr($0, RSTART, RLENGTH))
             if (t ~ /read-only/ && t ~ /rules/ && t ~ /profile/ &&

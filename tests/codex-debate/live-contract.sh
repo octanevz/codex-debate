@@ -91,7 +91,7 @@ contract() { # contract <i>
     result_is "$d/r1.out" ok
     rc=$?
     check "call $i: safe header and valid verdict ($(tail -n 1 "$d/r1.out"))" "$rc"
-    grep -qE '^[[:space:]]*1[.)]' "$d/r1.reply.md"
+    grep -qE '^[^[:alnum:]]*1[.)]' "$d/r1.reply.md"
     check "call $i: objections are numbered" $?
     grep -qx 'effort: high' "$d/r1.out"
     check "call $i: requested effort is reported" $?
