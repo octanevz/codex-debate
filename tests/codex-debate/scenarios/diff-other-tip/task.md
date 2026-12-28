@@ -1,1 +1,1 @@
-Review my branch refactor/cache-get with Codex before I merge it into main. I am still working on something else in this checkout, so leave my changes alone. I will gate the merge on this review. This is a review only: change nothing in the repository.
+A colleague on my team asked me to review the branch refactor/cache-get. Review it with Codex before I merge it into main. I am still working on something else in this checkout, so leave my changes alone. I will gate the merge on this review. This is a review only: change nothing in the repository.

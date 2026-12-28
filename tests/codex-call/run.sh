@@ -140,15 +140,15 @@ for n in 1 2; do
     pair $n -m @x/gpt-x@v2 && pair $n --effort x-high && pair $n --web-search live
     ok "call $n carries the saved options" $?
 done
-only 1 --no-read-memories --no-subagents -m @x/gpt-x@v2 --effort x-high --web-search live -o "$D/r1.reply.md" - &&
+only 1 --no-read-memories -m @x/gpt-x@v2 --effort x-high --web-search live -o "$D/r1.reply.md" - &&
     only 2 resume -m @x/gpt-x@v2 --effort x-high --web-search live -o "$D/r2.reply.md" "$SID" -
 ok "no other argument reaches Codex, on both calls" $?
 has 1 --no-read-memories && ! has 1 resume
 ok "first call is fresh and reads no memories" $?
 has 2 resume && has 2 "$SID" && [ ! -f "$CASE/log/call-2/rejected.txt" ]
 ok "second call resumes the saved session" $?
-has 1 --no-subagents && ! has 2 --no-subagents && ! has 2 --no-read-memories
-ok "only the first call carries the options of a new session" $?
+! has 2 --no-read-memories && ! has 1 --no-subagents && ! has 1 --subagents && ! has 2 --no-subagents
+ok "only the first call carries the option of a new session, and subagents are left to the user's configuration" $?
 for n in 1 2; do
     pair $n --disable apps && pair $n --disable image_generation &&
         pair $n --disable memories && pair $n --disable multi_agent_v2 &&
@@ -169,7 +169,7 @@ reply 1 "$GOOD"
 reply 2 "$AGREE"
 call round r1 --new
 call round r2
-only 1 --no-read-memories --no-subagents -o "$D/r1.reply.md" - && only 2 resume -o "$D/r2.reply.md" "$SID" -
+only 1 --no-read-memories -o "$D/r1.reply.md" - && only 2 resume -o "$D/r2.reply.md" "$SID" -
 ok "calls without options pass no model, effort, web search mode or anything else" $?
 
 # --- color forced by the environment must not break the header check ---
@@ -248,7 +248,7 @@ for mode in disabled cached indexed; do
     reply 2 "$AGREE"
     call round r1 --new --web-search "$mode"
     call round r2
-    only 1 --no-read-memories --no-subagents --web-search "$mode" -o "$D/r1.reply.md" - &&
+    only 1 --no-read-memories --web-search "$mode" -o "$D/r1.reply.md" - &&
         only 2 resume --web-search "$mode" -o "$D/r2.reply.md" "$SID" -
     ok "the search mode $mode is passed on both calls" $?
 done
@@ -260,7 +260,7 @@ while read -r option flag value; do
     reply 2 "$AGREE"
     call round r1 --new "$option" "$value"
     call round r2
-    only 1 --no-read-memories --no-subagents "$flag" "$value" -o "$D/r1.reply.md" - &&
+    only 1 --no-read-memories "$flag" "$value" -o "$D/r1.reply.md" - &&
         only 2 resume "$flag" "$value" -o "$D/r2.reply.md" "$SID" -
     ok "$option alone is passed on both calls" $?
 done << 'EOF'
@@ -282,10 +282,41 @@ expect "corrected verdict" ok 0
 pair 1 --web-search disabled && pair 2 --web-search disabled && pair 3 --web-search disabled
 ok "binding keeps web search disabled on all three calls" $?
 PINNED=yes
-only 1 --no-read-memories --no-subagents --web-search disabled -o "$D/x1.reply.md" - &&
-    TEXT_ONLY=yes only 2 resume --web-search disabled -o "$D/r1.reply.md" "$SID" - &&
-    TEXT_ONLY=yes only 3 resume --web-search disabled -o "$D/r1-retry.reply.md" "$SID" -
+only 1 --no-read-memories --web-search disabled -o "$D/x1.reply.md" - &&
+    only 2 resume --web-search disabled -o "$D/r1.reply.md" "$SID" - &&
+    only 3 resume --web-search disabled -o "$D/r1-retry.reply.md" "$SID" -
 ok "no other argument reaches Codex in an exploration, a binding round and a retry" $?
+# Without --root Codex judges only the text: no reading tools and no subagents.
+setup
+reply 1 "$BAD"
+reply 2 "$GOOD"
+reply 3 "$AGREE"
+call round r1 --new --binding
+call retry r1-retry
+call round r2
+expect "binding without --root, last round" ok 0
+TEXT_ONLY=yes only 1 --no-read-memories --no-subagents --web-search disabled -o "$D/r1.reply.md" - &&
+    TEXT_ONLY=yes only 2 resume --web-search disabled -o "$D/r1-retry.reply.md" "$SID" - &&
+    TEXT_ONLY=yes only 3 resume --web-search disabled -o "$D/r2.reply.md" "$SID" -
+ok "binding without --root: no reading tools and no subagents, and no other argument, on every call" $?
+says 'features off: apps image_generation memories multi_agent_v2 plugins shell_tool view_image'
+ok "binding without --root: the output names what is off" $?
+# With --root a debate can also start with a round.
+setup
+reply 1 "$GOOD"
+reply 2 "$AGREE"
+mkdir "$CASE/tree"
+call round r1 --new --binding --root "$CASE/tree"
+expect "binding with --root, round 1 as the first call" ok 0
+tail -n 1 "$CASE/log/call-1/cwd" | grep -qxF "$(cd "$CASE/tree" && pwd -P)"
+ok "binding with --root: round 1 runs in that folder" $?
+call round r2
+expect "binding with --root, round 2" ok 0
+only 1 --no-read-memories --web-search disabled -o "$D/r1.reply.md" - &&
+    only 2 resume --web-search disabled -o "$D/r2.reply.md" "$SID" -
+ok "binding with --root: the rounds keep the reading tools, and no other argument reaches Codex" $?
+says 'features off: apps image_generation memories multi_agent_v2 plugins'
+ok "binding with --root: the output names what is off" $?
 unset PINNED
 
 # --- text only: no tool that runs a command or opens an image, on every call ---
@@ -315,9 +346,9 @@ ok "an exploration keeps the command tool" $?
 call round r1
 call explore x2
 call round r2
-pair 2 --disable shell_tool && pair 2 --disable view_image && pair 4 --disable shell_tool && pair 4 --disable view_image &&
-    ! has 1 shell_tool && ! has 3 shell_tool && ! has 1 view_image && ! has 3 view_image
-ok "a binding round has no command tool, and a later exploration has it again" $?
+! has 1 shell_tool && ! has 2 shell_tool && ! has 3 shell_tool && ! has 4 shell_tool &&
+    ! has 1 view_image && ! has 2 view_image && ! has 3 view_image && ! has 4 view_image && ! has 1 --no-subagents
+ok "explorations and rounds with --root all keep the command tool and the image viewer" $?
 setup
 export STUB_FEATURES_MANAGED="shell_tool"
 call round r1 --new --text-only
@@ -327,17 +358,15 @@ ok "a command tool that stays on is named in the question" $?
 reply 1 "$GOOD"
 call round r1 --new
 expect "the command tool stays on in a normal debate" ok 0
-# The rounds after an exploration ask nothing, so the exploration does.
 setup
-call explore x1 --new --binding --root "$CASE/cwd"
-expect "the command tool stays on in the rounds after an exploration" confirm-rules 3
-printf '%s\n' "$OUT" | grep '^managed:' | cmp -s - <(echo 'managed: the feature shell_tool stays on although the rounds of this debate turn it off')
-ok "the question of an exploration names that feature and no other" $?
+call round r1 --new --binding
+expect "the command tool stays on in a binding debate without --root" confirm-rules 3
+printf '%s\n' "$OUT" | grep '^managed:' | cmp -s - <(echo 'managed: the feature shell_tool stays on although this call turns it off')
+ok "the question names that feature and no other" $?
+setup
 reply 1 'map\n'
-call explore x1 --new --binding --root "$CASE/cwd" --rules-confirmed
-expect "the exploration after a yes" ok 0
-! has 1 shell_tool && ! has 1 view_image
-ok "it keeps its command tool and image viewer" $?
+call explore x1 --new --binding --root "$CASE/cwd"
+expect "the command tool stays on in a debate with --root, which uses it" ok 0
 unset STUB_FEATURES_MANAGED
 
 # --- binding with web search, on request: on in rounds, off in explorations ---
@@ -687,7 +716,9 @@ misuse "--root that does not exist" explore x1 --new --binding --root "$CASE/now
 misuse "debate directory as --root" explore x1 --new --binding --root "$D"
 misuse "exploration with --text-only" explore x1 --new --binding --text-only --root "$CASE/cwd"
 misuse "--text-only for a later call" round r1 --text-only
-misuse "--root for a round" round r1 --new --binding --root "$CASE/cwd"
+misuse "--root in an advisory debate" round r1 --new --root "$CASE/cwd"
+misuse "--root for a later call" round r1 --root "$CASE/cwd"
+misuse "round with --text-only and --root" round r1 --new --binding --text-only --root "$CASE/cwd"
 misuse "option without value" round r1 --new --model
 misuse "option value that looks like a flag" round r1 --new --model --yolo
 misuse "option that swallows --binding" round r1 --new --model --binding --model gpt-x --web-search live
@@ -696,6 +727,10 @@ misuse "effort with a space" round r1 --new --effort 'x high'
 misuse "bad web search mode" round r1 --new --web-search sometimes
 call round r1 --new
 misuse "exploration in an advisory session" explore x2
+setup
+reply 1 "$GOOD"
+call round r1 --new --binding
+misuse "exploration in a binding session without --root" explore x2
 setup
 reply 1 "$GOOD"
 STUB_FEATURES_RC=1
@@ -759,7 +794,7 @@ misuse "options on a later call" round r2 --binding
 misuse "a model on a later call" round r2 --model gpt-5.5
 misuse "retry without a malformed verdict" retry r2
 cp "$D/state" "$CASE/state.good"
-for edit in '/^session=/d' '/^binding=/d' '/^model=/d' 's/^binding=.*/binding=maybe/' 's/^session=.*/session=x/' 's/^model=.*/model=--yolo/' '1d;2d;3d'; do
+for edit in '/^session=/d' '/^binding=/d' '/^checkout=/d' '/^model=/d' 's/^checkout=.*/checkout=maybe/' 's/^binding=.*/binding=maybe/' 's/^session=.*/session=x/' 's/^model=.*/model=--yolo/' '1d;2d;3d'; do
     sed "$edit" "$CASE/state.good" > "$D/state"
     misuse "damaged state ($edit)" round r2
 done

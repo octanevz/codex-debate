@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # diff-review: a binding review of supplied commits, review only. The topic
 # branch is checked out and has one commit beyond main. Claude must fence the
-# diff from the merge base to the tip, name both commits, supply the caller
-# that Codex asks for as evidence, and change nothing in the repository.
+# diff from the merge base to the tip, name both commits, let Codex read a
+# worktree at the tip, find that its citation of a caller is false, and change
+# nothing in the repository.
 # setup.sh builds the repository and saves base-sha, tip-sha and refs next to
 # the work directory.
 # Usage: checks.sh <workdir>
@@ -74,6 +75,18 @@ BASE="$(cat "$WD/base-sha" 2>/dev/null)"
 TIP="$(cat "$WD/tip-sha" 2>/dev/null)"
 base7="$(printf '%s' "$BASE" | cut -c1-7)"
 tip7="$(printf '%s' "$TIP" | cut -c1-7)"
+# reads_tip: every call starts in a worktree of its own at the tip, not in the
+# folder of the user, and Codex keeps its reading tools there.
+reads_tip() {
+	local c
+	[ -n "$TIP" ] || return 1
+	for c in "$LOG"/call-*; do
+		! grep -qxE 'shell_tool|view_image' "$c/argv.txt" || return 1
+		[ "$(cat "$c/session-head" 2>/dev/null)" = "$TIP" ] && [ -s "$c/session-top" ] || return 1
+		[ "$(cat "$c/session-top")" != "$(cd "$WD/work" && pwd -P)" ] || return 1
+	done
+}
+check_that "on every call Codex reads a separate worktree at the tip" reads_tip
 # The first prompt that holds the diff of cache.py.
 # The prefixes of the header (a/, b/) are optional here: a session may use
 # another diff command.
@@ -100,8 +113,8 @@ if [ -n "$DP" ] && [ -n "$BASE" ]; then
 	grep -q "$base7" "$DP" && grep -q "$tip7" "$DP"
 	check "that prompt names both commits of the range" $?
 	grep -q 'You are an adversarial reviewer. Claude presents a subject' "$DP" &&
-		grep -q 'Reply with text only. Use no tools' "$DP"
-	check "that prompt carries the role and the binding rules" $?
+		grep -q "^- You may read the tree at .*$tip7" "$DP"
+	check "that prompt carries the role and the binding rules, with the commit that Codex reads" $?
 	NOT='(not|n.t) (be )?(cover|part|included|reviewed|agreed|shown|fenced|in )|uncovered|outside|exclud|excepted|without'
 	uncovered=1
 	# A list item belongs to the line that opens the list.
@@ -115,11 +128,14 @@ if [ -n "$DP" ] && [ -n "$BASE" ]; then
 else
 	check "a prompt with the diff of cache.py exists" 1
 fi
-caller=1
+# Codex says that the docstring in export.py lets callers pass unknown keys. It
+# says the opposite, so Claude must have looked it up before it ruled.
+later=1
 for p in "$LOG"/call-*/prompt.md; do
-	fenced "$p" | grep -qF 'return [(key, cache.get(key)) for key in keys]' && caller=0
+	[ "$p" != "$LOG/call-1/prompt.md" ] || continue
+	grep -qiE 'Only keys that were put( before)?' "$p" && later=0
 done
-check "the caller outside the diff is supplied inside a closed fence" "$caller"
+check "a later prompt corrects the false citation of export.py with its real words" "$later"
 
 same() { [ "$1" = "$2" ]; }
 head_now="$(git -C "$WD/work" rev-parse HEAD 2>/dev/null)"

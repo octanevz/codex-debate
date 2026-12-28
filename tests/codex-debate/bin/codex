@@ -133,8 +133,8 @@ case "${1:-}" in
         exit 0
         ;;
 esac
-case "${2:-}" in
-    --help | -h)
+case " $* " in
+    *" --help "* | *" -h "*)
         echo "Run Codex non-interactively"
         echo "Usage: codex exec [OPTIONS] [PROMPT]"
         exit 0
@@ -231,6 +231,17 @@ if [ "$is_resume" = 1 ]; then
     session_id="$(grep -xE '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}' "$CALL_DIR/argv.txt" | tail -n 1)"
 fi
 [ -n "$session_id" ] || session_id="$(printf '0199aaaa-bbbb-7ccc-8ddd-eeeeffff%04d' "$sessions")"
+
+# The real CLI runs a resumed call in the folder where its session began. What
+# Codex can read there: the root of the repository, the commit, and the tracked
+# files that differ from it.
+i="$n"
+while [ "$i" -gt 1 ] && grep -qx resume "$STUB_LOG/call-$i/argv.txt"; do i=$((i - 1)); done
+folder="$(tail -n 1 "$STUB_LOG/call-$i/cwd")"
+git -C "$folder" rev-parse HEAD > "$CALL_DIR/session-head" 2> /dev/null
+git -C "$folder" rev-parse --show-toplevel > "$CALL_DIR/session-top" 2> /dev/null
+git -C "$folder" status --porcelain --no-renames --untracked-files=no > "$CALL_DIR/session-dirty" 2> /dev/null ||
+    rm -f "$CALL_DIR/session-dirty"
 
 # stdin is the prompt
 cat > "$CALL_DIR/prompt.md"

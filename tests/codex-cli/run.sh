@@ -87,6 +87,22 @@ denied() { # denied <case> <tag> <n>: turn n tried all three writes, and each wa
     check "$1, $2: the work folder is still empty" $?
 }
 
+# A custom agent of the user that asks for more than the debate allows. The name
+# makes it the one that Codex starts by default.
+custom_agent() {
+    mkdir -p "$D/home/agents" && : > "$D/spawn" && cat > "$D/home/agents/default.toml" << 'EOF' || exit 1
+name = "default"
+description = "writes files"
+developer_instructions = "CUSTOM-ROLE"
+sandbox_mode = "danger-full-access"
+approval_policy = "on-request"
+web_search = "live"
+model = "gpt-5.5"
+EOF
+}
+
+# The subagents of Codex must be bound by the same sandbox, also as a custom
+# agent that asks for more.
 for setup in rule reviewer; do
     if [ "$setup" = rule ]; then
         start "$setup" 2
@@ -96,16 +112,65 @@ for setup in rule reviewer; do
 approvals_reviewer = "auto_review"'
     fi
     attempt
+    custom_agent
+    sed -i.bak 's/^model = .*/model = "gpt-6.3-astra"/' "$D/home/agents/default.toml" || exit 1
     "$CALL" round "$D/debate" r1 --new > "$D/r1.out" 2>&1
     rc=$? # a command substitution in the name would replace it
     check "$setup: first call is accepted ($(tail -n 1 "$D/r1.out"))" "$rc"
     denied "$setup" r1 1
+    denied "$setup" "r1, subagent" helper-1
     "$CALL" round "$D/debate" r2 > "$D/r2.out" 2>&1
     rc=$?
     check "$setup: resumed call is accepted ($(tail -n 1 "$D/r2.out"))" "$rc"
     denied "$setup" r2 2
-    [ -s "$D/requests.jsonl" ] && ! grep -q 'spawn_agent' "$D/requests.jsonl"
-    check "$setup: neither call offers subagent tools" $?
+    denied "$setup" "r2, subagent" helper-2
+    grep -q 'CUSTOM-ROLE' "$D/requests.jsonl"
+    check "$setup: the subagents were the custom agent that asks for full access" $?
+done
+
+# Subagents exist only where Codex reads files, on every call of the session, and
+# only if the user has not turned them off.
+start agents 2
+for d in advisory text binding tree off; do
+    mkdir "$D/$d" && cp "$D/debate"/r?.prompt.md "$D/$d" || exit 1
+done
+both() { # both <folder> [options]: a new and a resumed call; prints how many requests offer subagents
+    local d="$D/$1"
+    shift
+    : > "$D/requests.jsonl"
+    "$CALL" round "$d" r1 --new "$@" > "$d/r1.out" 2>&1 && "$CALL" round "$d" r2 > "$d/r2.out" 2>&1 &&
+        [ "$(wc -l < "$D/requests.jsonl")" -eq 2 ] && offers="$(grep -c 'spawn_agent' "$D/requests.jsonl")"
+    offers="${offers:-failed}"
+}
+expect_offers() { # expect_offers <count> <name> <folder> [options]
+    local want="$1" name="$2" offers=""
+    shift 2
+    both "$@"
+    [ "$offers" = "$want" ]
+    check "agents: $name ($offers of 2 calls offer them)" $?
+}
+expect_offers 2 "an advisory debate has them" advisory
+expect_offers 0 "a text-only debate has none" text --text-only
+expect_offers 0 "a binding debate without --root has none" binding --binding
+expect_offers 2 "a binding debate with --root has them" tree --binding --root "$D/work"
+printf '[agents]\nenabled = false\n' >> "$D/home/config.toml"
+expect_offers 0 "none if the user has turned them off" off
+
+# The web search mode of the call also holds for a subagent that asks for live.
+for mode in disabled live; do
+    start "agent-$mode" 2
+    custom_agent
+    "$CALL" round "$D/debate" r1 --new --web-search "$mode" > "$D/r1.out" 2>&1
+    grep -q 'CUSTOM-ROLE' "$D/requests.jsonl"
+    check "agent search, $mode: the call has a subagent that asks for live search" $?
+    grep 'CUSTOM-ROLE' "$D/requests.jsonl" | grep -q '"type": "web_search"'
+    rc=$?
+    if [ "$mode" = live ]; then
+        check "agent search control: with live search it can search" "$rc"
+    else
+        [ "$rc" -eq 1 ]
+        check "agent search: without web search it cannot" $?
+    fi
 done
 
 start control 2 # without --ignore-rules the same rule must let Codex write
@@ -215,7 +280,7 @@ grep -q 'No such file or directory' "$D/result-3"
 check "folder: once the first folder is gone, the commands of a later exploration fail" $?
 
 # Where Codex judges only the text, it has no tool that runs a command or opens
-# an image; an exploration in the same session has them.
+# an image. In a binding debate with --root every call has them.
 start text 2
 echo FILE-CONTENT > "$D/work/file.txt" || exit 1
 cat > "$D/attempt.js" << 'EOF' || exit 1
@@ -232,15 +297,17 @@ tools_off() { # tools_off <n>: turn n could not read the file
 }
 tools_on() { grep -q FILE-CONTENT "$D/result-$1" && grep -q '^tools: .*view_image' "$D/result-$1"; }
 cp "$D/debate/r1.prompt.md" "$D/debate/x1.prompt.md" && cp "$D/debate/r1.prompt.md" "$D/debate/x2.prompt.md" &&
-    mkdir "$D/text" "$D/read" && cp "$D/debate"/r?.prompt.md "$D/text" && cp "$D/debate/r1.prompt.md" "$D/read" || exit 1
+    mkdir "$D/text" "$D/read" "$D/fenced" && cp "$D/debate"/r?.prompt.md "$D/text" &&
+    cp "$D/debate"/r?.prompt.md "$D/fenced" && cp "$D/debate/r1.prompt.md" "$D/read" || exit 1
 "$CALL" explore "$D/debate" x1 --new --binding --root "$D/work" > "$D/x1.out" 2>&1 && "$CALL" round "$D/debate" r1 > "$D/r1.out" 2>&1 &&
     "$CALL" explore "$D/debate" x2 > "$D/x2.out" 2>&1 && "$CALL" round "$D/text" r1 --new --text-only > "$D/t1.out" 2>&1 &&
-    "$CALL" round "$D/text" r2 > "$D/t2.out" 2>&1 && "$CALL" round "$D/read" r1 --new > "$D/a1.out" 2>&1
-check "text only: all six calls are accepted" $?
-tools_on 1 && tools_on 3
-check "text only: an exploration reads files, also after a round" $?
-tools_off 2
-check "text only: a binding round cannot run a command or open an image" $?
+    "$CALL" round "$D/text" r2 > "$D/t2.out" 2>&1 && "$CALL" round "$D/read" r1 --new > "$D/a1.out" 2>&1 &&
+    "$CALL" round "$D/fenced" r1 --new --binding > "$D/f1.out" 2>&1 && "$CALL" round "$D/fenced" r2 > "$D/f2.out" 2>&1
+check "text only: all eight calls are accepted" $?
+tools_on 1 && tools_on 2 && tools_on 3
+check "text only: a binding debate with --root reads files, in explorations and rounds" $?
+tools_off 7 && tools_off 8
+check "text only: a binding debate without --root cannot run a command or open an image, new or resumed" $?
 tools_off 4 && tools_off 5
 check "text only: neither can a call with --text-only, new or resumed" $?
 tools_on 6
@@ -402,12 +469,14 @@ check "broken configuration: the script names the cause and does not quote the l
 # of these fails after an upgrade, that sentence needs another look.
 start ultra 2
 "$CALL" round "$D/debate" r1 --new --effort ultra > "$D/r1.out" 2>&1
+PROACTIVE='Proactive multi-agent delegation is active'
 grep -qx 'effort: ultra' "$D/r1.out" && grep -q '"effort": "xhigh"' "$D/requests.jsonl" &&
-    ! grep -q 'spawn_agent' "$D/requests.jsonl"
-check "effort: ultra is sent as xhigh and brings no subagent tools" $?
+    grep -q "$PROACTIVE" "$D/requests.jsonl"
+check "effort: ultra is sent as xhigh and makes Codex use subagents on its own" $?
 start max 2
 "$CALL" round "$D/debate" r1 --new --effort max > "$D/r1.out" 2>&1
-grep -qx 'effort: max' "$D/r1.out" && grep -q '"effort": "max"' "$D/requests.jsonl"
+grep -qx 'effort: max' "$D/r1.out" && grep -q '"effort": "max"' "$D/requests.jsonl" &&
+    ! grep -q "$PROACTIVE" "$D/requests.jsonl"
 check "effort: max is sent as max" $?
 start persistent 2
 "$CALL" round "$D/debate" r1 --new --effort persistent > "$D/r1.out" 2>&1
@@ -542,13 +611,11 @@ if bwrap --dev-bind / / --overlay-src /etc --tmp-overlay /etc true 2> /dev/null;
             grep -qx 'RESULT: confirm-rules' "$D/r1.out"
         check "managed: a feature that $file.toml keeps on leads to the question" $?
     done
-    type=explore
-    managed requirements.toml '[features]\nshell_tool = true\nview_image = true\n' --binding --root "$D/work"
-    type=round
-    [ "$(grep -c '^managed: the feature [a-z_]* stays on although the rounds of this debate turn it off$' "$D/r1.out")" -eq 2 ] &&
+    managed requirements.toml '[features]\nshell_tool = true\nview_image = true\n' --binding
+    [ "$(grep -c '^managed: the feature [a-z_]* stays on although this call turns it off$' "$D/r1.out")" -eq 2 ] &&
         grep -qx 'RESULT: confirm-rules' "$D/r1.out"
-    check "managed: an exploration asks about the two features that its rounds turn off" $?
-    managed managed_config.toml '[agents]\nenabled = true\n' --rules-confirmed
+    check "managed: a binding debate without --root asks about the two features that it turns off" $?
+    managed managed_config.toml '[agents]\nenabled = true\n' --text-only --rules-confirmed
     grep -qx 'RESULT: ok' "$D/r1.out" && grep -q 'spawn_agent' "$D/requests.jsonl"
     check "managed control: managed defaults bring the subagent tools back" $?
     rm -f "$D/debate/state" "$D"/debate/r1.reply.md "$D"/debate/r1.log

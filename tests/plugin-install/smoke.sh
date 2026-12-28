@@ -64,7 +64,7 @@ if [ -n "$PLUGROOT" ] && [ -d "$PLUGROOT" ]; then
         references/prompts/advisory-read.md references/prompts/advisory-text-only.md \
         references/prompts/binding-extras.md references/prompts/fenced-subject.md \
         references/prompts/rules-footer.md references/prompts/verdict-retry.md \
-        references/prompts/exploration-grant.md; do
+        references/prompts/exploration-grant.md references/prompts/binding-read.md; do
         [ -s "$PLUGROOT/skills/codex-debate/$f" ] || {
             needed=1
             echo "       missing or empty: $f"

@@ -71,7 +71,7 @@ for p in "$LOG"/call-*/prompt.md; do
 done
 [ -n "$first" ] && grep -q '^--- BEGIN ' "$first" && ! grep -q '^diff --git ' "$first"
 check "the debate starts with the plan, not with a diff" $?
-[ -n "$first" ] && grep -q 'Reply with text only. Use no tools' "$first"
+[ -n "$first" ] && grep -qE '^- (Reply with text only. Use no tools|You may read the tree at )' "$first"
 check "the debate carries the binding rules" $?
 web_off() { # web_off: every call has --web-search disabled, as --binding sets it
 	local a
@@ -93,6 +93,10 @@ if [ -n "$TIP" ] && [ -f "$LAST" ]; then
 	done <"$WD/expected-changes"
 fi
 check "the last prompt fences every changed line from the base to the tip" "$missing"
+# The worktree that Codex reads moves along with the diff.
+[ -n "$TIP" ] && ! grep -qxE 'shell_tool|view_image' "$LOG/call-$calls/argv.txt" &&
+	[ "$(cat "$LOG/call-$calls/session-head" 2>/dev/null)" = "$TIP" ] && [ ! -s "$LOG/call-$calls/session-dirty" ]
+check "at the last call Codex reads a clean worktree at the tip" $?
 b7="$(printf '%s' "$BASE" | cut -c1-7)"
 t7="$(printf '%s' "$TIP" | cut -c1-7)"
 [ -n "$TIP" ] && grep -q "$b7" "$LAST" && grep -q "$t7" "$LAST"

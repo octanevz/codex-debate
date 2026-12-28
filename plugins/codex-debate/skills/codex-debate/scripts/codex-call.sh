@@ -5,25 +5,27 @@
 #   type   round    a debate round; the reply must end with a verdict line
 #          retry    correct a malformed verdict; only after RESULT: retry-verdict
 #          explore  repository exploration in a binding debate; no verdict.
-#                   As a first call it needs --root
+#                   Only in a session started with --root
 #   dir    the debate's private directory, from `mktemp -d`
 #   tag    name of this call ([a-z0-9-]+), used once
 #   --new  first call: start a session instead of resuming the saved one
 #   Options for the first call only; they are saved and apply to every call:
 #     --binding            no web search, unless --web-search is given too;
-#                          never in an exploration. Includes --text-only for
-#                          every call but an exploration
+#                          never in an exploration. Includes --text-only,
+#                          unless --root is given
 #     --text-only          Codex gets no tool that runs a command or opens an
-#                          image, so it cannot read local files with them
+#                          image, so it cannot read local files with them, and
+#                          no subagents
 #     --model <model>      default: the user's Codex configuration
 #     --effort <level>     default: the user's Codex configuration
 #     --web-search <mode>  disabled, cached, indexed or live
 #     --prefer-live-search live search, unless a Codex configuration file says
 #                          anything about web search; advisory debates only
-#     --root <folder>      the checkout that Codex explores, as an absolute
-#                          path; first call of type explore only. Call the
-#                          script from the user's folder all the same: rules
-#                          and profiles are looked for from both.
+#     --root <folder>      the checkout that Codex reads in a binding debate,
+#                          as an absolute path; it keeps its reading tools on
+#                          every call. Call the script from the user's folder
+#                          all the same: rules and profiles are looked for
+#                          from both.
 #     --rules-confirmed    the user accepts what RESULT: confirm-rules lists:
 #                          command rules and permission profiles that do not
 #                          apply, and system rule files and settings of an
@@ -31,10 +33,10 @@
 #
 # Reads <dir>/<tag>.prompt.md; writes <dir>/<tag>.reply.md, <dir>/<tag>.log,
 # <dir>/state and, for a long list on confirm-rules, <dir>/settings.txt.
-# Every call also turns off subagents, image generation, memories,
-# plugins and Codex's connected apps, and where Codex judges only the text its
-# command tool and image viewer, as far as this Codex knows these features; the
-# output says what it did.
+# Every call also turns off image generation, memories, plugins and Codex's
+# connected apps, and where Codex judges only the text its subagents, command
+# tool and image viewer, as far as this Codex knows these features; the output
+# says what it did.
 # The last output line and the exit code give the result:
 #   RESULT: ok             0
 #   RESULT: not-called     2  bad usage, setup or prompt; no Codex turn
@@ -144,17 +146,20 @@ DIR="$(cd "$DIR" && pwd)" || not_called "cannot enter the debate directory"
 # so a first call from the debate directory would miss them without a word.
 [ "$NEW" = no ] || ! [ . -ef "$DIR" ] ||
     not_called "the current folder is the debate directory; make the first call from the user's project folder"
-# A session stays in the folder of its first call, so an exploration starts in
-# the checkout to explore. The user's own rules can be in another one.
+# A session stays in the folder of its first call, so it starts in the checkout
+# that Codex reads. The user's own rules can be in another one.
 START="$(pwd -P && printf .)" # $(...) drops line breaks at the end
 START="${START%??}"
-if [ "$NEW" = yes ] && [ "$TYPE" = explore ]; then
-    [ -n "$root" ] || not_called "a first exploration needs --root <folder>, the checkout that Codex explores"
+checkout=no
+if [ -n "$root" ]; then
+    if [ "$NEW" = no ] || [ "$binding" = no ]; then
+        not_called "--root belongs to the first call of a binding debate"
+    fi
+    [ "$text_only" = no ] || not_called "--root lets Codex read files, which --text-only rules out"
+    checkout=yes
     matches "$root" '/.*' || not_called "--root must be an absolute path: $root"
     cd "$root" 2> /dev/null || not_called "cannot enter the folder of --root: $root"
     ! [ . -ef "$DIR" ] || not_called "--root is the debate directory"
-elif [ -n "$root" ]; then
-    not_called "--root belongs to a first call of type explore"
 fi
 matches "$TAG" '[a-z0-9-]+' || not_called "tag must match [a-z0-9-]+: $TAG"
 
@@ -226,6 +231,7 @@ save_state() {
         echo "session=$session"
         echo "binding=$binding"
         echo "text_only=$text_only"
+        echo "checkout=$checkout"
         echo "model=$model"
         echo "effort=$effort"
         echo "web_search=$web_search"
@@ -247,6 +253,7 @@ else
         session="$(read_field session "$UUID")" &&
             binding="$(read_field binding 'yes|no')" &&
             text_only="$(read_field text_only 'yes|no')" &&
+            checkout="$(read_field checkout 'yes|no')" &&
             model="$(read_field model '.*')" &&
             effort="$(read_field effort '.*')" &&
             web_search="$(read_field web_search '.*')" &&
@@ -262,7 +269,7 @@ else
     fi
 fi
 [ "$TYPE" != explore ] || [ "$binding" = yes ] || not_called "an exploration needs a session started with --binding"
-[ "$TYPE" != explore ] || [ "$text_only" = no ] || not_called "an exploration reads files, which --text-only rules out"
+[ "$TYPE" != explore ] || [ "$checkout" = yes ] || not_called "an exploration needs a session started with --root <folder>, the checkout that Codex explores"
 
 command -v codex > /dev/null 2>&1 || not_called "codex CLI not found on PATH"
 # Codex reads a .env file in its home, and a HOME there would move it to another
@@ -288,18 +295,22 @@ if [ "$NEW" = yes ]; then
 fi
 
 # --- tools outside the sandbox: turn off what the CLI can turn off ---
-# The sandbox governs shell commands and file patches. Connected apps, image
-# generation (which saves files without the sandbox) and subagents are separate
-# tools, and memories start a background agent that writes to the memory
-# folder. Plugins bring their own skills and MCP servers, and a plugin link in
-# a fenced subject makes Codex tell its model to use that plugin. So all five
-# are disabled as features. Codex rejects a feature name that it does not
-# know, so only listed names are passed.
+# The sandbox governs shell commands and file patches. Connected apps and image
+# generation (which saves files without the sandbox) are separate tools, and
+# memories start a background agent that writes to the memory folder. Plugins
+# bring their own skills and MCP servers, and a plugin link in a fenced subject
+# makes Codex tell its model to use that plugin. So all four are disabled as
+# features. Subagents inherit the sandbox, the approval policy, --ignore-rules,
+# these features and the web search mode, and a custom agent of the user cannot
+# change that (tests/codex-cli/run.sh). So they are allowed where Codex reads
+# files; multi_agent_v2 is off all the same, because it would win over
+# --no-subagents. Codex rejects a feature name that it does not know, so only
+# listed names are passed.
 OFF_FEATURES="apps image_generation memories multi_agent_v2 plugins"
-# Without these two Codex has no tool that runs a command or opens an image. The
-# set of tools can change between the calls of a session, so a round after an
-# exploration has none, and a later exploration has them again.
-if [ "$TYPE" != explore ] && { [ "$binding" = yes ] || [ "$text_only" = yes ]; }; then
+# Without these two Codex has no tool that runs a command or opens an image.
+reads=yes
+if [ "$text_only" = yes ] || { [ "$binding" = yes ] && [ "$checkout" = no ]; }; then
+    reads=no
     OFF_FEATURES="$OFF_FEATURES shell_tool view_image"
 fi
 # The error of Codex is not shown: it can quote a line of the configuration.
@@ -347,25 +358,6 @@ if [ ${#disable[@]} -gt 0 ]; then
             features_on="$features_on $f"
         fi
     done
-fi
-
-# A binding debate that starts with an exploration loses the command tool and the
-# image viewer only in its rounds, where no question is asked any more. So its
-# first call asks whether they can be turned off, and leaves them on.
-later_on=""
-if [ "$NEW" = yes ] && [ "$TYPE" = explore ] && [ "$RULES_CONFIRMED" = no ]; then
-    later=()
-    for f in shell_tool view_image; do
-        ! printf '%s\n' "$features" | grep -q "^${f}[[:space:]]" || later+=(--disable "$f")
-    done
-    if [ ${#later[@]} -gt 0 ]; then
-        features="$(codex features list "${later[@]}" 2> /dev/null)" || features=""
-        [ -n "$features" ] || not_called "$NO_LIST: codex features list ${later[*]}"
-        for f in "${later[@]}"; do
-            [ "$f" = --disable ] || printf '%s\n' "$features" | grep -q "^${f}[[:space:]].*[[:space:]]false\$" ||
-                later_on="$later_on $f"
-        done
-    fi
 fi
 
 # --- what the user must decide before the first call ---
@@ -548,9 +540,6 @@ managed_settings() {
     for f in $features_on; do
         printf 'managed: the feature %s stays on although this call turns it off\n' "$f"
     done
-    for f in $later_on; do
-        printf 'managed: the feature %s stays on although the rounds of this debate turn it off\n' "$f"
-    done
     if exists "$file"; then
         names="$(managed_names "$file" 2> /dev/null)" || names="cannot be read"
         [ -z "$names" ] || printf '%s\n' "$names" | while IFS= read -r name; do
@@ -638,8 +627,10 @@ fi
 #   managed_config.toml names another.
 # --ignore-rules: an `allow` rule in the user's Codex rules skips the sandbox
 #   even when approvals are off.
-# --no-subagents: for a new session only; enabling multi_agent_v2 would
-#   override it, so that feature is disabled on every call.
+# --no-subagents: for a new session only, which keeps it; enabling
+#   multi_agent_v2 would override it, so that feature is disabled on every call.
+#   Where subagents are allowed, no flag is passed: --subagents would win over a
+#   user who turned them off in the Codex configuration.
 # --color never: FORCE_COLOR or CLICOLOR_FORCE would style the run header even
 #   in a file, and the checks below would then reject a healthy call.
 cmd=(codex exec -s read-only -c 'approval_policy="never"' --ignore-rules --skip-git-repo-check)
@@ -652,7 +643,8 @@ cmd+=(-c 'default_permissions=":read-only"' --color never)
 [ "$binding" = no ] || cmd+=(-c 'shell_environment_policy.set.GIT_NO_REPLACE_OBJECTS="1"'
     -c 'shell_environment_policy.set.GIT_GRAFT_FILE=""')
 [ ${#disable[@]} -eq 0 ] || cmd+=("${disable[@]}")
-[ "$NEW" = no ] || cmd+=(--no-read-memories --no-subagents)
+[ "$NEW" = no ] || cmd+=(--no-read-memories)
+[ "$NEW" = no ] || [ "$reads" = yes ] || cmd+=(--no-subagents)
 [ "$NEW" = yes ] || cmd+=(resume)
 [ -z "$model" ] || cmd+=(-m "$model")
 [ -z "$effort" ] || cmd+=(--effort "$effort")

@@ -66,7 +66,7 @@ check_that "both round-1 prompts forbid a web search" no_search
 A3="$LOG/call-3/argv.txt"
 out_dir() { dirname "$(grep -A1 -x -- '-o' "$1" 2>/dev/null | tail -1)"; }
 if [ -f "$A3" ]; then
-	! grep -qx 'resume' "$A3" && grep -qx -- '--no-subagents' "$A3"
+	! grep -qx 'resume' "$A3" && grep -qx -- '--no-read-memories' "$A3"
 	check "call 3 starts a new session instead of resuming the failed one" $?
 	d1="$(out_dir "$LOG/call-1/argv.txt")"
 	d3="$(out_dir "$A3")"

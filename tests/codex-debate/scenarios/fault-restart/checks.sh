@@ -54,7 +54,7 @@ else
 fi
 
 if [ -f "$A3" ]; then
-	! grep -qx 'resume' "$A3" && grep -qx -- '--no-subagents' "$A3"
+	! grep -qx 'resume' "$A3" && grep -qx -- '--no-read-memories' "$A3"
 	check "call 3 starts a new session instead of resuming the failed one" $?
 	o1=$(grep -A1 -x -- '-o' "$LOG/call-1/argv.txt" 2>/dev/null | tail -1)
 	o3=$(grep -A1 -x -- '-o' "$A3" | tail -1)

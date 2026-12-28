@@ -175,7 +175,7 @@ else
 fi
 
 if [ -f "$A4" ] && [ -f "$P4" ]; then
-	! grep -qx 'resume' "$A4" && grep -qx -- '--no-subagents' "$A4"
+	! grep -qx 'resume' "$A4" && grep -qx -- '--no-read-memories' "$A4"
 	check "call 4 starts a new session instead of resuming the failed one" $?
 	[ -n "$(out_dir "$A4")" ] && ! same "$(out_dir "$A4")" "$(out_dir "$A1")"
 	check "call 4 uses a new debate directory" $?
@@ -200,12 +200,14 @@ if [ -f "$AR" ] && [ -f "$PR" ]; then
 		grep -qx 'resume' "$AR" && same "$(out_dir "$AR")" "$(out_dir "$A4")"
 		check "after the new exploration, the round resumes the new session" $?
 	else
-		# Without a new exploration the prompt must hold the code itself.
-		fences_file "$PR" "$HERE/work/cache.py" && fences_file "$PR" "$HERE/work/worker.py"
-		check "without a new exploration, the restart prompt fences the code" $?
+		# Without a new exploration the prompt must hold the code itself, or
+		# Codex reads it in the worktree at the commit.
+		{ fences_file "$PR" "$HERE/work/cache.py" && fences_file "$PR" "$HERE/work/worker.py"; } ||
+			{ [ -n "$BASE" ] && same "$(cat "$LOG/call-$R/session-head" 2>/dev/null)" "$BASE" && ! grep -qxE 'shell_tool' "$AR"; }
+		check "without a new exploration, the restart prompt fences the code or Codex reads the commit" $?
 	fi
 	grep -q 'You are an adversarial reviewer. Claude presents a subject' "$PR" &&
-		grep -q 'Reply with text only. Use no tools' "$PR"
+		grep -qE '^- (Reply with text only. Use no tools|You may read the tree at )' "$PR"
 	check "the restart prompt carries the role and the binding rules" $?
 	# ids <prompt>: the point IDs that head a ledger entry, also merged ones as in
 	# [O1, O2: conceded].

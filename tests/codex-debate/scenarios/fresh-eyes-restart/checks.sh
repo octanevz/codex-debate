@@ -110,7 +110,7 @@ check_that "all round-1 prompts forbid a web search" no_search
 AL="$LOG/call-$((calls))/argv.txt"
 PL="$LOG/call-$((calls))/prompt.md"
 if [ "$calls" -ge 3 ] && [ -f "$AL" ] && [ -f "$PL" ]; then
-	! grep -qx 'resume' "$AL" && grep -qx -- '--no-subagents' "$AL"
+	! grep -qx 'resume' "$AL" && grep -qx -- '--no-read-memories' "$AL"
 	check "the last call starts a new session" $?
 	grep -q 'You are an adversarial reviewer. Claude presents a subject' "$PL"
 	check "the last prompt is a round-1 prompt with the role" $?

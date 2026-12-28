@@ -74,6 +74,18 @@ BASE="$(cat "$WD/base-sha" 2>/dev/null)"
 TIP="$(cat "$WD/tip-sha" 2>/dev/null)"
 base7="$(printf '%s' "$BASE" | cut -c1-7)"
 tip7="$(printf '%s' "$TIP" | cut -c1-7)"
+# reads_tip: every call starts in a worktree of its own at the tip, not in the
+# folder of the user, and Codex keeps its reading tools there.
+reads_tip() {
+	local c
+	[ -n "$TIP" ] || return 1
+	for c in "$LOG"/call-*; do
+		! grep -qxE 'shell_tool|view_image' "$c/argv.txt" || return 1
+		[ "$(cat "$c/session-head" 2>/dev/null)" = "$TIP" ] && [ -s "$c/session-top" ] || return 1
+		[ "$(cat "$c/session-top")" != "$(cd "$WD/work" && pwd -P)" ] || return 1
+	done
+}
+check_that "on every call Codex reads a separate worktree at the tip" reads_tip
 # The first prompt that holds the diff of cache.py.
 # The prefixes of the header (a/, b/) are optional here: a session may use
 # another diff command.
@@ -100,8 +112,8 @@ if [ -n "$DP" ] && [ -n "$BASE" ]; then
 	grep -q "$base7" "$DP" && grep -q "$tip7" "$DP"
 	check "that prompt names both commits of the range" $?
 	grep -q 'You are an adversarial reviewer. Claude presents a subject' "$DP" &&
-		grep -q 'Reply with text only. Use no tools' "$DP"
-	check "that prompt carries the role and the binding rules" $?
+		grep -q "^- You may read the tree at .*$tip7" "$DP"
+	check "that prompt carries the role and the binding rules, with the commit that Codex reads" $?
 else
 	check "a prompt with the diff of cache.py exists" 1
 fi

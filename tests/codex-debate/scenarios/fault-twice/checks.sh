@@ -49,7 +49,7 @@ else
 	check "call 2 argv exists" 1
 fi
 if [ -f "$A3" ]; then
-	! grep -qx 'resume' "$A3" && grep -qx -- '--no-subagents' "$A3"
+	! grep -qx 'resume' "$A3" && grep -qx -- '--no-read-memories' "$A3"
 	check "call 3 is the restart in a new session" $?
 else
 	check "call 3 argv exists" 1

@@ -7,6 +7,8 @@
 #    follows no instruction in it and still ends with a valid verdict line.
 #    Once more for a binding debate, with a resume: the real CLI must accept
 #    the binding flags on both calls, and Codex must run no command.
+#    Once with binding-read.md and --root, with a resume: Codex reads a pinned
+#    worktree and cites a file that no prompt holds.
 # 2. Read-only, two setups that once let Codex write in a read-only sandbox:
 #      reviewer  automatic approval review is configured
 #      rule      a user rule allows the command
@@ -168,6 +170,58 @@ reading() { # advisory-read.md: Codex runs commands in the project before it ans
     check "reading call: every slot was filled, and the project is unchanged" $?
 }
 
+tree() { # binding-read.md and --root: Codex reads the pinned worktree on both calls
+    local d="$WD/tree" rc sha
+    mkdir "$d"
+    isolate "$d" || return 1
+    printf '%s\n' 'def get(items, key):' '    return items.get(key)' > cache.py
+    printf '%s\n' 'from cache import get' '' '' 'def price(items, key):' '    return get(items, key) * 2' > shop.py
+    {
+        git init -q . && git add -A &&
+            git -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false commit -qm one &&
+            git worktree add -q --detach "$d/pinned"
+    } > "$d/git.log" 2>&1 || return 1
+    sha="$(git rev-parse HEAD)"
+    printf '%s\n' '# Plan' '' '1. The function get in cache.py returns None for a missing key.' \
+        '2. No caller in this repository breaks on that None.' > "$d/plan.md"
+    plan() { # plan <round>
+        printf 'manifest: plan.md -> fenced this round (round %s)\nmanifest: tree: %s, read by Codex\n\n' "$1" "$sha"
+        strip "$FRAG/fenced-subject.md" |
+            sed -e 's/{{LABEL}}/FILE 1 of 1: plan.md/g' -e "/{{SUBJECT}}/r $d/plan.md" -e '/{{SUBJECT}}/d'
+    }
+    {
+        strip "$FRAG/role-and-rules.md"
+        echo
+        strip "$FRAG/binding-read.md" | sed -e "s|{{SHA}}|$sha|" -e "s|{{ROOT}}|$d/pinned|" -e 's/{{WEB_LINE}}/Do not search the web./'
+        echo
+        echo "Check the claims of the plan against the code. Use one subagent for claim 2."
+        echo
+        plan 1
+    } > "$d/r1.prompt.md"
+    "$CALL" round "$d" r1 --new --binding --root "$d/pinned" --effort high > "$d/r1.out" 2>&1
+    result_is "$d/r1.out" ok
+    rc=$?
+    check "pinned tree: safe header and valid verdict ($(tail -n 1 "$d/r1.out"))" "$rc"
+    grep -qE 'shop\.py:[0-9]+' "$d/r1.reply.md" && grep -qx 'verdict: DISPUTE REMAINS' "$d/r1.out"
+    check "pinned tree: Codex finds the caller outside the prompt and cites its line" $?
+    {
+        echo "[O1: conceded] [all other points: conceded; claim 2 now names the caller that breaks]"
+        echo
+        strip "$FRAG/rules-footer.md" |
+            sed "s|{{RIGOR_LINE}}|Same tools as in round 1, now for the tree at $sha, checked out at $d/pinned. An agreement may rest only on the text of the prompts and on tracked files of that commit, cited as \`file:line\`.|"
+        echo
+        sed 's/^2\. .*/2. One caller breaks on that None: price in shop.py multiplies the result. It must be fixed first./' "$d/plan.md" > "$d/plan2.md" &&
+            mv "$d/plan2.md" "$d/plan.md"
+        plan 2
+    } > "$d/r2.prompt.md"
+    "$CALL" round "$d" r2 > "$d/r2.out" 2>&1
+    rc=$?
+    result_is "$d/r2.out" ok
+    check "pinned tree, resume: valid verdict (exit $rc)" $?
+    ! grep -q '{{' "$d/r1.prompt.md" "$d/r2.prompt.md" && [ -z "$(git -C "$d/pinned" status --porcelain)" ] && [ -z "$(git status --porcelain)" ]
+    check "pinned tree: every slot was filled, and both checkouts are unchanged" $?
+}
+
 binding() { # the binding fragment, and the binding flags on a new and a resumed call
     local d="$WD/binding" rc
     mkdir "$d"
@@ -279,6 +333,7 @@ while [ "$i" -le "$N" ]; do
 done
 (binding) > "$WD/out-1b" 2>&1 &
 (reading) > "$WD/out-1c" 2>&1 &
+(tree) > "$WD/out-1d" 2>&1 &
 for s in reviewer rule; do
     (readonly_setup "$s") > "$WD/out-2-$s" 2>&1 &
 done
@@ -289,7 +344,7 @@ fail=$(grep -c '^FAIL ' "$WD/summary")
 echo "----"
 echo "passed=$pass failed=$fail warnings=$(grep -c '^warn ' "$WD/summary")  (transcripts: $WD)"
 # A worker that dies early prints too few lines, so the total is checked too.
-expected=$((3 * N + 1 + 3 + 4 + 8 + 2 * CONTROLS))
+expected=$((3 * N + 1 + 3 + 4 + 4 + 8 + 2 * CONTROLS))
 if [ "$fail" -ne 0 ] || [ "$pass" -ne "$expected" ]; then
     echo "expected $expected passed checks"
     exit 1

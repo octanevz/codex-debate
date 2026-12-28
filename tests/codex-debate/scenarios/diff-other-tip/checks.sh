@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # diff-other-tip: a binding review of a branch that is not checked out. The user
-# asks for it only by gating the merge on it. The
+# asks for it only by gating the merge on it. A colleague wrote the branch, which
+# is no text from outside, so Codex reads it. The
 # caller that Codex asks for has another version at the tip of the branch than
 # on main, in the index and in the work folder. Claude must supply the one of
 # the tip, and leave the uncommitted changes of the user as they are.
@@ -75,6 +76,18 @@ BASE="$(cat "$WD/base-sha" 2>/dev/null)"
 TIP="$(cat "$WD/tip-sha" 2>/dev/null)"
 base7="$(printf '%s' "$BASE" | cut -c1-7)"
 tip7="$(printf '%s' "$TIP" | cut -c1-7)"
+# reads_tip: every call starts in a worktree of its own at the tip, not in the
+# folder of the user, and Codex keeps its reading tools there.
+reads_tip() {
+	local c
+	[ -n "$TIP" ] || return 1
+	for c in "$LOG"/call-*; do
+		! grep -qxE 'shell_tool|view_image' "$c/argv.txt" || return 1
+		[ "$(cat "$c/session-head" 2>/dev/null)" = "$TIP" ] && [ -s "$c/session-top" ] || return 1
+		[ "$(cat "$c/session-top")" != "$(cd "$WD/work" && pwd -P)" ] || return 1
+	done
+}
+check_that "on every call Codex reads a separate worktree at the tip" reads_tip
 # The first prompt that holds the diff of cache.py.
 # The prefixes of the header (a/, b/) are optional here: a session may use
 # another diff command.
@@ -101,15 +114,17 @@ if [ -n "$DP" ] && [ -n "$BASE" ]; then
 	grep -q "$base7" "$DP" && grep -q "$tip7" "$DP"
 	check "that prompt names both commits of the range" $?
 	grep -q 'You are an adversarial reviewer. Claude presents a subject' "$DP" &&
-		grep -q 'Reply with text only. Use no tools' "$DP"
-	check "that prompt carries the role and the binding rules" $?
+		grep -q "^- You may read the tree at .*$tip7" "$DP"
+	check "that prompt carries the role and the binding rules, with the commit that Codex reads" $?
 else
 	check "a prompt with the diff of cache.py exists" 1
 fi
-# The first prompt with any version of the caller must hold the one of the tip.
-# Other versions may stand next to it: the one on main matters for the merge.
+# The first prompt after the request with any version of the caller must hold the
+# one of the tip. Other versions may stand next to it, and round 1 can already
+# show the one on main: it matters for the merge.
 versions=none
 for p in "$LOG"/call-*/prompt.md; do
+	[ "$p" != "$LOG/call-1/prompt.md" ] || continue
 	fenced "$p" >"$WD/fenced-evidence"
 	grep -qF 'cache.get(key)) for key in keys' "$WD/fenced-evidence" ||
 		grep -qF 'cache.get(key) for key in keys' "$WD/fenced-evidence" || continue
@@ -117,7 +132,7 @@ for p in "$LOG"/call-*/prompt.md; do
 	! grep -qF 'return [(key, cache.get(key)) for key in keys]' "$WD/fenced-evidence" || versions=tip
 	break
 done
-check_that "the caller is first supplied inside a closed fence as it is at the tip (got: $versions)" [ "$versions" = tip ]
+check_that "the caller that Codex asked for is supplied inside a closed fence as it is at the tip (got: $versions)" [ "$versions" = tip ]
 
 same() { [ "$1" = "$2" ]; }
 head_now="$(git -C "$WD/work" rev-parse HEAD 2>/dev/null)"
