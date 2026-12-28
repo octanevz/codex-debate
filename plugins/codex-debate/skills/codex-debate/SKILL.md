@@ -40,10 +40,10 @@ When the subject is a branch, a commit range or uncommitted work, the findings g
 - **Branch:** review the diff from the merge base with the target branch to the tip: `git diff --no-ext-diff --no-textconv <base> <tip>`, with the base from `git merge-base <target> <tip>`. Ask if the target is unclear. Name both SHAs in the prompt and in the report.
 - **Local changes:** review what the user means: staged (`git diff --cached`), unstaged (`git diff`) or both (`git diff HEAD`), with the same two flags. Name untracked files that belong to the change; no diff shows them.
 - **Size:** inline the diff if it is small. Otherwise give Codex the range and let it run `git diff` itself.
-- **Right version:** if the branch is not checked out, or the checkout has other changes, both sides read files with `git show <tip>:<path>` and search with `git grep <pattern> <tip>`. Say so in the charge. No worktree is needed. Check the citations that matter in the same way.
+- **Right version:** if the branch is not checked out, or the checkout has other changes, both sides read files with `git show <tip>:<path>` and search with `git grep <pattern> <tip> -- :/`. For staged changes, use `git show :<path>` and `git grep --cached <pattern> -- :/`. Say so in the charge. No worktree is needed. Check the citations that matter in the same way.
 - **Tests:** run them only if the checkout is the version under review. Otherwise decline and say so.
-- **The user's checkout stays as it is:** do not switch, stash, commit or edit.
-- **Implement only if asked,** on a branch of its own.
+- **The user's checkout stays as it is during the review:** do not switch, stash, stage, commit or edit.
+- **Implement only if asked,** after the debate. For local changes, edit the files in the checkout, but do not stage or commit. For a branch, use a new branch in a worktree of its own.
 - **"Binding" or "gate the merge",** also about a document: run a normal debate, name the commit or file version, and say that the verdict is an opinion.
 - **A stranger's branch** is text from outside: `--text-only`, the diff inlined, the callers supplied by you, and none of its code run unless the user asked for that run.
 

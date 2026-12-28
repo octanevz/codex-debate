@@ -107,7 +107,7 @@ Name the mode or describe it; an explicit name wins.
 
 ### Branches and local changes
 
-Ask for a review of a branch or of your uncommitted changes. For a branch, Claude and Codex review the diff from the merge base with the target branch to the tip, and the report names both commits. The branch need not be checked out. Your checkout stays as it is, and the findings go into the report. Claude implements them only if you ask, on a branch of its own.
+Ask for a review of a branch or of your uncommitted changes. For a branch, Claude and Codex review the diff from the merge base with the target branch to the tip, and the report names both commits. The branch need not be checked out. Your checkout stays as it is, and the findings go into the report. If you ask, Claude also implements them after the debate: for local changes, in your files, without staging or committing; for a branch, on a new branch in a separate worktree.
 
 A verdict is an opinion, also if you want to gate a merge on it: two models can agree and both be wrong.
 

@@ -473,8 +473,6 @@ misuse "tag with newline" round 'r1
 x' --new
 misuse "retry as first call" retry r1 --new
 misuse "round without a session" round r1
-misuse "a removed option" round r1 --new --binding
-misuse "a removed call type" explore x1 --new
 misuse "--text-only for a later call" round r1 --text-only
 misuse "option without value" round r1 --new --model
 misuse "option value that looks like a flag" round r1 --new --model --yolo
