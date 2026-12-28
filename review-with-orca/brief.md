@@ -30,7 +30,7 @@ In the table, a path that starts with `references/` or `scripts/`, and a bare `S
 
 Report anything else that a careful maintainer would want to know, under "Other".
 
-`review/run.md` and `review/brief.md` describe this review loop. They are not part of the skill and not under review. Your task is this spec, not those files.
+`review-with-orca/run.md` and `review-with-orca/brief.md` describe this review loop. They are not part of the skill and not under review. Your task is this spec, not those files.
 
 ## Evidence
 

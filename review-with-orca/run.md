@@ -1,6 +1,6 @@
 # Looped multi-model review of the `codex-debate` skill in Orca
 
-<!-- Development tool for contributors, not part of the plugin. It comes with brief.md, the prompt for the reviewers. To use it: in Orca, open the workspace whose branch should receive the fixes, start an agent there and tell it "Read review/run.md and follow it." Add changes in plain words, for example another roster, only some review areas, or another round limit. -->
+<!-- Development tool for contributors, not part of the plugin. It comes with brief.md, the prompt for the reviewers. To use it: in Orca, open the workspace whose branch should receive the fixes, start an agent there and tell it "Read review-with-orca/run.md and follow it." Add changes in plain words, for example another roster, only some review areas, or another round limit. -->
 
 You coordinate a review of the `codex-debate` skill in this repository. Two frontier models review it independently, each in its own Orca worktree, and each writes a report. The reviewers change nothing. You check every finding and apply the ones that hold.
 
@@ -20,8 +20,8 @@ The user's message overrides any of these, except the report file and the state 
 
 - **Worktree names:** `<n>` is the number of the round. Where this file writes `<reviewer>` in a file name or a finding id, it means the part of that name after the round, such as `opus-5-6`.
 - **Report file**, written by each reviewer in the root of its worktree: `review-report.md`.
-- **Reviewer brief:** `review/brief.md`, next to this file. It is the prompt that every reviewer gets, with slots that you fill per reviewer and round (see "The reviewer brief").
-- **State directory**, one per run, in this checkout and ignored by Git: `review/runs/<date and time at which the run started>/`, for example `review/runs/2026-12-28-2113/`. It holds `ledger.md` and one directory `round-<n>/` per round with the specs, the start receipts and the collected reports. `review/runs/` needs a `.markdownlint.jsonc` with the content `{ "default": false }`: create it if it is missing, because the lint command of this repository reads every Markdown file under the root.
+- **Reviewer brief:** `review-with-orca/brief.md`, next to this file. It is the prompt that every reviewer gets, with slots that you fill per reviewer and round (see "The reviewer brief").
+- **State directory**, one per run, in this checkout and ignored by Git: `review-with-orca/runs/<date and time at which the run started>/`, for example `review-with-orca/runs/2026-12-28-2113/`. It holds `ledger.md` and one directory `round-<n>/` per round with the specs, the start receipts and the collected reports. `review-with-orca/runs/` needs a `.markdownlint.jsonc` with the content `{ "default": false }`: create it if it is missing, because the lint command of this repository reads every Markdown file under the root.
 - **Round limit:** 2. More rounds only if the user asks for them.
 
 ## What you may do
@@ -50,7 +50,7 @@ Load the `orchestration` skill and its `parallel-start` reference. Where they an
 
 ## Before round 1
 
-1. **State.** The last run is the newest directory in `review/runs/`. If its ledger says that the run is unfinished, ask the user whether to resume it (see "Resuming a run") or to start again.
+1. **State.** The last run is the newest directory in `review-with-orca/runs/`. If its ledger says that the run is unfinished, ask the user whether to resume it (see "Resuming a run") or to start again.
 2. **Branch.** The current branch is not the default branch. Its upstream is the branch of the same name on the remote, and after `git fetch <remote> refs/heads/<branch>` it is at the same commit as `FETCH_HEAD`, so that the push of a round publishes that round's commit and nothing else. No tracked file is modified. If one of these fails, tell the user what differs and stop. Untracked files in the root belong to the user: leave them alone, and stage by path in every commit, never with `git add -A`.
 3. **Reviewers.** `ORCA agent models --environment local --json` lists every model id of the roster with its effort level. If one is missing, ask the user. Do not substitute another model.
 4. **Leftovers.** `ORCA worktree ps --environment local --json` shows no worktree of this repository with a name of the roster. If there is one, ask the user: another review can use the same names.
@@ -84,7 +84,7 @@ The ledger is your memory across turns and across a compacted context. Update it
 
 ## Which findings to apply
 
-The test is in `review/brief.md`, under "What to report". It holds for your verdicts as for the reports. A reviewer's reason to apply a finding is only a hint: decide yourself.
+The test is in `review-with-orca/brief.md`, under "What to report". It holds for your verdicts as for the reports. A reviewer's reason to apply a finding is only a hint: decide yourself.
 
 A real defect that cannot be fixed here, for example one that needs a change in the Codex CLI, goes into the ledger as known and open and into the final summary.
 
@@ -92,7 +92,7 @@ A real defect that cannot be fixed here, for example one that needs a change in 
 
 ## The reviewer brief
 
-`review/brief.md` is the whole prompt for a reviewer. Read it once before round 1, because your verdicts depend on what the reviewers were asked.
+`review-with-orca/brief.md` is the whole prompt for a reviewer. Read it once before round 1, because your verdicts depend on what the reviewers were asked.
 
 A spec is a copy of the brief with every slot replaced, everywhere it occurs. Copy the file and replace the slots. Do not retype or shorten the text, so that every reviewer gets the same task.
 
