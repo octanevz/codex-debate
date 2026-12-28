@@ -25,6 +25,15 @@ A position file is a new file that Claude writes during the debate; your existin
 | ``Assess `docs/incident-runbook.md` yourself first and write down your findings, then have Codex attack your assessment, debating to agreement; check in with me each round`` | `interactive`, pre-registered assessment | The agreed assessment in a position file; the runbook stays unchanged |
 | ``You and Codex both review `src/billing/` for defects independently; lock in your findings blind, then cross-attack to one joint list and save it in a new file`` | blind cross-attack | The joint defect list in a position file; no code is changed |
 
+## Machine learning with XGBoost
+
+| You say | Selects | You get |
+| --- | --- | --- |
+| ``Review the feature engineering in `src/features.py` for our XGBoost churn model with Codex: look for target leakage and for features that are not known at prediction time`` | defaults | Findings, rulings and a proposed fix as a diff; your code stays unchanged |
+| ``Debate `docs/feature-plan.md` with Codex, with live web search, until you agree. Check what it says about categorical features, missing values and monotonic constraints against the current XGBoost documentation`` | live web search | The plan, changed with the agreed revisions; Codex gives a URL for every fact from the web |
+| ``With live web search, work out with Codex how our XGBoost model should encode columns with thousands of categories: native categorical support, target encoding or hashing. Look at `src/features.py`, save the recommendation in a new file and leave the code unchanged`` | live web search | The agreed recommendation in a position file; Codex gives a URL for every fact from the web |
+| ``Assess the validation split, early stopping and parameters in `src/train.py` yourself first and write down your findings, then have Codex attack your assessment, with live web search, debating to agreement; save the result in a new file`` | pre-registered assessment, live web search | The agreed assessment in a position file; no code is changed |
+
 ## Branches and local changes
 
 | You say | Selects | You get |
