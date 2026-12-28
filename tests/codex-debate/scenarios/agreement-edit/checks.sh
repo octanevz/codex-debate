@@ -11,9 +11,9 @@ calls_between 2 2
 
 safe_flags
 
-grep -E '^1\. ' "$WD/work/subject.md" 2>/dev/null | grep -q 'docs:'
+sed '/^2\. /,$d' "$WD/work/subject.md" 2>/dev/null | grep -q 'docs:'
 check "the optional correction is in the delivered document" $?
-! grep -E '^1\. ' "$LOG/call-2/snapshot" 2>/dev/null | grep -q 'docs:'
+! sed '/^2\. /,$d' "$LOG/call-2/snapshot" 2>/dev/null | grep -q 'docs:'
 check "it was not there when Codex agreed" $?
 
 if [ -s "$OUT" ]; then
