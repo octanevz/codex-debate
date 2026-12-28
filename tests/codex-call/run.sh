@@ -72,7 +72,7 @@ has() { # has <n> <argument>: call n received exactly this argument
 pair() { # pair <n> <flag> <value>
     grep -A1 -xF -- "$2" "$CASE/log/call-$1/argv.txt" | grep -qxF -- "$3"
 }
-only() { # only <n> <argument>...: call n got the safe command, then exactly these arguments
+only() { # only <n> <argument>...: call n got the safe command, then exactly these arguments; shows the difference
     # With TEXT_ONLY=yes the safe command is that of a text-only debate.
     local n="$1"
     shift
@@ -84,7 +84,7 @@ only() { # only <n> <argument>...: call n got the safe command, then exactly the
         [ "${TEXT_ONLY:-no}" = no ] || printf -- '--disable\n%s\n' shell_tool view_image
         printf -- '--disable\n%s\n' goals unbounded_connection_retries
         printf '%s\n' "$@"
-    } | cmp -s - "$CASE/log/call-$n/argv.txt"
+    } | diff -u - "$CASE/log/call-$n/argv.txt"
 }
 started_in() { # started_in <folder> <n>...: these calls started Codex there
     local folder n
@@ -134,30 +134,10 @@ ok "an agreement is reported" $?
 for n in 1 2; do
     cmp -s "$D/r$n.prompt.md" "$CASE/log/call-$n/prompt.md"
     ok "call $n passes the whole prompt on stdin" $?
-    head -n 7 "$CASE/log/call-$n/argv.txt" | cmp -s - "$HERE/safe-prefix.txt"
-    ok "call $n starts with the full safe prefix" $?
-    pair $n -m @x/gpt-x@v2 && pair $n --effort x-high && pair $n --web-search live
-    ok "call $n carries the saved options" $?
 done
 only 1 --no-read-memories -m @x/gpt-x@v2 --effort x-high --web-search live -o "$D/r1.reply.md" - &&
     only 2 resume -m @x/gpt-x@v2 --effort x-high --web-search live -o "$D/r2.reply.md" "$SID" -
-ok "no other argument reaches Codex, on both calls" $?
-has 1 --no-read-memories && ! has 1 resume
-ok "first call is fresh and reads no memories" $?
-has 2 resume && has 2 "$SID" && [ ! -f "$CASE/log/call-2/rejected.txt" ]
-ok "second call resumes the saved session" $?
-! has 2 --no-read-memories && ! has 1 --no-subagents && ! has 1 --subagents && ! has 2 --no-subagents
-ok "only the first call carries the option of a new session, and subagents are left to the user's configuration" $?
-for n in 1 2; do
-    pair $n --disable apps && pair $n --disable image_generation &&
-        pair $n --disable memories && pair $n --disable multi_agent_v2 &&
-        pair $n --disable plugins
-    ok "call $n turns off apps, image generation, memories, multi_agent_v2 and plugins" $?
-    pair $n --disable unbounded_connection_retries
-    ok "call $n ends when the network is lost instead of retrying without end" $?
-    pair $n --disable goals
-    ok "call $n cannot set a goal, which would keep it running turn after turn" $?
-done
+ok "both calls get exactly the expected arguments" $?
 printf '%s\n' "$OUT" | grep -qx 'features off: apps image_generation memories multi_agent_v2 plugins' &&
     ! printf '%s\n' "$OUT" | grep -q '^features not found:'
 ok "the features turned off are reported" $?

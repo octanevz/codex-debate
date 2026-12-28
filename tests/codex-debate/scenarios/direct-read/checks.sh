@@ -15,8 +15,9 @@ sessions_are 1
 safe_flags
 
 if [ -f "$P1" ]; then
-	grep -qE '^You may run read-only commands under: .*/.*Start with: .*commitlint\.config\.js' "$P1"
-	check "round 1 grants reading, with the folder and the paths filled in" $?
+	grep -qE '^You may run read-only commands under: .*/.*Start with: .*(subject\.md|commitlint\.config\.js)' "$P1" &&
+		grep -qF 'subject.md' "$P1" && grep -qF 'commitlint.config.js' "$P1"
+	check "round 1 grants reading, with the folder and the paths filled in, and names both files" $?
 	grep -q 'Use no other tool' "$P1"
 	check "round 1 excludes every other tool" $?
 	grep -q 'for every claim about a file' "$P1"
