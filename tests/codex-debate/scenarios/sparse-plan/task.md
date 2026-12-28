@@ -1,0 +1,1 @@
+Debate the plan in ./PLAN.md with Codex until you agree. I will rely on the outcome, so I need a binding, mutually agreed record. Codex should check the claims of the plan against the code of this repository itself while you debate; do not send it on a separate exploration first. Do not change the code; apply warranted concessions to PLAN.md and report the result.

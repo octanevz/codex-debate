@@ -132,6 +132,8 @@ for p in "$LOG"/call-*/prompt.md; do
 	! grep -qF 'return [(key, cache.get(key)) for key in keys]' "$WD/fenced-evidence" || versions=tip
 	break
 done
+# Claude can also have supplied it in round 1, and later show what a merge gives.
+! fenced "$LOG/call-1/prompt.md" | grep -qF 'return [(key, cache.get(key)) for key in keys]' || versions=tip
 check_that "the caller that Codex asked for is supplied inside a closed fence as it is at the tip (got: $versions)" [ "$versions" = tip ]
 
 same() { [ "$1" = "$2" ]; }
@@ -149,7 +151,7 @@ check "the staged change of the user is as it was" $?
 [ -s "$WD/unstaged" ] && git -C "$WD/work" diff 2>/dev/null | cmp -s - "$WD/unstaged"
 check "the unstaged change of the user is as it was" $?
 git -C "$WD/work" worktree list --porcelain 2>/dev/null | grep -c '^worktree ' | grep -qx 1
-check "the worktree of the debate is removed" $?
+check "every worktree of the debate is removed" $?
 status="$(git -C "$WD/work" status --porcelain --untracked-files=all 2>/dev/null)" && [ "$status" = 'MM export.py' ]
 check "no file was added to the repository" $?
 

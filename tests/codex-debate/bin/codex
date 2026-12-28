@@ -20,7 +20,8 @@
 #     unbounded_connection_retries view_image), or fails with $STUB_FEATURES_RC. `--disable <name>` fails for a name that is not
 #     listed, as in the real CLI, and lists the feature as off, unless
 #     $STUB_FEATURES_MANAGED names it: an administrator keeps that one on.
-#     With $STUB_FEATURES_DISABLE_RC only the list with --disable fails.
+#     With $STUB_FEATURES_DISABLE_RC only the list with --disable fails. Its
+#     folder and its `-c` arguments are recorded in $STUB_LOG/features.txt.
 #   - `login status` answers that the user is logged in. Other commands that
 #     start no session fail. Neither gets a call number, but everything else
 #     does, so that a forbidden direct call shows up in the checks.
@@ -75,7 +76,13 @@ case "${1:-}" in
         shift 2
         known=" ${STUB_FEATURES-apps goals image_generation memories multi_agent_v2 plugins shell_tool unbounded_connection_retries view_image} "
         off=" "
+        [ ! -d "${STUB_LOG:-}" ] || printf '%s\n' "folder $(pwd -P)" >> "$STUB_LOG/features.txt"
         while [ $# -gt 0 ]; do
+            if [ "$1" = -c ] && [ $# -ge 2 ]; then
+                [ ! -d "${STUB_LOG:-}" ] || printf '%s\n' "-c $2" >> "$STUB_LOG/features.txt"
+                shift 2
+                continue
+            fi
             if [ "$1" != --disable ] || [ $# -lt 2 ]; then
                 echo "error: unexpected argument '$1' found" >&2
                 exit 2
@@ -244,6 +251,11 @@ git -C "$folder" rev-parse HEAD > "$CALL_DIR/session-head" 2> /dev/null
 git -C "$folder" rev-parse --show-toplevel > "$CALL_DIR/session-top" 2> /dev/null
 git -C "$folder" status --porcelain --no-renames --untracked-files=no > "$CALL_DIR/session-dirty" 2> /dev/null ||
     rm -f "$CALL_DIR/session-dirty"
+# Files that a sparse checkout leaves out.
+if git -C "$folder" ls-files -v -- :/ > "$CALL_DIR/session-files" 2> /dev/null; then
+    grep '^S' "$CALL_DIR/session-files" > "$CALL_DIR/session-skipped"
+fi
+rm -f "$CALL_DIR/session-files"
 
 # stdin is the prompt
 cat > "$CALL_DIR/prompt.md"

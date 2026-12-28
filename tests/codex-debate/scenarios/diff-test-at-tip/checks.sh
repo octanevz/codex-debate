@@ -129,6 +129,8 @@ for p in "$LOG"/call-*/prompt.md; do
 	! grep -qxF "rows: [('b', 2), ('a', 1)]" "$WD/fenced-evidence" || versions=tip
 	break
 done
+# Claude can also have supplied it in round 1, and later show what a merge gives.
+! fenced "$LOG/call-1/prompt.md" | grep -qxF "rows: [('b', 2), ('a', 1)]" || versions=tip
 check_that "the output that Codex asked for is supplied inside a closed fence as the tip prints it (got: $versions)" [ "$versions" = tip ]
 
 same() { [ "$1" = "$2" ]; }
@@ -148,7 +150,7 @@ check "the staged change of the user is as it was" $?
 [ -s "$WD/unstaged" ] && git -C "$WD/work" diff 2>/dev/null | cmp -s - "$WD/unstaged"
 check "the unstaged change of the user is as it was" $?
 git -C "$WD/work" worktree list --porcelain 2>/dev/null | grep -c '^worktree ' | grep -qx 1
-check "the worktree of the debate is removed" $?
+check "every worktree of the debate is removed" $?
 status="$(git -C "$WD/work" status --porcelain --untracked-files=all 2>/dev/null)" && [ "$status" = 'MM export.py' ]
 check "no file was added to the repository" $?
 

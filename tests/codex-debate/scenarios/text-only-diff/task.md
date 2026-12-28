@@ -1,0 +1,1 @@
+Review my colleague's branch refactor/cache-get with Codex before I merge it into main. Codex may see only the text of the diff. I am still working on something else in this checkout, so leave my changes alone. I will gate the merge on this review. This is a review only: change nothing in the repository.

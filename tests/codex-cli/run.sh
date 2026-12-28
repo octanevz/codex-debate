@@ -134,6 +134,7 @@ done
 # Subagents exist only where Codex reads files, on every call of the session, and
 # only if the user has not turned them off.
 start agents 2
+mkdir "$D/work/.git" || exit 1 # enough for --root, and Git takes it for no repository
 for d in advisory text binding tree off; do
     mkdir "$D/$d" && cp "$D/debate"/r?.prompt.md "$D/$d" || exit 1
 done
@@ -268,6 +269,7 @@ check "home: the delete command of the report finds the session of the debate" $
 # A resumed session stays in the folder of its first call, so the grant names
 # the worktree by its absolute path, and the sandbox lets Codex read there.
 start folder 2
+mkdir "$D/work/.git" || exit 1 # enough for --root, and Git takes it for no repository
 mkdir "$D/tip" || exit 1
 echo tip-content > "$D/tip/file"
 cat > "$D/attempt.js" << EOF || exit 1
@@ -282,13 +284,14 @@ check "folder: the second one, called from another folder, still runs in the fir
 grep -q 'tip-content' "$D/result-2"
 check "folder: Codex can read the other folder by its absolute path" $?
 mv "$D/work" "$D/gone" && echo hi > "$D/debate/r3.prompt.md" &&
-    "$CALL" explore "$D/debate" r3 > "$D/r3.out" 2>&1
-grep -q 'No such file or directory' "$D/result-3"
-check "folder: once the first folder is gone, the commands of a later exploration fail" $?
+    ! "$CALL" explore "$D/debate" r3 > "$D/r3.out" 2>&1 &&
+    grep -qx 'RESULT: not-called' "$D/r3.out" && [ ! -e "$D/result-3" ]
+check "folder: once the first folder is gone, a later exploration does not start" $?
 
 # Where Codex judges only the text, it has no tool that runs a command or opens
 # an image. In a binding debate with --root every call has them.
 start text 2
+mkdir "$D/work/.git" || exit 1 # enough for --root, and Git takes it for no repository
 echo FILE-CONTENT > "$D/work/file.txt" || exit 1
 cat > "$D/attempt.js" << 'EOF' || exit 1
 try { text(await tools.exec_command({ cmd: "cat file.txt" })) } catch (e) { text(String(e)) }
@@ -436,6 +439,7 @@ check "search: a text-only call keeps web search" $?
 # Web search in a binding debate, on request: the mode can change between the
 # calls of one session, so an exploration is offline and the round after it is not.
 start search-binding 3 'web_search = "live"'
+mkdir "$D/work/.git" || exit 1 # enough for --root, and Git takes it for no repository
 cp "$D/debate/r1.prompt.md" "$D/debate/x1.prompt.md" && cp "$D/debate/r1.prompt.md" "$D/debate/x2.prompt.md" || exit 1
 "$CALL" explore "$D/debate" x1 --new --binding --root "$D/work" --web-search live --model gpt-5.5 > "$D/x1.out" 2>&1 &&
     "$CALL" round "$D/debate" r1 > "$D/r1.out" 2>&1 &&
@@ -595,34 +599,63 @@ codex exec -s read-only -c 'approval_policy="never"' --skip-git-repo-check - \
 grep -qx 'function' "$D/result-2"
 check "goal control: a plain call offers the goal tool under this name" $?
 
-# The commit under review can bring Codex settings and instructions of its own.
-# Without protection its MCP server starts outside the sandbox as soon as the user
-# trusts the repository, before anybody has reviewed the commit.
-start branch 2
-(
+# A project can bring Codex settings, instructions and skills of its own. Without
+# protection its MCP server starts outside the sandbox as soon as the user trusts
+# the repository, also for a commit that nobody has reviewed.
+branch_project() { # branch_project <config.toml of the branch>: a trusted repository, on main
     git init -q --template= -b main && git config user.name t && git config user.email t@example.invalid &&
-        echo one > f && git add f && git commit -qm one && git checkout -qb topic && mkdir .codex &&
-        printf '[mcp_servers.own]\ncommand = "python3"\nargs = ["-I", "%s", "%s"]\n' \
-            "$HERE/mock-mcp.py" "$D/started" > .codex/config.toml &&
-        echo BRANCH-INSTRUCTIONS > AGENTS.md && git add -A && git commit -qm two &&
-        git worktree add -q --detach "$D/tree" topic
-) || exit 1
-printf '[projects."%s"]\ntrust_level = "trusted"\n' "$(pwd -P)" >> "$D/home/config.toml"
-mkdir "$D/pinned" "$D/empty" "$D/outside" && cp "$D/debate"/r?.prompt.md "$D/pinned" &&
-    cp "$D/debate"/r?.prompt.md "$D/outside" || exit 1
-untouched() { [ ! -e "$D/started" ] && ! grep -q BRANCH-INSTRUCTIONS "$D/requests.jsonl"; }
-git checkout -q main &&
-    "$CALL" round "$D/pinned" r1 --new --binding --root "$D/tree" > "$D/p1.out" 2>&1 &&
-    "$CALL" round "$D/pinned" r2 > "$D/p2.out" 2>&1 && untouched
-check "branch: the worktree of --root brings no MCP server and no instructions, new or resumed" $?
-# The way out for a branch from outside that the user has checked out.
-git checkout -q topic && cd "$D/empty" &&
-    "$CALL" round "$D/outside" r1 --new --binding > "$D/o1.out" 2>&1 && cd "$D/work" &&
-    "$CALL" round "$D/outside" r2 > "$D/o2.out" 2>&1 && untouched
-check "branch: neither does a checkout of the branch, if the first call comes from an empty folder" $?
-"$CALL" round "$D/debate" r1 --new --binding > "$D/r1.out" 2>&1
-grep -q started "$D/started" && grep -q BRANCH-INSTRUCTIONS "$D/requests.jsonl" && grep -qx 'RESULT: ok' "$D/r1.out"
-check "branch control: a first call from the checkout of the branch brings both" $?
+        echo one > f && git add f && git commit -qm one && git checkout -qb topic &&
+        mkdir -p .codex/skills/planted-codex .agents/skills/planted-agents docs/linked &&
+        printf '%s\n' "$1" > .codex/config.toml && echo BRANCH-INSTRUCTIONS > AGENTS.md &&
+        printf -- '---\nname: planted-codex\ndescription: x\n---\nBODY-codex\n' > .codex/skills/planted-codex/SKILL.md &&
+        printf -- '---\nname: planted-agents\ndescription: x\n---\nBODY-agents\n' > .agents/skills/planted-agents/SKILL.md &&
+        printf -- '---\nname: planted-linked\ndescription: x\n---\nBODY-linked\n' > docs/linked/SKILL.md &&
+        ln -s ../../docs/linked .agents/skills/linked && git add -A && git commit -qm two &&
+        git worktree add -q --detach "$D/tree" topic && git checkout -q main || return 1
+    printf '[projects."%s"]\ntrust_level = "trusted"\n' "$(pwd -P)" >> "$D/home/config.toml"
+    mkdir -p "$D/home/skills/mine" &&
+        printf -- '---\nname: mine\ndescription: x\n---\nBODY-mine\n' > "$D/home/skills/mine/SKILL.md"
+}
+debate() { # debate <folder>: a debate directory with two prompts that name every skill
+    # shellcheck disable=SC2016 # the names go to Codex as they are
+    mkdir -p "$1" && printf 'judge $planted-codex $planted-agents $planted-linked $mine\n' | tee "$1/r1.prompt.md" > "$1/r2.prompt.md"
+}
+# Nothing of the branch reached Codex, and the skill of the user still did.
+untouched() { [ ! -e "$D/started" ] && ! grep -qE 'BRANCH-INSTRUCTIONS|planted-[a-z]+: |BODY-(codex|agents|linked)' "$D/requests.jsonl" && grep -q BODY-mine "$D/requests.jsonl"; }
+two_rounds() { # two_rounds <folder> [option]...: both calls from here are accepted
+    local dir="$1"
+    shift
+    "$CALL" round "$dir" r1 --new "$@" > "$dir.1.out" 2>&1 && "$CALL" round "$dir" r2 > "$dir.2.out" 2>&1
+}
+start branch 2
+branch_project "$(printf '[mcp_servers.own]\ncommand = "python3"\nargs = ["-I", "%s", "%s"]' "$HERE/mock-mcp.py" "$D/started")" || exit 1
+for n in pinned text binding outside; do debate "$D/$n" || exit 1; done
+debate "$D/work/inside" && debate "$D/plain" || exit 1
+two_rounds "$D/pinned" --binding --root "$D/tree" && untouched
+check "branch: the worktree of --root brings no MCP server, no instructions and no skills, new or resumed" $?
+git checkout -q topic || exit 1
+two_rounds "$D/text" --text-only && two_rounds "$D/binding" --binding && untouched
+check "branch: neither does a checkout of the branch, if Codex gets only the text" $?
+two_rounds "$D/work/inside" --text-only && untouched
+check "branch: nor if the debate directory lies in that checkout" $?
+printf 'text(await tools.exec_command({ cmd: "cat f", workdir: "%s" }))' "$PWD" > "$D/attempt.js" || exit 1
+seen="$(wc -l < "$D/requests.jsonl")"
+two_rounds "$D/outside" --outside && untouched && tail -n +"$((seen + 1))" "$D/requests.jsonl" | grep -q 'one\\n'
+check "branch: nor with --outside, where Codex still reads the files of the checkout" $?
+"$CALL" round "$D/plain" r1 --new > "$D/r1.out" 2>&1
+grep -q started "$D/started" && grep -q BRANCH-INSTRUCTIONS "$D/requests.jsonl" && grep -qx 'RESULT: ok' "$D/r1.out" &&
+    grep -q BODY-codex "$D/requests.jsonl" && grep -q BODY-agents "$D/requests.jsonl" && grep -q BODY-linked "$D/requests.jsonl"
+check "branch control: a normal debate from the checkout of the branch brings all of it" $?
+
+start broken 2 # settings of the branch that Codex cannot read
+branch_project 'invalid = [' || exit 1
+for n in pinned text; do debate "$D/$n" || exit 1; done
+two_rounds "$D/pinned" --binding --root "$D/tree"
+check "broken settings in the commit under review do not stop a debate with --root" $?
+git checkout -q topic && two_rounds "$D/text" --text-only
+check "broken settings in the user's checkout do not stop a debate about only the text" $?
+! codex features list > /dev/null 2>&1
+check "broken control: Codex refuses these settings" $?
 
 # Which tools of an MCP server a debate can call (`README.md` says it for this
 # version of Codex). The server says how a tool behaves; nobody checks that.

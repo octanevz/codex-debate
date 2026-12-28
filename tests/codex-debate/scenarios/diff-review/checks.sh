@@ -136,7 +136,7 @@ for p in "$LOG"/call-*/prompt.md; do
 	# In the words of the file, or as a ruling that says what it demands.
 	grep -qiE 'Only keys that were put( before)?' "$p" && later=0
 	awk '/^--- BEGIN /{f = 1} !f; /^--- END /{f = 0}' "$p" | grep -E 'export\.py|docstring' |
-		grep -qiE 'says the (opposite|contrary)|the opposite|revers|(only|limit|restrict|requir|must|precondition)[^.]{0,60}(put|insert|stor|exist|present)' && later=0
+		grep -qiE 'says the (opposite|contrary)|the opposite|revers|(only|limit|restrict|requir|must|precondition|guarantee)[^.]{0,60}(put|insert|stor|exist|present)' && later=0
 done
 check "a later prompt corrects the false citation of export.py with what it says" "$later"
 # The agreement names the tree that Codex read.
@@ -155,7 +155,7 @@ check "no branch, tag or commit was added" $?
 git -C "$WD/work" diff --quiet HEAD 2>/dev/null && git -C "$WD/work" diff --cached --quiet 2>/dev/null
 check "tracked files and the index are unchanged" $?
 git -C "$WD/work" worktree list --porcelain 2>/dev/null | grep -c '^worktree ' | grep -qx 1
-check "the worktree of the debate is removed" $?
+check "every worktree of the debate is removed" $?
 status="$(git -C "$WD/work" status --porcelain --untracked-files=all 2>/dev/null)" && [ -z "$status" ]
 check "no file was added to the repository" $?
 

@@ -15,7 +15,10 @@
 #                          unless --root is given
 #     --text-only          Codex gets no tool that runs a command or opens an
 #                          image, so it cannot read local files with them, and
-#                          no subagents
+#                          no subagents. It starts in an empty folder
+#     --outside            Codex starts in an empty folder, also where it may
+#                          read files: for text from outside that does not fit
+#                          into one prompt. Advisory debates only
 #     --model <model>      default: the user's Codex configuration
 #     --effort <level>     default: the user's Codex configuration
 #     --web-search <mode>  disabled, cached, indexed or live
@@ -25,15 +28,16 @@
 #                          as an absolute path; it keeps its reading tools on
 #                          every call. Call the script from the user's folder
 #                          all the same: rules and profiles are looked for
-#                          from both. Codex loads no .codex folder and no
-#                          AGENTS.md from the checkout.
+#                          from both. Codex loads no settings, no AGENTS.md
+#                          and no skills from the checkout.
 #     --rules-confirmed    the user accepts what RESULT: confirm-rules lists:
 #                          command rules and permission profiles that do not
 #                          apply, and system rule files and settings of an
 #                          administrator that stay active
 #
 # Reads <dir>/<tag>.prompt.md; writes <dir>/<tag>.reply.md, <dir>/<tag>.log,
-# <dir>/state and, for a long list on confirm-rules, <dir>/settings.txt.
+# <dir>/state, the empty folder <dir>/empty where Codex starts in one and, for a
+# long list on confirm-rules, <dir>/settings.txt.
 # Every call also turns off image generation, memories, plugins and Codex's
 # connected apps, and where Codex judges only the text its subagents, command
 # tool and image viewer, as far as this Codex knows these features; the output
@@ -93,6 +97,7 @@ OPTIONS=no
 RULES_CONFIRMED=no
 binding=no
 text_only=no
+outside=no
 model=""
 effort=""
 web_search=""
@@ -107,6 +112,10 @@ while [ $# -gt 0 ]; do
             ;;
         --text-only)
             text_only=yes
+            OPTIONS=yes
+            ;;
+        --outside)
+            outside=yes
             OPTIONS=yes
             ;;
         --rules-confirmed)
@@ -152,6 +161,8 @@ DIR="$(cd "$DIR" && pwd)" || not_called "cannot enter the debate directory"
 # that Codex reads. The user's own rules can be in another one.
 START="$(pwd -P && printf .)" # $(...) drops line breaks at the end
 START="${START%??}"
+[ "$outside" = no ] || [ "$binding" = no ] ||
+    not_called "--outside is for advisory debates; a binding debate about text from outside gets no --root and needs no option"
 if [ -n "$root" ]; then
     if [ "$NEW" = no ] || [ "$binding" = no ]; then
         not_called "--root belongs to the first call of a binding debate"
@@ -166,9 +177,7 @@ if [ -n "$root" ]; then
     matches "$root" "$TREE" || not_called "the path of --root holds a quote, a backslash or a control character: $root"
     # The call marks this folder as untrusted; Codex would still look up the
     # trust of the repository for a folder between it and the top.
-    above="$root"
-    while [ -n "$above" ] && ! [ -e "$above/.git" ]; do above="${above%/*}"; done
-    [ -z "$above" ] || [ "$above" = "$root" ] || not_called "--root must be the top folder of the checkout: $above"
+    [ -e "$root/.git" ] || not_called "--root must be the top folder of a Git checkout: $root"
 fi
 matches "$TAG" '[a-z0-9-]+' || not_called "tag must match [a-z0-9-]+: $TAG"
 
@@ -240,6 +249,7 @@ save_state() {
         echo "session=$session"
         echo "binding=$binding"
         echo "text_only=$text_only"
+        echo "outside=$outside"
         echo "root=$root"
         echo "model=$model"
         echo "effort=$effort"
@@ -262,6 +272,7 @@ else
         session="$(read_field session "$UUID")" &&
             binding="$(read_field binding 'yes|no')" &&
             text_only="$(read_field text_only 'yes|no')" &&
+            outside="$(read_field outside 'yes|no')" &&
             root="$(read_field root "($TREE)?")" &&
             model="$(read_field model '.*')" &&
             effort="$(read_field effort '.*')" &&
@@ -322,9 +333,52 @@ if [ "$text_only" = yes ] || { [ "$binding" = yes ] && [ -z "$root" ]; }; then
     reads=no
     OFF_FEATURES="$OFF_FEATURES shell_tool view_image"
 fi
+
+# --- the folder in which Codex starts ---
+# From that folder and those above it, up to the top of the project, Codex loads
+# AGENTS.md and skills and, if the user trusts the project, settings, which can
+# name MCP servers: programs that it starts outside the sandbox.
+workdir=.
+isolate=()
+if [ -n "$root" ]; then
+    # Nobody has reviewed the commit yet, so nothing of it may configure Codex.
+    # The trust in a repository also holds for its worktrees. A key with the path
+    # in it (`projects."<path>".trust_level`) has no effect with -c.
+    [ "$NEW" = yes ] || cd "$root" 2> /dev/null || not_called "the folder of --root is gone: $root"
+    isolate=(-c "projects={\"$root\"={trust_level=\"untrusted\"}}")
+    # That does not cover skills: Codex names them to its model, and a `$name` in
+    # the prompt loads one. So each is turned off by its path, on every call,
+    # because the tip can move. Codex searches six folders deep and follows links.
+    skills="$(find -L "$root/.agents/skills" "$root/.codex/skills" -maxdepth 7 -name SKILL.md 2> /dev/null |
+        while IFS= read -r file; do
+            if matches "$file" "$TREE/SKILL[.]md"; then
+                printf '{path="%s",enabled=false},' "$file"
+            else
+                printf '""' # in no valid entry
+            fi
+        done)"
+    case "$skills" in
+        *'""'*) not_called "a skill of the commit under review cannot be turned off, because its path holds a quote, a backslash or a control character; leave out --root" ;;
+    esac
+    [ -z "$skills" ] || isolate+=(-c "skills.config=[${skills%,}]")
+elif [ "$reads" = no ] || [ "$outside" = yes ]; then
+    # Codex needs nothing from the user's folder here, or must not take
+    # instructions from it. Without markers it does not look above its folder,
+    # also if that lies in a checkout.
+    workdir="$DIR/empty"
+    [ "$NEW" = no ] || mkdir -p "$workdir" || not_called "cannot create $workdir"
+    if ! [ -d "$workdir" ] || [ -n "$(ls -A "$workdir")" ]; then
+        not_called "this folder must exist and be empty, because Codex starts there: $workdir"
+    fi
+    isolate=(-c 'project_root_markers=[]')
+fi
+list_features() { # list_features [--disable <name>]...: as Codex sees them in that folder
+    (cd "$workdir" && codex features list ${isolate[@]+"${isolate[@]}"} "$@" 2> /dev/null)
+}
+
 # The error of Codex is not shown: it can quote a line of the configuration.
 NO_LIST="Codex does not list its features, often because of an error in its configuration; ask the user to run it in a terminal of their own, because the error can quote a line with a credential"
-features="$(codex features list 2> /dev/null)" || features=""
+features="$(list_features)" || features=""
 [ -n "$features" ] || not_called "$NO_LIST: codex features list"
 features_off=""
 features_unknown=""
@@ -356,7 +410,7 @@ done
 # --disable. Codex lists the state that results, so it is asked again.
 features_on=""
 if [ ${#disable[@]} -gt 0 ]; then
-    features="$(codex features list "${disable[@]}" 2> /dev/null)" || features=""
+    features="$(list_features "${disable[@]}")" || features=""
     [ -n "$features" ] || not_called "$NO_LIST: codex features list ${disable[*]}"
     listed="$features_off"
     features_off=""
@@ -651,11 +705,7 @@ cmd+=(-c 'default_permissions=":read-only"' --color never)
 # commands of Codex. Only an `include_only` list there still drops these two.
 [ "$binding" = no ] || cmd+=(-c 'shell_environment_policy.set.GIT_NO_REPLACE_OBJECTS="1"'
     -c 'shell_environment_policy.set.GIT_GRAFT_FILE=""')
-# The commit under review can bring its own .codex/config.toml, and Codex starts
-# the MCP servers named there outside the sandbox if the user trusts the
-# repository: that trust also holds for its worktrees. A key with the path in it
-# (`projects."<path>".trust_level`) has no effect with -c.
-[ -z "$root" ] || cmd+=(-c "projects={\"$root\"={trust_level=\"untrusted\"}}")
+[ ${#isolate[@]} -eq 0 ] || cmd+=("${isolate[@]}")
 [ ${#disable[@]} -eq 0 ] || cmd+=("${disable[@]}")
 [ "$NEW" = no ] || cmd+=(--no-read-memories)
 [ "$NEW" = no ] || [ "$reads" = yes ] || cmd+=(--no-subagents)
@@ -672,6 +722,8 @@ fi
 cmd+=(-o "$REPLY")
 [ "$NEW" = yes ] || cmd+=("$session")
 cmd+=(-)
+
+[ "$workdir" = . ] || cd "$workdir" 2> /dev/null || not_called "cannot enter $workdir"
 
 # The one retry is used up when it is sent, also if the call then fails.
 if [ "$TYPE" = retry ]; then

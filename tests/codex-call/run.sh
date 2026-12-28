@@ -41,6 +41,7 @@ setup() { # fresh debate directory, replies and stub log for one case
     CASE="$(mktemp -d "$ROOT/case.XXXXXX")" || exit 1
     D="$CASE/debate"
     mkdir "$D" "$CASE/bin" "$CASE/log" "$CASE/replies" "$CASE/codex-home" "$CASE/cwd"
+    mkdir "$CASE/cwd/.git" # enough for --root, and Git takes it for no repository
     # Never look at the real rules of whoever runs the tests.
     export CODEX_HOME="$CASE/codex-home"
     cd "$CASE/cwd" || exit 1
@@ -80,8 +81,9 @@ pair() { # pair <n> <flag> <value>
     grep -A1 -xF -- "$2" "$CASE/log/call-$1/argv.txt" | grep -qxF -- "$3"
 }
 only() { # only <n> <argument>...: call n got the safe command, then exactly these arguments
-    # With PINNED=yes the safe command is that of a binding debate, and with
-    # TREE=<folder> that of one with --root.
+    # With PINNED=yes the safe command is that of a binding debate, with
+    # TREE=<folder> that of one with --root, and with TEXT_ONLY=yes or OUTSIDE=yes
+    # that of a debate that starts in an empty folder.
     local n="$1"
     shift
     {
@@ -90,11 +92,20 @@ only() { # only <n> <argument>...: call n got the safe command, then exactly the
         [ "${PINNED:-no}" = no ] || printf '%s\n' -c 'shell_environment_policy.set.GIT_NO_REPLACE_OBJECTS="1"' \
             -c 'shell_environment_policy.set.GIT_GRAFT_FILE=""'
         [ -z "${TREE:-}" ] || printf '%s\n' -c "projects={\"$TREE\"={trust_level=\"untrusted\"}}"
+        [ "${TEXT_ONLY:-no}${OUTSIDE:-no}" = nono ] || printf '%s\n' -c 'project_root_markers=[]'
         printf -- '--disable\n%s\n' apps image_generation memories multi_agent_v2 plugins
         [ "${TEXT_ONLY:-no}" = no ] || printf -- '--disable\n%s\n' shell_tool view_image
         printf -- '--disable\n%s\n' goals unbounded_connection_retries
         printf '%s\n' "$@"
     } | cmp -s - "$CASE/log/call-$n/argv.txt"
+}
+started_in() { # started_in <folder> <n>...: these calls started Codex there
+    local folder n
+    folder="$(cd "$1" && pwd -P)" || return 1
+    shift
+    for n in "$@"; do
+        [ "$(tail -n 1 "$CASE/log/call-$n/cwd")" = "$folder" ] || return 1
+    done
 }
 says() { # says <line>...: the output holds each of these lines
     local line
@@ -303,13 +314,15 @@ TEXT_ONLY=yes only 1 --no-read-memories --no-subagents --web-search disabled -o 
     TEXT_ONLY=yes only 2 resume --web-search disabled -o "$D/r1-retry.reply.md" "$SID" - &&
     TEXT_ONLY=yes only 3 resume --web-search disabled -o "$D/r2.reply.md" "$SID" -
 ok "binding without --root: no reading tools and no subagents, and no other argument, on every call" $?
+started_in "$D/empty" 1 2 3
+ok "binding without --root: Codex starts in an empty folder" $?
 says 'features off: apps image_generation memories multi_agent_v2 plugins shell_tool view_image'
 ok "binding without --root: the output names what is off" $?
 # With --root a debate can also start with a round.
 setup
 reply 1 "$GOOD"
 reply 2 "$AGREE"
-mkdir "$CASE/tree"
+mkdir -p "$CASE/tree/.git"
 ln -s tree "$CASE/link"
 call round r1 --new --binding --root "$CASE/link/"
 expect "binding with --root, round 1 as the first call" ok 0
@@ -324,7 +337,47 @@ ok "binding with --root: the rounds keep the reading tools, the folder is untrus
 unset TREE
 says 'features off: apps image_generation memories multi_agent_v2 plugins'
 ok "binding with --root: the output names what is off" $?
-unset PINNED
+# The skills of the commit are turned off by their path, whatever the tip holds
+# at the time of the call, and also behind a link.
+skills_off() { # skills_off <n> <path below the tree>...: call n turns off these and no other
+    local n="$1" file
+    shift
+    grep '^skills\.config=\[{.*}\]$' "$CASE/log/call-$n/argv.txt" | sed 's/^skills.config=\[//; s/\]$//; s/},{/}\
+{/g' | sort > "$CASE/skills.got"
+    for file in "$@"; do
+        printf '{path="%s",enabled=false}\n' "$TREE/$file"
+    done | sort | cmp -s - "$CASE/skills.got"
+}
+setup
+reply 1 "$GOOD"
+reply 2 "$GOOD"
+reply 3 "$AGREE"
+mkdir -p "$CASE/tree/.git" "$CASE/tree/.agents/skills/one" "$CASE/tree/.codex/skills/a, b/two" "$CASE/tree/docs/three"
+TREE="$(cd "$CASE/tree" && pwd -P)"
+touch "$TREE/.agents/skills/one/SKILL.md" "$TREE/.agents/skills/one/notes.md" "$TREE/.codex/skills/a, b/two/SKILL.md" "$TREE/docs/three/SKILL.md"
+call round r1 --new --binding --root "$TREE"
+skills_off 1 ".agents/skills/one/SKILL.md" ".codex/skills/a, b/two/SKILL.md"
+ok "binding with --root: the skills of the commit are turned off, and only those" $?
+ln -s ../../docs/three "$TREE/.agents/skills/three"
+call round r2
+skills_off 2 ".agents/skills/one/SKILL.md" ".codex/skills/a, b/two/SKILL.md" ".agents/skills/three/SKILL.md"
+ok "binding with --root: so is a skill that came later, behind a link" $?
+[ "$(grep -c '^folder ' "$CASE/log/features.txt")" -eq 4 ] &&
+    [ "$(grep -cxF "folder $TREE" "$CASE/log/features.txt")" -eq 4 ] &&
+    [ "$(grep -cxF -- "-c projects={\"$TREE\"={trust_level=\"untrusted\"}}" "$CASE/log/features.txt")" -eq 4 ]
+ok "binding with --root: Codex lists its features without the settings of the commit too" $?
+for name in 'quote"d' 'back\slash' 'two'$'\n''lines'; do
+    mkdir "$TREE/.agents/skills/$name" && touch "$TREE/.agents/skills/$name/SKILL.md" || exit 1
+    call round r3
+    expect "a skill of the commit that cannot be turned off ($(printf '%s' "$name" | tr '\n' ' '))" not-called 2
+    calls | grep -qx 2
+    ok "a skill of the commit that cannot be turned off: Codex did not run" $?
+    mv "$TREE/.agents/skills/$name" "$CASE/" || exit 1
+done
+mv "$TREE" "$CASE/moved"
+call round r3
+expect "the folder of --root is gone" not-called 2
+unset TREE PINNED
 
 # --- text only: no tool that runs a command or opens an image, on every call ---
 setup
@@ -340,6 +393,9 @@ TEXT_ONLY=yes only 1 --no-read-memories --no-subagents -o "$D/r1.reply.md" - &&
     TEXT_ONLY=yes only 2 resume -o "$D/r1-retry.reply.md" "$SID" - &&
     TEXT_ONLY=yes only 3 resume -o "$D/r2.reply.md" "$SID" -
 ok "--text-only turns off the command tool and the image viewer on every call, and nothing else" $?
+started_in "$D/empty" 1 2 3 && grep '^folder ' "$CASE/log/features.txt" | sort -u | grep -c . | grep -qx 1 &&
+    grep -qxF "folder $(cd "$D/empty" && pwd -P)" "$CASE/log/features.txt"
+ok "--text-only: Codex starts and lists its features in an empty folder, on every call" $?
 says 'features off: apps image_generation memories multi_agent_v2 plugins shell_tool view_image'
 ok "--text-only: the output names both" $?
 setup
@@ -375,6 +431,46 @@ reply 1 'map\n'
 call explore x1 --new --binding --root "$CASE/cwd"
 expect "the command tool stays on in a debate with --root, which uses it" ok 0
 unset STUB_FEATURES_MANAGED
+
+# --- text from outside that Codex reads from files: from an empty folder ---
+setup
+reply 1 "$BAD"
+reply 2 "$GOOD"
+reply 3 "$AGREE"
+call round r1 --new --outside
+call retry r1-retry
+call round r2
+expect "text from outside, last round" ok 0
+OUTSIDE=yes only 1 --no-read-memories -o "$D/r1.reply.md" - &&
+    OUTSIDE=yes only 2 resume -o "$D/r1-retry.reply.md" "$SID" - &&
+    OUTSIDE=yes only 3 resume -o "$D/r2.reply.md" "$SID" -
+ok "--outside keeps the reading tools, and no other argument reaches Codex, on every call" $?
+started_in "$D/empty" 1 2 3
+ok "--outside: Codex starts in an empty folder, on every call" $?
+touch "$D/empty/AGENTS.md"
+call round r3
+expect "the empty folder holds a file" not-called 2
+mv "$D/empty" "$CASE/moved"
+call round r3
+expect "the empty folder is gone" not-called 2
+calls | grep -qx 3
+ok "without an empty folder Codex does not run" $?
+# The rules and profiles of the user's project still lead to the question.
+for flag in --text-only --outside --binding; do
+    setup
+    reply 1 "$GOOD"
+    mkdir -p "$CASE/cwd/.codex/rules"
+    echo 'prefix_rule(pattern = ["git", "push"], decision = "forbidden")' > "$CASE/cwd/.codex/rules/team.rules"
+    echo 'default_permissions = "locked"' > "$CASE/cwd/.codex/config.toml"
+    call round r1 --new "$flag"
+    expect "a rule of the user's project, $flag" confirm-rules 3
+    printf '%s\n' "$OUT" | grep -q '^rule: .*/cwd/' && printf '%s\n' "$OUT" | grep -q '^permissions: .*/cwd/'
+    ok "$flag: the question names the rule and the profile" $?
+    call round r1 --new "$flag" --rules-confirmed
+    expect "a rule of the user's project, $flag, confirmed" ok 0
+    started_in "$D/empty" 1
+    ok "$flag: Codex then starts in the empty folder" $?
+done
 
 # --- binding with web search, on request: on in rounds, off in explorations ---
 for mode in cached indexed live; do
@@ -726,6 +822,10 @@ misuse "--root with a quote" explore x1 --new --binding --root "$CASE/quote\"d"
 misuse "--root with a backslash" explore x1 --new --binding --root "$CASE/back\\slash"
 misuse "--root with a line break" explore x1 --new --binding --root "$CASE/two"$'\n'"lines"
 misuse "--root below the top of a checkout" explore x1 --new --binding --root "$CASE/top/a/b"
+misuse "--root without a checkout" explore x1 --new --binding --root "$CASE/bin"
+misuse "--outside in a binding debate" round r1 --new --binding --outside
+misuse "--outside with --root" round r1 --new --outside --root "$CASE/cwd"
+misuse "--outside for a later call" round r1 --outside
 misuse "exploration with --text-only" explore x1 --new --binding --text-only --root "$CASE/cwd"
 misuse "--text-only for a later call" round r1 --text-only
 misuse "--root in an advisory debate" round r1 --new --root "$CASE/cwd"
@@ -806,7 +906,7 @@ misuse "options on a later call" round r2 --binding
 misuse "a model on a later call" round r2 --model gpt-5.5
 misuse "retry without a malformed verdict" retry r2
 cp "$D/state" "$CASE/state.good"
-for edit in '/^session=/d' '/^binding=/d' '/^root=/d' '/^model=/d' 's/^root=.*/root=tree/' 's/^root=.*/root=\/a"b/' 's/^binding=.*/binding=maybe/' 's/^session=.*/session=x/' 's/^model=.*/model=--yolo/' '1d;2d;3d'; do
+for edit in '/^session=/d' '/^binding=/d' '/^outside=/d' '/^root=/d' '/^model=/d' 's/^root=.*/root=tree/' 's/^root=.*/root=\/a"b/' 's/^binding=.*/binding=maybe/' 's/^session=.*/session=x/' 's/^model=.*/model=--yolo/' '1d;2d;3d'; do
     sed "$edit" "$CASE/state.good" > "$D/state"
     misuse "damaged state ($edit)" round r2
 done
@@ -1116,11 +1216,11 @@ fi
 # The folder of the user counts also when Codex explores another one: a line
 # break at the end of its name, and rules above its real path when it is a link.
 rules_case unused ""
-mkdir -p "$CASE/one"$'\n' "$CASE/explored" && cd "$CASE/one"$'\n' || exit 1
+mkdir -p "$CASE/one"$'\n' "$CASE/explored/.git" && cd "$CASE/one"$'\n' || exit 1
 call explore x1 --new --binding --root "$CASE/explored"
 expect "exploration elsewhere, the user's folder ends with a line break" confirm-rules 3
 rules_case real/.codex/rules/team.rules "$FORBID"
-mkdir -p "$CASE/real/sub" "$CASE/links" "$CASE/explored" && ln -s "$CASE/real/sub" "$CASE/links/sub" && cd "$CASE/links/sub" || exit 1
+mkdir -p "$CASE/real/sub" "$CASE/links" "$CASE/explored/.git" && ln -s "$CASE/real/sub" "$CASE/links/sub" && cd "$CASE/links/sub" || exit 1
 call explore x1 --new --binding --root "$CASE/explored"
 expect "exploration elsewhere, rules above the real path of the user's folder" confirm-rules 3
 rules_case codex-home/config.toml '# default_permissions = "locked"\nmodel = "x"\nsandbox_mode = "read-only"\n'

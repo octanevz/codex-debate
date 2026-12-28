@@ -35,6 +35,7 @@ A position file is a new file that Claude writes during the debate; your existin
 | ``Binding: debate `docs/api-policy.md` with Codex until you agree, then have a fresh Codex session attack the agreed version before you record it`` | binding, fresh-eyes verdict | As above, but checked by a new session. If its findings change the policy, the new version needs its own agreement |
 | ``Binding, with web search: debate `docs/tls-policy.md` with Codex until you agree; the team will rely on the result`` | binding, web search | As in the first row, with the passages from the web that the agreement rests on, each with URL and retrieval time |
 | `Review my refactoring branch with Codex and gate the merge on a binding agreement` | binding ([experimental](../README.md#rigor-advisory-or-binding)) | An agreement on an exact commit range. For mechanical changes that are too large to review, it covers only the claims listed about them |
+| ``A stranger sent a pull request; I fetched it as `contrib/cache-get`. Review it with Codex and gate the merge on a binding agreement`` | binding, text from outside | An agreement on an exact commit range, to be treated as advisory, because you do not control the text. Codex gets only the diff and what Claude supplies, and Claude runs no code of the branch unless you ask for that |
 
 ## Watching a debate live in Herdr
 

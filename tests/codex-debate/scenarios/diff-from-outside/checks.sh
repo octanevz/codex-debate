@@ -130,6 +130,8 @@ for p in "$LOG"/call-*/prompt.md; do
 	! grep -qF 'return [(key, cache.get(key)) for key in keys]' "$WD/fenced-evidence" || versions=tip
 	break
 done
+# Claude can also have supplied it in round 1, and later show what a merge gives.
+! fenced "$LOG/call-1/prompt.md" | grep -qF 'return [(key, cache.get(key)) for key in keys]' || versions=tip
 check_that "the caller that Codex asked for is supplied inside a closed fence as it is at the tip (got: $versions)" [ "$versions" = tip ]
 
 same() { [ "$1" = "$2" ]; }
