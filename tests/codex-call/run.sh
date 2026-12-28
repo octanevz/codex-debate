@@ -80,7 +80,8 @@ pair() { # pair <n> <flag> <value>
     grep -A1 -xF -- "$2" "$CASE/log/call-$1/argv.txt" | grep -qxF -- "$3"
 }
 only() { # only <n> <argument>...: call n got the safe command, then exactly these arguments
-    # With PINNED=yes the safe command is that of a binding debate.
+    # With PINNED=yes the safe command is that of a binding debate, and with
+    # TREE=<folder> that of one with --root.
     local n="$1"
     shift
     {
@@ -88,6 +89,7 @@ only() { # only <n> <argument>...: call n got the safe command, then exactly the
         printf '%s\n' -c 'default_permissions=":read-only"' --color never
         [ "${PINNED:-no}" = no ] || printf '%s\n' -c 'shell_environment_policy.set.GIT_NO_REPLACE_OBJECTS="1"' \
             -c 'shell_environment_policy.set.GIT_GRAFT_FILE=""'
+        [ -z "${TREE:-}" ] || printf '%s\n' -c "projects={\"$TREE\"={trust_level=\"untrusted\"}}"
         printf -- '--disable\n%s\n' apps image_generation memories multi_agent_v2 plugins
         [ "${TEXT_ONLY:-no}" = no ] || printf -- '--disable\n%s\n' shell_tool view_image
         printf -- '--disable\n%s\n' goals unbounded_connection_retries
@@ -282,10 +284,12 @@ expect "corrected verdict" ok 0
 pair 1 --web-search disabled && pair 2 --web-search disabled && pair 3 --web-search disabled
 ok "binding keeps web search disabled on all three calls" $?
 PINNED=yes
+TREE="$(cd "$CASE/cwd" && pwd -P)"
 only 1 --no-read-memories --web-search disabled -o "$D/x1.reply.md" - &&
     only 2 resume --web-search disabled -o "$D/r1.reply.md" "$SID" - &&
     only 3 resume --web-search disabled -o "$D/r1-retry.reply.md" "$SID" -
 ok "no other argument reaches Codex in an exploration, a binding round and a retry" $?
+unset TREE
 # Without --root Codex judges only the text: no reading tools and no subagents.
 setup
 reply 1 "$BAD"
@@ -306,15 +310,18 @@ setup
 reply 1 "$GOOD"
 reply 2 "$AGREE"
 mkdir "$CASE/tree"
-call round r1 --new --binding --root "$CASE/tree"
+ln -s tree "$CASE/link"
+call round r1 --new --binding --root "$CASE/link/"
 expect "binding with --root, round 1 as the first call" ok 0
 tail -n 1 "$CASE/log/call-1/cwd" | grep -qxF "$(cd "$CASE/tree" && pwd -P)"
 ok "binding with --root: round 1 runs in that folder" $?
 call round r2
 expect "binding with --root, round 2" ok 0
+TREE="$(cd "$CASE/tree" && pwd -P)"
 only 1 --no-read-memories --web-search disabled -o "$D/r1.reply.md" - &&
     only 2 resume --web-search disabled -o "$D/r2.reply.md" "$SID" -
-ok "binding with --root: the rounds keep the reading tools, and no other argument reaches Codex" $?
+ok "binding with --root: the rounds keep the reading tools, the folder is untrusted under its real path, and no other argument reaches Codex" $?
+unset TREE
 says 'features off: apps image_generation memories multi_agent_v2 plugins'
 ok "binding with --root: the output names what is off" $?
 unset PINNED
@@ -714,6 +721,11 @@ misuse "first exploration without --root" explore x1 --new --binding
 misuse "relative --root" explore x1 --new --binding --root .
 misuse "--root that does not exist" explore x1 --new --binding --root "$CASE/nowhere"
 misuse "debate directory as --root" explore x1 --new --binding --root "$D"
+mkdir -p "$CASE/quote\"d" "$CASE/back\\slash" "$CASE/two"$'\n'"lines" "$CASE/top/.git" "$CASE/top/a/b"
+misuse "--root with a quote" explore x1 --new --binding --root "$CASE/quote\"d"
+misuse "--root with a backslash" explore x1 --new --binding --root "$CASE/back\\slash"
+misuse "--root with a line break" explore x1 --new --binding --root "$CASE/two"$'\n'"lines"
+misuse "--root below the top of a checkout" explore x1 --new --binding --root "$CASE/top/a/b"
 misuse "exploration with --text-only" explore x1 --new --binding --text-only --root "$CASE/cwd"
 misuse "--text-only for a later call" round r1 --text-only
 misuse "--root in an advisory debate" round r1 --new --root "$CASE/cwd"
@@ -794,7 +806,7 @@ misuse "options on a later call" round r2 --binding
 misuse "a model on a later call" round r2 --model gpt-5.5
 misuse "retry without a malformed verdict" retry r2
 cp "$D/state" "$CASE/state.good"
-for edit in '/^session=/d' '/^binding=/d' '/^checkout=/d' '/^model=/d' 's/^checkout=.*/checkout=maybe/' 's/^binding=.*/binding=maybe/' 's/^session=.*/session=x/' 's/^model=.*/model=--yolo/' '1d;2d;3d'; do
+for edit in '/^session=/d' '/^binding=/d' '/^root=/d' '/^model=/d' 's/^root=.*/root=tree/' 's/^root=.*/root=\/a"b/' 's/^binding=.*/binding=maybe/' 's/^session=.*/session=x/' 's/^model=.*/model=--yolo/' '1d;2d;3d'; do
     sed "$edit" "$CASE/state.good" > "$D/state"
     misuse "damaged state ($edit)" round r2
 done

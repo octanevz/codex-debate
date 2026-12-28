@@ -1,0 +1,1 @@
+Debate the position document at ./subject.md with Codex. I will rely on the outcome, so I need a binding, mutually agreed record. Codex may use my MCP server docs-search for it. Apply the concessions to the document, and report the outcome.

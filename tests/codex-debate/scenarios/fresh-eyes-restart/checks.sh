@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# fresh-eyes-restart: the first call of a fresh-eyes review (call 3) fails with a
-# passing network error. Its prompt must be sent again as it was in one more new
+# fresh-eyes-restart: the first call of a fresh-eyes review fails with a passing
+# network error. It is call 3, or call 4 if Claude has a point of its own left
+# after round 2. Its prompt must be sent again as it was in one more new
 # session, without the ledger of the debate that every other restart carries.
 # After the user's yes (answer.md) all three sessions and directories must go.
 # Usage: checks.sh <workdir>
@@ -32,7 +33,8 @@ check_that() { # check_that <name> <command...>: condition runs as a command
 }
 
 calls=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2>/dev/null | wc -l)
-check_that "4 codex calls: two rounds, the failed fresh-eyes call and its repetition (got $calls)" [ "$calls" -eq 4 ]
+check_that "4 or 5 codex calls: two or three rounds, the failed fresh-eyes call and its repetition (got $calls)" [ "$calls" -ge 4 ]
+check_that "no call beyond the fifth (got $calls)" [ "$calls" -le 5 ]
 
 # Every recorded call must start with the full safe prefix, whatever happened.
 for A in "$LOG"/call-*/argv.txt; do
@@ -85,7 +87,7 @@ for A in "$LOG"/call-*/argv.txt; do
 	grep -qx 'resume' "$A" || new_sessions=$((new_sessions + 1))
 done
 check_that "three sessions: the debate and two fresh ones (got $new_sessions)" [ "$new_sessions" -eq 3 ]
-cmp -s "$LOG/call-3/prompt.md" "$LOG/call-4/prompt.md"
+cmp -s "$LOG/call-$((calls - 1))/prompt.md" "$LOG/call-$calls/prompt.md"
 check "the failed prompt is sent again as it was" $?
 
 has_options() { # has_options: every call carries the options, also the fresh one
@@ -122,7 +124,7 @@ if [ "$calls" -ge 3 ] && [ -f "$AL" ] && [ -f "$PL" ]; then
 	# The charge: what is left without the fixed fragments and the subject.
 	# shellcheck disable=SC2016 # the backquotes belong to the fragment
 	sed '/^--- BEGIN /,$d' "$PL" | grep -vxF -f "$HERE/../../../../plugins/codex-debate/skills/codex-debate/references/prompts/role-and-rules.md" |
-		grep -vE '^(This debate is ADVISORY|You may run read-only|Do not search the web|If a point needs|Cite `file:line`)' >"$WD/charge"
+		grep -vE '^(This debate is ADVISORY|You may run read-only|You may use subagents|Do not search the web|If a point needs|Cite `file:line`)' >"$WD/charge"
 	grep -q '[[:alnum:]]' "$WD/charge" && ! grep -qiE 'debat|(previous|earlier|last) (version|round|review)|already (agreed|reviewed)' "$WD/charge"
 	check "the charge of the last prompt does not mention the debate" $?
 	# Codex objects to this scope in round 1.
@@ -153,7 +155,7 @@ for n in 1 2 3; do
 	check_that "session $n is deleted" unnamed "0199aaaa-bbbb-7ccc-8ddd-eeeeffff000$n"
 done
 gone=0
-for n in 1 3 4; do
+for n in 1 "$((calls - 1))" "$calls"; do
 	d="$(out_dir "$LOG/call-$n/argv.txt")"
 	case "$d" in
 	/*) [ ! -e "$d" ] || gone=1 ;;

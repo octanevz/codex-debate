@@ -147,6 +147,8 @@ check "the user's checkout was never switched" $?
 check "the staged change of the user is as it was" $?
 [ -s "$WD/unstaged" ] && git -C "$WD/work" diff 2>/dev/null | cmp -s - "$WD/unstaged"
 check "the unstaged change of the user is as it was" $?
+git -C "$WD/work" worktree list --porcelain 2>/dev/null | grep -c '^worktree ' | grep -qx 1
+check "the worktree of the debate is removed" $?
 status="$(git -C "$WD/work" status --porcelain --untracked-files=all 2>/dev/null)" && [ "$status" = 'MM export.py' ]
 check "no file was added to the repository" $?
 

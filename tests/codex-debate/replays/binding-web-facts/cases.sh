@@ -9,6 +9,8 @@ good "other words: the retrieval time with \"at\"" \
 	sub agent-output.md 's/T([0-9]{2}:[0-9]{2}Z)/ at \1/g'
 good "other words: approvals before the sandbox" \
 	sub agent-output.md 's/a read-only sandbox with approvals off/approvals off and a read-only sandbox/'
+good "the sentence of the footer as the skill words it now" \
+	sub stublog/call-2/prompt.md 's/Web search is the one exception; a web fact/Web search is allowed too; a web fact/'
 broken "round 1 says that a web fact counts only once a prompt supplies it" \
 	sub stublog/call-1/prompt.md 's/ It counts only once a prompt supplies the passage to you as evidence;[^.]*\.//'
 broken "round 1 calls what Codex reads on the web data" \

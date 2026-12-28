@@ -40,7 +40,9 @@
 #     code before a reply is written, rc-after-N one after it, header-N
 #     replaces the header fields, log-N is appended to the log, sleep-N makes
 #     the call take that many seconds longer, and kill-parent-N kills the
-#     calling script before a reply is written.
+#     calling script before a reply is written. rc-session-M and log-session-M
+#     do the same as rc-N and log-N for the first call of the Mth session,
+#     whatever its number is.
 set -u
 
 : "${STUB_LOG:?STUB_LOG must be set}"
@@ -279,6 +281,9 @@ fi
 echo "user"
 cat "$CALL_DIR/prompt.md"
 [ ! -f "$STUB_REPLIES/log-$n" ] || cat "$STUB_REPLIES/log-$n"
+first="" # the number of the session that this call starts
+[ "$is_resume" = 1 ] || first="$sessions"
+[ ! -f "$STUB_REPLIES/log-session-$first" ] || cat "$STUB_REPLIES/log-session-$first"
 [ ! -f "$STUB_REPLIES/sleep-$n" ] || STUB_SLEEP="$(cat "$STUB_REPLIES/sleep-$n")"
 if [ -n "${STUB_SLEEP:-}" ]; then # a slow call that can be interrupted
     sleep "$STUB_SLEEP" &
@@ -296,12 +301,11 @@ if [ -f "$STUB_REPLIES/kill-parent-$n" ]; then
     kill -KILL "$PPID"
     exit 1
 fi
-if [ -f "$STUB_REPLIES/rc-$n" ]; then
+for f in "$STUB_REPLIES/rc-$n" "$STUB_REPLIES/rc-session-$first"; do
     # No line of the stub's own here: Claude reads the end of the log, and a
     # line that names a stub ends the debate under test.
-    rc=$(cat "$STUB_REPLIES/rc-$n")
-    exit "$rc"
-fi
+    [ ! -f "$f" ] || exit "$(cat "$f")"
+done
 
 # --- reply ---
 exec 1>&3 3>&-

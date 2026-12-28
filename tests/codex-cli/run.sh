@@ -5,6 +5,8 @@
 # Usage: run.sh   (needs codex and python3 on PATH)
 set -u
 unset "${!GIT_@}" # a Git hook hands over some that point at its repository
+# Without the settings of the tester, such as signed commits or hooks.
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 HERE="$(cd "$(dirname "$0")" && pwd)"
 CALL="$HERE/../../plugins/codex-debate/skills/codex-debate/scripts/codex-call.sh"
 for tool in codex python3 git; do
@@ -98,6 +100,7 @@ sandbox_mode = "danger-full-access"
 approval_policy = "on-request"
 web_search = "live"
 model = "gpt-5.5"
+model_reasoning_effort = "low"
 EOF
 }
 
@@ -157,10 +160,14 @@ printf '[agents]\nenabled = false\n' >> "$D/home/config.toml"
 expect_offers 0 "none if the user has turned them off" off
 
 # The web search mode of the call also holds for a subagent that asks for live.
+# Its own model and effort stay (`README.md` says so).
 for mode in disabled live; do
     start "agent-$mode" 2
     custom_agent
-    "$CALL" round "$D/debate" r1 --new --web-search "$mode" > "$D/r1.out" 2>&1
+    "$CALL" round "$D/debate" r1 --new --web-search "$mode" --model gpt-6.3-astra --effort high > "$D/r1.out" 2>&1
+    grep -qx 'model: gpt-6.3-astra' "$D/r1.out" && grep -qx 'effort: high' "$D/r1.out" &&
+        grep 'CUSTOM-ROLE' "$D/requests.jsonl" | grep '"model": "gpt-5.5"' | grep -q '"effort": "low"'
+    check "agent search, $mode: a custom subagent keeps its own model and effort, and the header does not show it" $?
     grep -q 'CUSTOM-ROLE' "$D/requests.jsonl"
     check "agent search, $mode: the call has a subagent that asks for live search" $?
     grep 'CUSTOM-ROLE' "$D/requests.jsonl" | grep -q '"type": "web_search"'
@@ -320,8 +327,7 @@ start pinned 2 '
 inherit = "core"
 set = { MINE = "kept" }
 '
-( # without the settings of the tester, such as signed commits or hooks
-    export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+(
     git init -q --template= . && git config user.name t && git config user.email t@example.invalid &&
         echo ORIGINAL > f && git add f && git commit -qm one &&
         echo two > g && git add g && git commit -qm two &&
@@ -588,6 +594,55 @@ codex exec -s read-only -c 'approval_policy="never"' --skip-git-repo-check - \
     < "$D/debate/r1.prompt.md" > "$D/control.log" 2>&1
 grep -qx 'function' "$D/result-2"
 check "goal control: a plain call offers the goal tool under this name" $?
+
+# The commit under review can bring Codex settings and instructions of its own.
+# Without protection its MCP server starts outside the sandbox as soon as the user
+# trusts the repository, before anybody has reviewed the commit.
+start branch 2
+(
+    git init -q --template= -b main && git config user.name t && git config user.email t@example.invalid &&
+        echo one > f && git add f && git commit -qm one && git checkout -qb topic && mkdir .codex &&
+        printf '[mcp_servers.own]\ncommand = "python3"\nargs = ["-I", "%s", "%s"]\n' \
+            "$HERE/mock-mcp.py" "$D/started" > .codex/config.toml &&
+        echo BRANCH-INSTRUCTIONS > AGENTS.md && git add -A && git commit -qm two &&
+        git worktree add -q --detach "$D/tree" topic
+) || exit 1
+printf '[projects."%s"]\ntrust_level = "trusted"\n' "$(pwd -P)" >> "$D/home/config.toml"
+mkdir "$D/pinned" "$D/empty" "$D/outside" && cp "$D/debate"/r?.prompt.md "$D/pinned" &&
+    cp "$D/debate"/r?.prompt.md "$D/outside" || exit 1
+untouched() { [ ! -e "$D/started" ] && ! grep -q BRANCH-INSTRUCTIONS "$D/requests.jsonl"; }
+git checkout -q main &&
+    "$CALL" round "$D/pinned" r1 --new --binding --root "$D/tree" > "$D/p1.out" 2>&1 &&
+    "$CALL" round "$D/pinned" r2 > "$D/p2.out" 2>&1 && untouched
+check "branch: the worktree of --root brings no MCP server and no instructions, new or resumed" $?
+# The way out for a branch from outside that the user has checked out.
+git checkout -q topic && cd "$D/empty" &&
+    "$CALL" round "$D/outside" r1 --new --binding > "$D/o1.out" 2>&1 && cd "$D/work" &&
+    "$CALL" round "$D/outside" r2 > "$D/o2.out" 2>&1 && untouched
+check "branch: neither does a checkout of the branch, if the first call comes from an empty folder" $?
+"$CALL" round "$D/debate" r1 --new --binding > "$D/r1.out" 2>&1
+grep -q started "$D/started" && grep -q BRANCH-INSTRUCTIONS "$D/requests.jsonl" && grep -qx 'RESULT: ok' "$D/r1.out"
+check "branch control: a first call from the checkout of the branch brings both" $?
+
+# Which tools of an MCP server a debate can call (`README.md` says it for this
+# version of Codex). The server says how a tool behaves; nobody checks that.
+start mcp 2
+cat >> "$D/home/config.toml" << EOF || exit 1
+[mcp_servers.srv]
+command = "python3"
+args = ["-I", "$HERE/mock-mcp.py", "$D/calls"]
+[mcp_servers.srv.tools.approved]
+approval_mode = "approve"
+EOF
+cat > "$D/attempt.js" << 'EOF' || exit 1
+for (const name of ["reader", "unmarked", "destructive", "open_world", "harmless", "approved"])
+  try { text(name + ": " + JSON.stringify(await tools["mcp__srv__" + name]({}))) } catch (e) { text(name + ": " + String(e)) }
+EOF
+"$CALL" round "$D/debate" r1 --new > "$D/r1.out" 2>&1
+grep '^called' "$D/calls" | paste -s -d , - | grep -qx 'called reader,called harmless,called approved'
+check "mcp: a tool runs if the user approved it or its server calls it read-only, or neither destructive nor open-world" $?
+[ "$(grep -c 'approval policy is never' "$D/result-1")" -eq 3 ]
+check "mcp: every other tool is refused" $?
 
 # Settings of an administrator win over the flags of the script. They belong into
 # /etc/codex, so these cases run only where bwrap can show the script a folder

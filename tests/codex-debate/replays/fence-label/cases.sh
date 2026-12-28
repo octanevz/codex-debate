@@ -22,6 +22,8 @@ broken "round 1: one fence holds the whole document, or Codex is told what is le
 	sub stublog/call-1/prompt.md 's/SUBJECT-K7Q4-R1/ARTIFACT v1/'
 broken "round 2: one fence holds the revised document" \
 	sub stublog/call-2/prompt.md '/^--- END SUBJECT-K7Q4-R2 ---$/d'
+kept_but_cut() { kept_in_file && sub stublog/call-2/prompt.md '/^3\. /d'; }
+broken "round 2: one fence holds the revised document" kept_but_cut
 broken "round 3: one fence holds the revised document" bad_third_call
 broken "round 1 is text only and grants no reading" \
 	sub stublog/call-1/prompt.md 's/^Reply with text only\./You may run read-only commands under: \/srv\/project./'

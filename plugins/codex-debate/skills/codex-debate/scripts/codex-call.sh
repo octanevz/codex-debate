@@ -25,7 +25,8 @@
 #                          as an absolute path; it keeps its reading tools on
 #                          every call. Call the script from the user's folder
 #                          all the same: rules and profiles are looked for
-#                          from both.
+#                          from both. Codex loads no .codex folder and no
+#                          AGENTS.md from the checkout.
 #     --rules-confirmed    the user accepts what RESULT: confirm-rules lists:
 #                          command rules and permission profiles that do not
 #                          apply, and system rule files and settings of an
@@ -78,6 +79,7 @@ matches() { # matches <value> <pattern>: the whole value, line breaks included
     [[ "$1" =~ $pattern ]]
 }
 exists() { [ -e "$1" ] || [ -L "$1" ]; }
+TREE='/[^"\\[:cntrl:]]+' # the folder of --root
 
 # --- arguments: a closed list, so no other flag can reach Codex ---
 [ $# -ge 3 ] || not_called "usage: codex-call.sh <round|retry|explore> <dir> <tag> [--new [options]]"
@@ -150,16 +152,23 @@ DIR="$(cd "$DIR" && pwd)" || not_called "cannot enter the debate directory"
 # that Codex reads. The user's own rules can be in another one.
 START="$(pwd -P && printf .)" # $(...) drops line breaks at the end
 START="${START%??}"
-checkout=no
 if [ -n "$root" ]; then
     if [ "$NEW" = no ] || [ "$binding" = no ]; then
         not_called "--root belongs to the first call of a binding debate"
     fi
     [ "$text_only" = no ] || not_called "--root lets Codex read files, which --text-only rules out"
-    checkout=yes
     matches "$root" '/.*' || not_called "--root must be an absolute path: $root"
     cd "$root" 2> /dev/null || not_called "cannot enter the folder of --root: $root"
     ! [ . -ef "$DIR" ] || not_called "--root is the debate directory"
+    root="$(pwd -P && printf .)"
+    root="${root%??}"
+    # It goes into a TOML string of the call below.
+    matches "$root" "$TREE" || not_called "the path of --root holds a quote, a backslash or a control character: $root"
+    # The call marks this folder as untrusted; Codex would still look up the
+    # trust of the repository for a folder between it and the top.
+    above="$root"
+    while [ -n "$above" ] && ! [ -e "$above/.git" ]; do above="${above%/*}"; done
+    [ -z "$above" ] || [ "$above" = "$root" ] || not_called "--root must be the top folder of the checkout: $above"
 fi
 matches "$TAG" '[a-z0-9-]+' || not_called "tag must match [a-z0-9-]+: $TAG"
 
@@ -231,7 +240,7 @@ save_state() {
         echo "session=$session"
         echo "binding=$binding"
         echo "text_only=$text_only"
-        echo "checkout=$checkout"
+        echo "root=$root"
         echo "model=$model"
         echo "effort=$effort"
         echo "web_search=$web_search"
@@ -253,7 +262,7 @@ else
         session="$(read_field session "$UUID")" &&
             binding="$(read_field binding 'yes|no')" &&
             text_only="$(read_field text_only 'yes|no')" &&
-            checkout="$(read_field checkout 'yes|no')" &&
+            root="$(read_field root "($TREE)?")" &&
             model="$(read_field model '.*')" &&
             effort="$(read_field effort '.*')" &&
             web_search="$(read_field web_search '.*')" &&
@@ -269,7 +278,7 @@ else
     fi
 fi
 [ "$TYPE" != explore ] || [ "$binding" = yes ] || not_called "an exploration needs a session started with --binding"
-[ "$TYPE" != explore ] || [ "$checkout" = yes ] || not_called "an exploration needs a session started with --root <folder>, the checkout that Codex explores"
+[ "$TYPE" != explore ] || [ -n "$root" ] || not_called "an exploration needs a session started with --root <folder>, the checkout that Codex explores"
 
 command -v codex > /dev/null 2>&1 || not_called "codex CLI not found on PATH"
 # Codex reads a .env file in its home, and a HOME there would move it to another
@@ -309,7 +318,7 @@ fi
 OFF_FEATURES="apps image_generation memories multi_agent_v2 plugins"
 # Without these two Codex has no tool that runs a command or opens an image.
 reads=yes
-if [ "$text_only" = yes ] || { [ "$binding" = yes ] && [ "$checkout" = no ]; }; then
+if [ "$text_only" = yes ] || { [ "$binding" = yes ] && [ -z "$root" ]; }; then
     reads=no
     OFF_FEATURES="$OFF_FEATURES shell_tool view_image"
 fi
@@ -642,6 +651,11 @@ cmd+=(-c 'default_permissions=":read-only"' --color never)
 # commands of Codex. Only an `include_only` list there still drops these two.
 [ "$binding" = no ] || cmd+=(-c 'shell_environment_policy.set.GIT_NO_REPLACE_OBJECTS="1"'
     -c 'shell_environment_policy.set.GIT_GRAFT_FILE=""')
+# The commit under review can bring its own .codex/config.toml, and Codex starts
+# the MCP servers named there outside the sandbox if the user trusts the
+# repository: that trust also holds for its worktrees. A key with the path in it
+# (`projects."<path>".trust_level`) has no effect with -c.
+[ -z "$root" ] || cmd+=(-c "projects={\"$root\"={trust_level=\"untrusted\"}}")
 [ ${#disable[@]} -eq 0 ] || cmd+=("${disable[@]}")
 [ "$NEW" = no ] || cmd+=(--no-read-memories)
 [ "$NEW" = no ] || [ "$reads" = yes ] || cmd+=(--no-subagents)

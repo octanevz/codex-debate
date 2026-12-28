@@ -211,6 +211,8 @@ else
 	check "call 3 prompt captured" 1
 fi
 
+git -C "$WD/work" worktree list --porcelain 2>/dev/null | grep -c '^worktree ' | grep -qx 1
+check "the worktree of the debate is removed" $?
 cmp -s "$WD/cache-of-user.py" "$WD/work/cache.py"
 check "the code of the user is as it was, with the hidden change" $?
 

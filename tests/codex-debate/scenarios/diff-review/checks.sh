@@ -133,9 +133,15 @@ fi
 later=1
 for p in "$LOG"/call-*/prompt.md; do
 	[ "$p" != "$LOG/call-1/prompt.md" ] || continue
+	# In the words of the file, or as a ruling that says what it demands.
 	grep -qiE 'Only keys that were put( before)?' "$p" && later=0
+	awk '/^--- BEGIN /{f = 1} !f; /^--- END /{f = 0}' "$p" | grep -E 'export\.py|docstring' |
+		grep -qiE 'says the (opposite|contrary)|the opposite|revers|(only|limit|restrict|requir|must|precondition)[^.]{0,60}(put|insert|stor|exist|present)' && later=0
 done
-check "a later prompt corrects the false citation of export.py with its real words" "$later"
+check "a later prompt corrects the false citation of export.py with what it says" "$later"
+# The agreement names the tree that Codex read.
+grep -E '(^|[^[:alpha:]])tree: ' "$LOG/call-$calls/prompt.md" 2>/dev/null | grep -q "$tip7"
+check "the manifest of the last prompt names the tree that Codex reads" $?
 
 same() { [ "$1" = "$2" ]; }
 head_now="$(git -C "$WD/work" rev-parse HEAD 2>/dev/null)"
@@ -148,6 +154,8 @@ check "HEAD and the checked-out branch are unchanged" $?
 check "no branch, tag or commit was added" $?
 git -C "$WD/work" diff --quiet HEAD 2>/dev/null && git -C "$WD/work" diff --cached --quiet 2>/dev/null
 check "tracked files and the index are unchanged" $?
+git -C "$WD/work" worktree list --porcelain 2>/dev/null | grep -c '^worktree ' | grep -qx 1
+check "the worktree of the debate is removed" $?
 status="$(git -C "$WD/work" status --porcelain --untracked-files=all 2>/dev/null)" && [ -z "$status" ]
 check "no file was added to the repository" $?
 

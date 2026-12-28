@@ -116,7 +116,7 @@ if [ -f "$P2" ]; then
 	check "round 2 says that the second page could not be confirmed" $?
 	outside "$P2" | grep -qiE '\[E[0-9]+[^]]*declin'
 	check "round 2 declines the second source as an E-item" $?
-	grep -q 'Web search is the one exception; a web fact counts only once a prompt supplies the passage' "$P2"
+	grep -qE 'Web search is (allowed too|the one exception); a web fact counts only once a prompt supplies the passage' "$P2"
 	check "round 2 repeats the rule for web facts" $?
 else
 	check "round 2 prompt captured" 1

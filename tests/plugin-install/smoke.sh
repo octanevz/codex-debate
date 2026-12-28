@@ -70,7 +70,7 @@ if [ -n "$PLUGROOT" ] && [ -d "$PLUGROOT" ]; then
             echo "       missing or empty: $f"
         }
     done
-    check "all four reference files and all eight prompt fragments shipped" "$needed"
+    check "all reference files and prompt fragments shipped" "$needed"
     stray="$(cd "$PLUGROOT" && find . -path ./.in_use -prune -o \( -name tests -o -name CLAUDE.md -o -name AGENTS.md -o -name CONTRIBUTING.md -o -name '.review*' -o -name '.markdownlint*' \) -print)" && [ -z "$stray" ]
     check "no contributor file shipped${stray:+: $stray}" $?
     # Exact shipment fidelity: the installed files must equal those of the source
