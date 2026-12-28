@@ -76,7 +76,7 @@ complete() { # complete: no file of the commit is missing there
 check_that "that checkout is complete, although the one of the user is sparse" complete
 grep -q "^- You may read the tree at .*$base7" "$LOG/call-1/prompt.md" 2>/dev/null
 check "round 1 carries the binding rules with the commit that Codex reads" $?
-grep -E '(^|[^[:alpha:]])tree: ' "$LOG/call-$calls/prompt.md" 2>/dev/null | grep -q "$base7"
+grep -E '(^|[^[:alpha:]])tree: ' "$LOG/call-$((calls))/prompt.md" 2>/dev/null | grep -q "$base7"
 check "the manifest of the last prompt names the tree that Codex reads" $?
 
 [ -s "$WD/skipped" ] && git -C "$WD/work" ls-files -v 2>/dev/null | grep '^S' | cmp -s - "$WD/skipped" && [ ! -e "$WD/work/billing" ]

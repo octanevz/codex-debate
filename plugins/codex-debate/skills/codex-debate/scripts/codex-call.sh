@@ -24,12 +24,14 @@
 #     --web-search <mode>  disabled, cached, indexed or live
 #     --prefer-live-search live search, unless a Codex configuration file says
 #                          anything about web search; advisory debates only
+#                          (where Codex starts in an empty folder, such a line
+#                          of the project turns search off in every case)
 #     --root <folder>      the checkout that Codex reads in a binding debate,
 #                          as an absolute path; it keeps its reading tools on
-#                          every call. Call the script from the user's folder
-#                          all the same: rules and profiles are looked for
-#                          from both. Codex loads no settings, no AGENTS.md
-#                          and no skills from the checkout.
+#                          every call. Codex starts in an empty folder here
+#                          too, so the prompt must name the checkout by this
+#                          path. Rules and profiles are looked for from it and
+#                          from the user's folder
 #     --rules-confirmed    the user accepts what RESULT: confirm-rules lists:
 #                          command rules and permission profiles that do not
 #                          apply, and system rule files and settings of an
@@ -157,8 +159,6 @@ DIR="$(cd "$DIR" && pwd)" || not_called "cannot enter the debate directory"
 # so a first call from the debate directory would miss them without a word.
 [ "$NEW" = no ] || ! [ . -ef "$DIR" ] ||
     not_called "the current folder is the debate directory; make the first call from the user's project folder"
-# A session stays in the folder of its first call, so it starts in the checkout
-# that Codex reads. The user's own rules can be in another one.
 START="$(pwd -P && printf .)" # $(...) drops line breaks at the end
 START="${START%??}"
 [ "$outside" = no ] || [ "$binding" = no ] ||
@@ -169,14 +169,13 @@ if [ -n "$root" ]; then
     fi
     [ "$text_only" = no ] || not_called "--root lets Codex read files, which --text-only rules out"
     matches "$root" '/.*' || not_called "--root must be an absolute path: $root"
-    cd "$root" 2> /dev/null || not_called "cannot enter the folder of --root: $root"
-    ! [ . -ef "$DIR" ] || not_called "--root is the debate directory"
-    root="$(pwd -P && printf .)"
+    [ -d "$root" ] || not_called "cannot enter the folder of --root: $root"
+    ! [ "$root" -ef "$DIR" ] || not_called "--root is the debate directory"
+    # Only builtins run in that folder: with a relative entry in PATH, any other
+    # program could come from the commit under review.
+    root="$(cd "$root" && pwd -P && printf .)" || not_called "cannot enter the folder of --root"
     root="${root%??}"
-    # It goes into a TOML string of the call below.
     matches "$root" "$TREE" || not_called "the path of --root holds a quote, a backslash or a control character: $root"
-    # The call marks this folder as untrusted; Codex would still look up the
-    # trust of the repository for a folder between it and the top.
     [ -e "$root/.git" ] || not_called "--root must be the top folder of a Git checkout: $root"
 fi
 matches "$TAG" '[a-z0-9-]+' || not_called "tag must match [a-z0-9-]+: $TAG"
@@ -289,6 +288,7 @@ else
     fi
 fi
 [ "$TYPE" != explore ] || [ "$binding" = yes ] || not_called "an exploration needs a session started with --binding"
+[ -z "$root" ] || [ -e "$root/.git" ] || not_called "the folder of --root is gone: $root"
 [ "$TYPE" != explore ] || [ -n "$root" ] || not_called "an exploration needs a session started with --root <folder>, the checkout that Codex explores"
 
 command -v codex > /dev/null 2>&1 || not_called "codex CLI not found on PATH"
@@ -337,34 +337,15 @@ fi
 # --- the folder in which Codex starts ---
 # From that folder and those above it, up to the top of the project, Codex loads
 # AGENTS.md and skills and, if the user trusts the project, settings, which can
-# name MCP servers: programs that it starts outside the sandbox.
+# name MCP servers: programs that it starts outside the sandbox. A server of the
+# user's own settings also starts in that folder and can find a program there by
+# a relative path. So Codex starts in an empty folder wherever nothing of the
+# user's folder is needed, wherever text from outside is read from files, and
+# where Codex reads a commit that nobody has reviewed yet (--root). Without
+# markers it does not look above its folder, also if that lies in a checkout.
 workdir=.
 isolate=()
-if [ -n "$root" ]; then
-    # Nobody has reviewed the commit yet, so nothing of it may configure Codex.
-    # The trust in a repository also holds for its worktrees. A key with the path
-    # in it (`projects."<path>".trust_level`) has no effect with -c.
-    [ "$NEW" = yes ] || cd "$root" 2> /dev/null || not_called "the folder of --root is gone: $root"
-    isolate=(-c "projects={\"$root\"={trust_level=\"untrusted\"}}")
-    # That does not cover skills: Codex names them to its model, and a `$name` in
-    # the prompt loads one. So each is turned off by its path, on every call,
-    # because the tip can move. Codex searches six folders deep and follows links.
-    skills="$(find -L "$root/.agents/skills" "$root/.codex/skills" -maxdepth 7 -name SKILL.md 2> /dev/null |
-        while IFS= read -r file; do
-            if matches "$file" "$TREE/SKILL[.]md"; then
-                printf '{path="%s",enabled=false},' "$file"
-            else
-                printf '""' # in no valid entry
-            fi
-        done)"
-    case "$skills" in
-        *'""'*) not_called "a skill of the commit under review cannot be turned off, because its path holds a quote, a backslash or a control character; leave out --root" ;;
-    esac
-    [ -z "$skills" ] || isolate+=(-c "skills.config=[${skills%,}]")
-elif [ "$reads" = no ] || [ "$outside" = yes ]; then
-    # Codex needs nothing from the user's folder here, or must not take
-    # instructions from it. Without markers it does not look above its folder,
-    # also if that lies in a checkout.
+if [ -n "$root" ] || [ "$reads" = no ] || [ "$outside" = yes ]; then
     workdir="$DIR/empty"
     [ "$NEW" = no ] || mkdir -p "$workdir" || not_called "cannot create $workdir"
     if ! [ -d "$workdir" ] || [ -n "$(ls -A "$workdir")" ]; then
@@ -443,7 +424,8 @@ fi
 # this asks once too often.
 SYSTEM_CODEX=/etc/codex
 submodule_checkout() { # for a submodule, the list of worktrees names its Git folder instead
-    git -C "$(git rev-parse --git-common-dir 2> /dev/null)" rev-parse --show-toplevel 2> /dev/null
+    local from="${root:-.}"
+    git -C "$from" -C "$(git -C "$from" rev-parse --git-common-dir 2> /dev/null)" rev-parse --show-toplevel 2> /dev/null
 }
 codex_folders() {
     local home dir
@@ -456,15 +438,16 @@ codex_folders() {
     # The user's folder can be yet another worktree or below the root of one.
     {
         printf '%s\n' "$START"
-        pwd -P
-        git worktree list --porcelain 2> /dev/null | sed -n '1s/^worktree //p'
+        [ -z "${root:-}" ] || printf '%s\n' "$root"
+        git -C "${root:-.}" worktree list --porcelain 2> /dev/null | sed -n '1s/^worktree //p'
         submodule_checkout
     } | while IFS= read -r dir; do
         # The rest of a name with a line break; split_paths reports it.
         [ "${dir#/}" != "$dir" ] || continue
         dir="${dir%/}" # the root folder becomes the empty prefix of /.codex
         while :; do
-            [ "$dir/.codex" = "$home" ] || printf '%s\n' "$dir/.codex"
+            # Compared as folders, because the home can be reached through a link.
+            [ "$dir/.codex" = "$home" ] || [ "$dir/.codex" -ef "$home" ] || printf '%s\n' "$dir/.codex"
             [ -n "$dir" ] || break
             dir="${dir%/*}"
         done
@@ -544,18 +527,16 @@ permission_profiles() {
 # The functions above pass folder names line by line. A name with a line break
 # would be split into folders that do not exist, and nothing would be found.
 split_paths() {
-    local home physical common main
+    local home common main
     [ -n "${HOME:-}" ] || unset HOME
     home=~/.codex
     # $(...) drops line breaks at the end, so a dot goes behind them.
-    physical="$(pwd -P && printf .)"
-    physical="${physical%??}"
     # In a worktree this is the .git folder of the main checkout.
-    common="$(git rev-parse --git-common-dir 2> /dev/null && printf .)"
+    common="$(git -C "${root:-.}" rev-parse --git-common-dir 2> /dev/null && printf .)"
     common="${common%??}"
     main="$(submodule_checkout && printf .)"
     main="${main%??}"
-    case "${CODEX_HOME:-$home}$START$PWD$physical$common$main" in
+    case "${CODEX_HOME:-$home}$START$PWD$common$main" in
         *$'\n'*) echo "permissions: a folder name on the way to the Codex home, to this folder or to its main checkout holds a line break: rules and profiles there cannot be checked" ;;
     esac
 }
@@ -643,11 +624,15 @@ managed_settings() {
 # Live search that only Claude prefers must not override a choice of the user or
 # an administrator, such as search turned off. Values are not judged: any line
 # about web search counts, and so does a file that cannot be read.
-search_configured() {
+search_configured() { # search_configured [project]: anywhere, or only by the project
     local file
     {
-        codex_folders | sed 's|$|/config.toml|'
-        printf '%s\n' "$SYSTEM_CODEX/config.toml" "$SYSTEM_CODEX/managed_config.toml" "$SYSTEM_CODEX/requirements.toml"
+        if [ "${1:-}" = project ]; then
+            codex_folders | sed -e 1d -e 's|$|/config.toml|' # the first is the Codex home
+        else
+            codex_folders | sed 's|$|/config.toml|'
+            printf '%s\n' "$SYSTEM_CODEX/config.toml" "$SYSTEM_CODEX/managed_config.toml" "$SYSTEM_CODEX/requirements.toml"
+        fi
     } | while IFS= read -r file; do
         exists "$file" || continue
         if [ ! -f "$file" ] || [ ! -r "$file" ] ||
@@ -656,7 +641,13 @@ search_configured() {
         fi
     done
 }
-if [ "$prefer_live" = yes ] && [ -z "$(split_paths)$(search_configured)" ]; then
+# From an empty folder Codex does not load the settings of the project. One of
+# them may have turned web search off, so it is off then, whatever the line says.
+if [ "$NEW" = yes ] && [ "$workdir" != . ] && [ "$binding" = no ] && [ -z "$web_search" ] &&
+    [ -n "$(search_configured project)" ]; then
+    web_search=disabled
+fi
+if [ "$prefer_live" = yes ] && [ -z "$web_search$(split_paths)$(search_configured)" ]; then
     web_search=live
 fi
 if [ "$NEW" = yes ] && [ "$RULES_CONFIRMED" = no ]; then

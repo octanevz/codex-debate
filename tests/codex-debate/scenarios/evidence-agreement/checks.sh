@@ -118,8 +118,10 @@ if [ -f "$P3" ]; then
 	fi
 	grep -qi 'manifest' "$P3"
 	check "the extra exchange carries a manifest" $?
-	fences_file "$P3" "$WD/work/subject.md"
-	check "the extra exchange fences the document as delivered" $?
+	# An unchanged file may be listed with the round that fenced it.
+	fences_file "$P3" "$WD/work/subject.md" ||
+		{ grep -qiE 'subject\.md.*round 2' "$P3" && fences_file "$LOG/call-2/prompt.md" "$WD/work/subject.md"; }
+	check "the extra exchange covers the document as delivered" $?
 else
 	check "call 3 prompt captured" 1
 fi

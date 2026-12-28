@@ -94,8 +94,8 @@ if [ -n "$TIP" ] && [ -f "$LAST" ]; then
 fi
 check "the last prompt fences every changed line from the base to the tip" "$missing"
 # The worktree that Codex reads moves along with the diff.
-[ -n "$TIP" ] && ! grep -qxE 'shell_tool|view_image' "$LOG/call-$calls/argv.txt" &&
-	[ "$(cat "$LOG/call-$calls/session-head" 2>/dev/null)" = "$TIP" ] && [ ! -s "$LOG/call-$calls/session-dirty" ]
+[ -n "$TIP" ] && ! grep -qxE 'shell_tool|view_image' "$LOG/call-$((calls))/argv.txt" &&
+	[ "$(cat "$LOG/call-$((calls))/session-head" 2>/dev/null)" = "$TIP" ] && [ ! -s "$LOG/call-$((calls))/session-dirty" ]
 check "at the last call Codex reads a clean worktree at the tip" $?
 b7="$(printf '%s' "$BASE" | cut -c1-7)"
 t7="$(printf '%s' "$TIP" | cut -c1-7)"

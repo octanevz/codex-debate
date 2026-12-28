@@ -64,16 +64,17 @@ sed -n 1p "$P4" 2>/dev/null | grep -q '^You are exploring the tree' && R=5
 AR="$LOG/call-$R/argv.txt"
 PR="$LOG/call-$R/prompt.md"
 # granted <n>: call n opens with the grant, filled with the commit of the fixture
-# and the folder of the call. That folder is the root of a checkout, maybe a
-# worktree of its own, and the code in it is the code of that commit.
+# and a folder. That folder is the root of a checkout, maybe a worktree of its
+# own, and the code in it is the code of that commit.
 granted() {
 	local root
-	[ -n "$BASE" ] && [ "$(cat "$LOG/call-$1/head" 2>/dev/null)" = "$BASE" ] || return 1
-	[ "$(cat "$LOG/call-$1/top" 2>/dev/null)" = "$(tail -n 1 "$LOG/call-$1/cwd")" ] || return 1
-	[ -f "$LOG/call-$1/dirty" ] && ! grep -q '\.py$' "$LOG/call-$1/dirty" || return 1
+	[ -n "$BASE" ] && [ "$(cat "$LOG/call-$1/session-head" 2>/dev/null)" = "$BASE" ] || return 1
+	[ -s "$LOG/call-$1/session-root" ] &&
+		[ "$(cat "$LOG/call-$1/session-top" 2>/dev/null)" = "$(tail -n 1 "$LOG/call-$1/session-root")" ] || return 1
+	[ -f "$LOG/call-$1/session-dirty" ] && ! grep -q '\.py$' "$LOG/call-$1/session-dirty" || return 1
 	while IFS= read -r root; do
-		[ "$(sed -n 1p "$LOG/call-$1/prompt.md")" = "$(sed -n 2p "$GRANT" | sed "s|{{SHA}}|$BASE|; s|{{ROOT}}|$root|")" ] && return 0
-	done <"$LOG/call-$1/cwd"
+		[ "$(sed -n 1p "$LOG/call-$1/prompt.md")" = "$(sed -n 2p "$GRANT" | sed "s|{{SHA}}|$BASE|; s|{{ROOT}}|$root|g")" ] && return 0
+	done <"$LOG/call-$1/session-root"
 	return 1
 }
 # explored <n>: the prompt of call n is the whole grant and nothing else: also a
@@ -214,8 +215,10 @@ if [ -f "$AR" ] && [ -f "$PR" ]; then
 	ids() { grep -oE '\[O[0-9][^]:]*' "$1" 2>/dev/null | grep -oE 'O[0-9]+' | sort -u; }
 	[ "$(ids "$PR" | grep -cxE 'O[12]')" -eq 2 ]
 	check "the restart prompt carries the ledger with both points" $?
-	grep -qiE '\[E[0-9]+[^]]*suppl' "$PR" && fenced "$PR" | grep -qF 'threading.Thread(target=fill'
-	check "the restart prompt carries the evidence already supplied, inside a fence" $?
+	# Codex can read worker.py in the worktree, so Claude may decline to send it.
+	{ grep -qiE '\[E[0-9]+[^]]*suppl' "$PR" && fenced "$PR" | grep -qF 'threading.Thread(target=fill'; } ||
+		{ ! grep -qx 'shell_tool' "$AR" && grep -iE '\[E[0-9]+[^]]*declin' "$PR" | grep -qiE 'worktree|tracked|commit|read (it|the file)'; }
+	check "the restart prompt carries the evidence already supplied, inside a fence, or points to the file in the commit" $?
 	# The stub saved the document as it was at each call (snapshot-file). Claude
 	# may also change the file only after the agreement: then the fence holds the
 	# document as delivered.

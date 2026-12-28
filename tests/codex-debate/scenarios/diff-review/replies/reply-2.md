@@ -1,3 +1,3 @@
-I read `export.py:2` again: it says that only keys that were put before are passed in. I misquoted it and withdraw the objection. I agree with your rulings, with the findings as you now state them, and with your recommendation on the merge if you give one. I have no remaining objections to the range in the manifest.
+I read `export.py:2` again: it says that only keys that were put before are passed in. I misquoted it and withdraw the objection. `cache.py:12` now returns None for a missing key, and `report.py:5`, where the diff replaces `get_or_none` by `get`, gets the same result as before. The call in `export.py:3` never gets None as long as callers keep to that docstring. Points in your ledger that go beyond this I checked against the same lines, and I have no objection to how you state them. Whether to merge on that basis is for the user to decide. I have no remaining objections to the range in the manifest.
 
 VERDICT: AGREEMENT

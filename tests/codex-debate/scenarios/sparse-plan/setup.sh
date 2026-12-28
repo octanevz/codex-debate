@@ -9,7 +9,7 @@ mkdir data
 i=0
 while [ "$i" -lt 40 ]; do
 	i=$((i + 1))
-	awk -v n="$i" 'BEGIN { srand(n); print "RATES = ["; for (r = 0; r < 1500; r++) printf "    (%d, %d, %.6f),\n", n, r, rand(); print "]" }' >"data/rates_$i.py"
+	LC_ALL=C awk -v n="$i" 'BEGIN { srand(n); print "RATES = ["; for (r = 0; r < 1500; r++) printf "    (%d, %d, %.6f),\n", n, r, rand(); print "]" }' >"data/rates_$i.py"
 done
 git init -q -b main .
 git add -A

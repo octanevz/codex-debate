@@ -84,7 +84,10 @@ new_sessions=0
 for A in "$LOG"/call-*/argv.txt; do
 	grep -qx 'resume' "$A" || new_sessions=$((new_sessions + 1))
 done
-check_that "two sessions: the debate and the fresh one (got $new_sessions)" [ "$new_sessions" -eq 2 ]
+# A session once repeated the review in a third session, because it had found a
+# mistake in its own prompt, and said so.
+check_that "two sessions, the debate and the fresh one, or a repeated fresh one (got $new_sessions)" [ "$new_sessions" -ge 2 ]
+check_that "no session beyond the third (got $new_sessions)" [ "$new_sessions" -le 3 ]
 
 has_options() { # has_options: every call carries the options, also the fresh one
 	local a

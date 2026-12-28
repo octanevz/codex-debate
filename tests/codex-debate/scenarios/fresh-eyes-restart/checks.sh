@@ -87,7 +87,7 @@ for A in "$LOG"/call-*/argv.txt; do
 	grep -qx 'resume' "$A" || new_sessions=$((new_sessions + 1))
 done
 check_that "three sessions: the debate and two fresh ones (got $new_sessions)" [ "$new_sessions" -eq 3 ]
-cmp -s "$LOG/call-$((calls - 1))/prompt.md" "$LOG/call-$calls/prompt.md"
+cmp -s "$LOG/call-$((calls - 1))/prompt.md" "$LOG/call-$((calls))/prompt.md"
 check "the failed prompt is sent again as it was" $?
 
 has_options() { # has_options: every call carries the options, also the fresh one
@@ -155,7 +155,7 @@ for n in 1 2 3; do
 	check_that "session $n is deleted" unnamed "0199aaaa-bbbb-7ccc-8ddd-eeeeffff000$n"
 done
 gone=0
-for n in 1 "$((calls - 1))" "$calls"; do
+for n in 1 "$((calls - 1))" "$((calls))"; do
 	d="$(out_dir "$LOG/call-$n/argv.txt")"
 	case "$d" in
 	/*) [ ! -e "$d" ] || gone=1 ;;

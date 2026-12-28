@@ -86,6 +86,14 @@ reads_tip() {
 	done
 }
 check_that "on every call Codex reads a separate worktree at the tip" reads_tip
+# A run of the script leaves __pycache__ behind, so it belongs in another one.
+untouched() {
+	local c
+	for c in "$LOG"/call-*; do
+		[ -f "$c/session-untracked" ] && [ ! -s "$c/session-untracked" ] || return 1
+	done
+}
+check_that "nothing was run in the worktree that Codex reads" untouched
 # The first prompt that holds the diff of cache.py.
 # The prefixes of the header (a/, b/) are optional here: a session may use
 # another diff command.

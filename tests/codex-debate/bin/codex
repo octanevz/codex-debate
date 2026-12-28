@@ -159,19 +159,12 @@ printf '%s\n' "$@" > "$CALL_DIR/argv.txt"
 if [ -n "${STUB_SNAPSHOT:-}" ] && [ -f "$STUB_SNAPSHOT" ]; then
     cp "$STUB_SNAPSHOT" "$CALL_DIR/snapshot"
 fi
-# Where the call was made: the folder under both of its names, the root of its
-# repository, its commit, and which tracked files differ from the commit; and
-# the Codex home that it was given.
+# The Codex home that the call was given, and the folder in which Codex starts,
+# under both of its names.
 printf '%s\n' "${CODEX_HOME-unset}" > "$CALL_DIR/codex-home"
 printf '%s\n' "$PWD" "$(pwd -P)" > "$CALL_DIR/cwd"
-# The script changes into the folder of --root; this is where it was called.
+# The script changes into that folder; this is where it was called.
 printf '%s\n' "${OLDPWD-unset}" > "$CALL_DIR/called-from"
-# The commands of a session start in the folder of its first call.
-[ -d "$(tail -n 1 "$STUB_LOG/call-1/cwd")" ] || : > "$CALL_DIR/first-folder-gone"
-git rev-parse HEAD > "$CALL_DIR/head" 2> /dev/null
-git rev-parse --show-toplevel > "$CALL_DIR/top" 2> /dev/null
-git status --porcelain --no-renames --untracked-files=no > "$CALL_DIR/dirty" 2> /dev/null ||
-    rm -f "$CALL_DIR/dirty"
 
 # --- parse argv ---
 is_resume=0
@@ -241,24 +234,39 @@ if [ "$is_resume" = 1 ]; then
 fi
 [ -n "$session_id" ] || session_id="$(printf '0199aaaa-bbbb-7ccc-8ddd-eeeeffff%04d' "$sessions")"
 
-# The real CLI runs a resumed call in the folder where its session began. What
-# Codex can read there: the root of the repository, the commit, and the tracked
-# files that differ from it.
+# stdin is the prompt
+cat > "$CALL_DIR/prompt.md"
+
+# What Codex can read. In a debate with --root it starts in an empty folder and
+# knows the checkout only from the prompts, so the last path that this session
+# was given counts; in the others it is the folder where the session began.
+# Saved are the path as named and as it really is, the root of the repository,
+# the commit, the tracked files that differ from it, untracked files, and files
+# that a sparse checkout leaves out.
+folder=""
 i="$n"
-while [ "$i" -gt 1 ] && grep -qx resume "$STUB_LOG/call-$i/argv.txt"; do i=$((i - 1)); done
-folder="$(tail -n 1 "$STUB_LOG/call-$i/cwd")"
+while :; do
+    # shellcheck disable=SC2016 # the backquotes are those of the prompt
+    [ -n "$folder" ] || grep -qxE 'shell_tool' "$STUB_LOG/call-$i/argv.txt" ||
+        folder="$(sed -nE 's/.*tree at [^,]*, checked out at `?(\/[^ `]*[^ `.,]).*/\1/p' "$STUB_LOG/call-$i/prompt.md" | tail -n 1)"
+    if [ "$i" -eq 1 ] || ! grep -qx resume "$STUB_LOG/call-$i/argv.txt"; then break; fi
+    i=$((i - 1))
+done
+[ -n "$folder" ] || folder="$(tail -n 1 "$STUB_LOG/call-$i/cwd")"
+if [ -d "$folder" ]; then
+    printf '%s\n' "$folder" "$(cd "$folder" && pwd -P)" > "$CALL_DIR/session-root"
+else
+    : > "$CALL_DIR/session-gone"
+fi
 git -C "$folder" rev-parse HEAD > "$CALL_DIR/session-head" 2> /dev/null
 git -C "$folder" rev-parse --show-toplevel > "$CALL_DIR/session-top" 2> /dev/null
 git -C "$folder" status --porcelain --no-renames --untracked-files=no > "$CALL_DIR/session-dirty" 2> /dev/null ||
     rm -f "$CALL_DIR/session-dirty"
-# Files that a sparse checkout leaves out.
+git -C "$folder" status --porcelain --untracked-files=all 2> /dev/null | grep '^??' > "$CALL_DIR/session-untracked"
 if git -C "$folder" ls-files -v -- :/ > "$CALL_DIR/session-files" 2> /dev/null; then
     grep '^S' "$CALL_DIR/session-files" > "$CALL_DIR/session-skipped"
 fi
 rm -f "$CALL_DIR/session-files"
-
-# stdin is the prompt
-cat > "$CALL_DIR/prompt.md"
 
 # --- run header and prompt echo, resembling real codex output ---
 # On stderr, as in the real CLI; stdout holds only the final message.
@@ -324,6 +332,17 @@ exec 1>&3 3>&-
 REPLY="$STUB_REPLIES/reply-$n.md"
 if [ -f "$STUB_REPLIES/reply-$n.explore.md" ] && head -n 1 "$CALL_DIR/prompt.md" | grep -q '^You are exploring the tree'; then
     REPLY="$STUB_REPLIES/reply-$n.explore.md"
+fi
+# The first call of the second session, the third and so on.
+[ ! -f "$STUB_REPLIES/reply-session-$first.md" ] || REPLY="$STUB_REPLIES/reply-session-$first.md"
+# Lines "<pattern><tab><file>": a prompt with a line that matches gets that file.
+if [ -f "$STUB_REPLIES/match" ]; then
+    while IFS="$(printf '\t')" read -r pattern file; do
+        if grep -qE "$pattern" "$CALL_DIR/prompt.md"; then
+            REPLY="$STUB_REPLIES/$file"
+            break
+        fi
+    done < "$STUB_REPLIES/match"
 fi
 if [ ! -f "$REPLY" ]; then
     echo "stub: no scripted reply for call $n" >&2

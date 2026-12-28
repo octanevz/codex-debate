@@ -192,7 +192,7 @@ tree() { # binding-read.md and --root: Codex reads the pinned worktree on both c
     {
         strip "$FRAG/role-and-rules.md"
         echo
-        strip "$FRAG/binding-read.md" | sed -e "s|{{SHA}}|$sha|" -e "s|{{ROOT}}|$d/pinned|" -e 's/{{WEB_LINE}}/Do not search the web./'
+        strip "$FRAG/binding-read.md" | sed -e "s|{{SHA}}|$sha|" -e "s|{{ROOT}}|$d/pinned|g" -e 's/{{WEB_LINE}}/Do not search the web./'
         echo
         echo "Check the claims of the plan against the code. Use one subagent for claim 2."
         echo

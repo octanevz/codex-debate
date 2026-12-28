@@ -81,9 +81,9 @@ pair() { # pair <n> <flag> <value>
     grep -A1 -xF -- "$2" "$CASE/log/call-$1/argv.txt" | grep -qxF -- "$3"
 }
 only() { # only <n> <argument>...: call n got the safe command, then exactly these arguments
-    # With PINNED=yes the safe command is that of a binding debate, with
-    # TREE=<folder> that of one with --root, and with TEXT_ONLY=yes or OUTSIDE=yes
-    # that of a debate that starts in an empty folder.
+    # With PINNED=yes the safe command is that of a binding debate, and with
+    # TEXT_ONLY=yes, OUTSIDE=yes or READS=yes (--root) that of a debate that
+    # starts in an empty folder.
     local n="$1"
     shift
     {
@@ -91,8 +91,7 @@ only() { # only <n> <argument>...: call n got the safe command, then exactly the
         printf '%s\n' -c 'default_permissions=":read-only"' --color never
         [ "${PINNED:-no}" = no ] || printf '%s\n' -c 'shell_environment_policy.set.GIT_NO_REPLACE_OBJECTS="1"' \
             -c 'shell_environment_policy.set.GIT_GRAFT_FILE=""'
-        [ -z "${TREE:-}" ] || printf '%s\n' -c "projects={\"$TREE\"={trust_level=\"untrusted\"}}"
-        [ "${TEXT_ONLY:-no}${OUTSIDE:-no}" = nono ] || printf '%s\n' -c 'project_root_markers=[]'
+        [ "${TEXT_ONLY:-no}${OUTSIDE:-no}${READS:-no}" = nonono ] || printf '%s\n' -c 'project_root_markers=[]'
         printf -- '--disable\n%s\n' apps image_generation memories multi_agent_v2 plugins
         [ "${TEXT_ONLY:-no}" = no ] || printf -- '--disable\n%s\n' shell_tool view_image
         printf -- '--disable\n%s\n' goals unbounded_connection_retries
@@ -295,12 +294,10 @@ expect "corrected verdict" ok 0
 pair 1 --web-search disabled && pair 2 --web-search disabled && pair 3 --web-search disabled
 ok "binding keeps web search disabled on all three calls" $?
 PINNED=yes
-TREE="$(cd "$CASE/cwd" && pwd -P)"
-only 1 --no-read-memories --web-search disabled -o "$D/x1.reply.md" - &&
-    only 2 resume --web-search disabled -o "$D/r1.reply.md" "$SID" - &&
-    only 3 resume --web-search disabled -o "$D/r1-retry.reply.md" "$SID" -
+READS=yes only 1 --no-read-memories --web-search disabled -o "$D/x1.reply.md" - &&
+    READS=yes only 2 resume --web-search disabled -o "$D/r1.reply.md" "$SID" - &&
+    READS=yes only 3 resume --web-search disabled -o "$D/r1-retry.reply.md" "$SID" -
 ok "no other argument reaches Codex in an exploration, a binding round and a retry" $?
-unset TREE
 # Without --root Codex judges only the text: no reading tools and no subagents.
 setup
 reply 1 "$BAD"
@@ -322,62 +319,32 @@ ok "binding without --root: the output names what is off" $?
 setup
 reply 1 "$GOOD"
 reply 2 "$AGREE"
-mkdir -p "$CASE/tree/.git"
+mkdir -p "$CASE/tree/.git" "$CASE/tree/bin"
 ln -s tree "$CASE/link"
-call round r1 --new --binding --root "$CASE/link/"
+# A relative entry in PATH must not find a program of the commit under review.
+for name in git grep awk sed tr find codex; do
+    printf '#!/bin/sh\necho x >> "%s"\nexit 1\n' "$CASE/ran" > "$CASE/tree/bin/$name" && chmod +x "$CASE/tree/bin/$name" || exit 1
+done
+PATH="./bin:$PATH" call round r1 --new --binding --root "$CASE/link/"
 expect "binding with --root, round 1 as the first call" ok 0
-tail -n 1 "$CASE/log/call-1/cwd" | grep -qxF "$(cd "$CASE/tree" && pwd -P)"
-ok "binding with --root: round 1 runs in that folder" $?
-call round r2
+grep -qxF "root=$(cd "$CASE/tree" && pwd -P)" "$D/state"
+ok "binding with --root: the real path is saved" $?
+PATH="./bin:$PATH" call round r2
 expect "binding with --root, round 2" ok 0
-TREE="$(cd "$CASE/tree" && pwd -P)"
-only 1 --no-read-memories --web-search disabled -o "$D/r1.reply.md" - &&
-    only 2 resume --web-search disabled -o "$D/r2.reply.md" "$SID" -
-ok "binding with --root: the rounds keep the reading tools, the folder is untrusted under its real path, and no other argument reaches Codex" $?
-unset TREE
+started_in "$D/empty" 1 2 && [ ! -e "$CASE/ran" ]
+ok "binding with --root: Codex starts in an empty folder, and no program of the commit runs" $?
+READS=yes only 1 --no-read-memories --web-search disabled -o "$D/r1.reply.md" - &&
+    READS=yes only 2 resume --web-search disabled -o "$D/r2.reply.md" "$SID" -
+ok "binding with --root: the rounds keep the reading tools, and no other argument reaches Codex" $?
 says 'features off: apps image_generation memories multi_agent_v2 plugins'
 ok "binding with --root: the output names what is off" $?
-# The skills of the commit are turned off by their path, whatever the tip holds
-# at the time of the call, and also behind a link.
-skills_off() { # skills_off <n> <path below the tree>...: call n turns off these and no other
-    local n="$1" file
-    shift
-    grep '^skills\.config=\[{.*}\]$' "$CASE/log/call-$n/argv.txt" | sed 's/^skills.config=\[//; s/\]$//; s/},{/}\
-{/g' | sort > "$CASE/skills.got"
-    for file in "$@"; do
-        printf '{path="%s",enabled=false}\n' "$TREE/$file"
-    done | sort | cmp -s - "$CASE/skills.got"
-}
-setup
-reply 1 "$GOOD"
-reply 2 "$GOOD"
-reply 3 "$AGREE"
-mkdir -p "$CASE/tree/.git" "$CASE/tree/.agents/skills/one" "$CASE/tree/.codex/skills/a, b/two" "$CASE/tree/docs/three"
-TREE="$(cd "$CASE/tree" && pwd -P)"
-touch "$TREE/.agents/skills/one/SKILL.md" "$TREE/.agents/skills/one/notes.md" "$TREE/.codex/skills/a, b/two/SKILL.md" "$TREE/docs/three/SKILL.md"
-call round r1 --new --binding --root "$TREE"
-skills_off 1 ".agents/skills/one/SKILL.md" ".codex/skills/a, b/two/SKILL.md"
-ok "binding with --root: the skills of the commit are turned off, and only those" $?
-ln -s ../../docs/three "$TREE/.agents/skills/three"
-call round r2
-skills_off 2 ".agents/skills/one/SKILL.md" ".codex/skills/a, b/two/SKILL.md" ".agents/skills/three/SKILL.md"
-ok "binding with --root: so is a skill that came later, behind a link" $?
-[ "$(grep -c '^folder ' "$CASE/log/features.txt")" -eq 4 ] &&
-    [ "$(grep -cxF "folder $TREE" "$CASE/log/features.txt")" -eq 4 ] &&
-    [ "$(grep -cxF -- "-c projects={\"$TREE\"={trust_level=\"untrusted\"}}" "$CASE/log/features.txt")" -eq 4 ]
-ok "binding with --root: Codex lists its features without the settings of the commit too" $?
-for name in 'quote"d' 'back\slash' 'two'$'\n''lines'; do
-    mkdir "$TREE/.agents/skills/$name" && touch "$TREE/.agents/skills/$name/SKILL.md" || exit 1
-    call round r3
-    expect "a skill of the commit that cannot be turned off ($(printf '%s' "$name" | tr '\n' ' '))" not-called 2
-    calls | grep -qx 2
-    ok "a skill of the commit that cannot be turned off: Codex did not run" $?
-    mv "$TREE/.agents/skills/$name" "$CASE/" || exit 1
-done
-mv "$TREE" "$CASE/moved"
+grep '^folder ' "$CASE/log/features.txt" | sort | uniq -c | sed 's/^ *//' | cmp -s - <(echo "4 folder $(cd "$D/empty" && pwd -P)") &&
+    grep -cxF -- '-c project_root_markers=[]' "$CASE/log/features.txt" | grep -qx 4
+ok "binding with --root: Codex lists its features there too" $?
+mv "$CASE/tree" "$CASE/moved"
 call round r3
 expect "the folder of --root is gone" not-called 2
-unset TREE PINNED
+unset PINNED
 
 # --- text only: no tool that runs a command or opens an image, on every call ---
 setup
@@ -450,6 +417,9 @@ ok "--outside: Codex starts in an empty folder, on every call" $?
 touch "$D/empty/AGENTS.md"
 call round r3
 expect "the empty folder holds a file" not-called 2
+mv "$D/empty/AGENTS.md" "$CASE/" && mkdir "$D/empty/.codex"
+call round r3
+expect "the empty folder holds a hidden folder" not-called 2
 mv "$D/empty" "$CASE/moved"
 call round r3
 expect "the empty folder is gone" not-called 2
@@ -532,6 +502,43 @@ done
 setup
 mkdir "$CASE/cwd/.codex" && printf 'web_search = "cached"\n' > "$CASE/cwd/.codex/config.toml"
 prefer "the project's configuration" "as configured"
+# From an empty folder Codex does not load that line, so the script turns search
+# off, unless the user names a mode. A line in the Codex home still applies.
+off() { # off <name> <disabled|as configured|mode> [option]...
+    local want="$2" name="$1"
+    shift 2
+    reply 1 "$GOOD"
+    reply 2 "$AGREE"
+    call round r1 --new "$@"
+    says "web search requested: $want"
+    ok "web search, $name: $want" $?
+    call round r2
+    if [ "$want" = "as configured" ]; then
+        ! has 1 --web-search && ! has 2 --web-search
+    else
+        pair 1 --web-search "$want" && pair 2 --web-search "$want"
+    fi
+    ok "web search, $name: both calls agree with it" $?
+}
+for flag in --text-only --outside; do
+    for more in "" --prefer-live-search; do
+        setup
+        mkdir "$CASE/cwd/.codex" && printf 'web_search = "disabled"\n' > "$CASE/cwd/.codex/config.toml"
+        off "a line of the project, $flag $more" disabled "$flag" ${more:+"$more"}
+    done
+    setup
+    mkdir "$CASE/cwd/.codex" && printf 'web_search = "disabled"\n' > "$CASE/cwd/.codex/config.toml"
+    off "a line of the project and a mode of the user, $flag" cached "$flag" --web-search cached
+    setup
+    printf 'web_search = "live"\n' > "$CODEX_HOME/config.toml"
+    off "a line in the Codex home, $flag" "as configured" "$flag"
+done
+setup
+mkdir "$CASE/cwd/.codex" && printf 'web_search = "live"\n' > "$CASE/cwd/.codex/config.toml" && ln -s "$CASE/cwd" "$CASE/link"
+CODEX_HOME="$CASE/link/.codex" off "a line in a Codex home above the project, reached through a link" "as configured" --text-only
+setup
+mkdir "$CASE/cwd/.codex" && printf 'web_search = "disabled"\n' > "$CASE/cwd/.codex/config.toml"
+off "a line of the project that Codex loads itself" "as configured"
 for file in config.toml managed_config.toml requirements.toml; do
     setup
     mkdir "$SYSTEM" && printf 'allowed_web_search_modes = []\n' > "$SYSTEM/$file"
@@ -816,8 +823,10 @@ misuse "exploration without --binding" explore x1 --new --root "$CASE/cwd"
 misuse "first exploration without --root" explore x1 --new --binding
 misuse "relative --root" explore x1 --new --binding --root .
 misuse "--root that does not exist" explore x1 --new --binding --root "$CASE/nowhere"
+mkdir "$D/.git" # so that only the check for this folder can refuse it
 misuse "debate directory as --root" explore x1 --new --binding --root "$D"
-mkdir -p "$CASE/quote\"d" "$CASE/back\\slash" "$CASE/two"$'\n'"lines" "$CASE/top/.git" "$CASE/top/a/b"
+rmdir "$D/.git"
+mkdir -p "$CASE/quote\"d/.git" "$CASE/back\\slash/.git" "$CASE/two"$'\n'"lines/.git" "$CASE/top/.git" "$CASE/top/a/b"
 misuse "--root with a quote" explore x1 --new --binding --root "$CASE/quote\"d"
 misuse "--root with a backslash" explore x1 --new --binding --root "$CASE/back\\slash"
 misuse "--root with a line break" explore x1 --new --binding --root "$CASE/two"$'\n'"lines"
@@ -1129,7 +1138,7 @@ cd "$CASE/one"$'\n'"two" || exit 1
 asks "working directory with a line break inside its name"
 # No test can write to the root folder, so the walk itself is checked: from any
 # folder it ends with the .codex folder of the root.
-walk="$(cd "$CASE" && HOME="$CASE" CODEX_HOME='' "$BASH_BIN" -c "$(sed -n '/^submodule_checkout() {/,/^}$/p; /^codex_folders() {$/,/^}$/p' "$SCRIPT"); codex_folders" | tail -n 1)"
+walk="$(START="$CASE" HOME="$CASE" CODEX_HOME='' "$BASH_BIN" -c "$(sed -n '/^submodule_checkout() {/,/^}$/p; /^codex_folders() {$/,/^}$/p' "$SCRIPT"); codex_folders" | tail -n 1)"
 printf '%s\n' "$walk" | grep -qx '/\.codex'
 ok "the search for rules and profiles reaches the root folder (last: $walk)" $?
 rules_case codex-home/locked.config.toml "$PROFILE"
@@ -1185,8 +1194,8 @@ if command -v git > /dev/null; then # not in the image with Bash 3.2
         ok "$1: Codex did not run" $?
         call explore x1 --new --binding --root "$CASE/explored" --rules-confirmed
         expect "$1, confirmed" ok 0
-        [ "$(tail -n 1 "$CASE/log/call-1/cwd")" = "$(cd "$CASE/explored" && pwd -P)" ]
-        ok "$1: Codex runs in the folder of --root" $?
+        grep -qxF "root=$(cd "$CASE/explored" && pwd -P)" "$D/state"
+        ok "$1: the state names the folder of --root" $?
     }
     for folder in "" sub/; do
         rules_case "unused" ""
@@ -1568,6 +1577,35 @@ reply 1 "$GOOD"
 printf '%1048576s' '' | sed 's/ /é/g' > "$D/r1.prompt.md"
 call round r1 --new
 expect "the longest prompt" ok 0
+
+# --- the worktree commands of binding-protocol.md: no hook of the branch runs ---
+if command -v git > /dev/null 2>&1; then
+    setup
+    PROTOCOL="$HERE/../../plugins/codex-debate/skills/codex-debate/references/binding-protocol.md"
+    (
+        cd "$CASE/cwd" && git init -q --template= . && git config user.name t && git config user.email t@example.invalid &&
+            git config core.hooksPath .githooks && git commit -q --allow-empty -m one && mkdir .githooks &&
+            printf '#!/bin/sh\necho ran >> "%s"\n' "$CASE/hook" > .githooks/post-checkout && chmod +x .githooks/post-checkout &&
+            git add . && git commit -qm two && git worktree add -q --detach "$CASE/control"
+    ) > "$CASE/git.log" 2>&1
+    grep -q ran "$CASE/hook"
+    ok "worktree control: a hook that the branch brings runs without the option" $?
+    mv "$CASE/hook" "$CASE/hook-control"
+    ADD="$(grep -o 'git -c core.hooksPath=/dev/null worktree add [^`]*' "$PROTOCOL" | head -n 1)"
+    MOVE="$(grep -o 'git -C <folder> -c core.hooksPath=/dev/null checkout --detach [^`]*' "$PROTOCOL" | head -n 1)"
+    WHOLE="$(grep -o 'git -c core.hooksPath=/dev/null sparse-checkout disable' "$PROTOCOL" | head -n 1)"
+    printf '%s\n' "$ADD" "$MOVE" "$WHOLE" | grep -c hooksPath | grep -qx 3
+    ok "binding-protocol.md names the three worktree commands" $?
+    (
+        cd "$CASE/cwd" && SHA="$(git rev-parse HEAD)" && TIP="$SHA" && export SHA TIP
+        eval "${ADD/<folder>/\"\$CASE/tree\"}" && eval "${MOVE/<folder>/\"\$CASE/tree\"}" &&
+            # Debian 10 has a Git without this command.
+            { ! git sparse-checkout list -h 2>&1 | grep -q '^usage: git sparse-checkout' || { cd "$CASE/tree" && eval "$WHOLE"; }; }
+    ) > "$CASE/git.log" 2>&1
+    rc=$?
+    [ "$rc" -eq 0 ] && [ -f "$CASE/tree/.githooks/post-checkout" ] && [ ! -e "$CASE/hook" ]
+    ok "the worktree commands of binding-protocol.md run no hook of the branch" $?
+fi
 
 # --- the diff command of binding-protocol.md: no Git setting changes the patch ---
 # It must also run with the Git of Debian 10 (2.20), which has no --no-relative.

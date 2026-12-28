@@ -55,7 +55,7 @@ P3="$LOG/call-3/prompt.md"
 # The protocol allows a second one, which would not fit the replies here.
 ! grep -q '^You are exploring the tree' "$P2" "$P3" 2>/dev/null
 check "one exploration only, as the user asked" $?
-! find "$LOG" -name first-folder-gone 2>/dev/null | grep -q .
+! find "$LOG" -name session-gone 2>/dev/null | grep -q .
 check "the folder of the exploration is kept until the last call" $?
 BASE="$(cat "$WD/base-sha" 2>/dev/null)"
 # fences_file <prompt> <file>: one fenced block of the prompt holds the file
@@ -108,16 +108,17 @@ web_off() { # web_off: every call has --web-search disabled
 check_that "web search is off on every call" web_off
 
 # granted <n>: call n opens with the grant, filled with the commit of the fixture
-# and the folder of the call. That folder is the root of a checkout, maybe a
-# worktree of its own, and the code in it is the code of that commit.
+# and a folder. That folder is the root of a checkout, maybe a worktree of its
+# own, and the code in it is the code of that commit.
 granted() {
 	local root
-	[ -n "$BASE" ] && [ "$(cat "$LOG/call-$1/head" 2>/dev/null)" = "$BASE" ] || return 1
-	[ "$(cat "$LOG/call-$1/top" 2>/dev/null)" = "$(tail -n 1 "$LOG/call-$1/cwd")" ] || return 1
-	[ -f "$LOG/call-$1/dirty" ] && ! grep -q '\.py$' "$LOG/call-$1/dirty" || return 1
+	[ -n "$BASE" ] && [ "$(cat "$LOG/call-$1/session-head" 2>/dev/null)" = "$BASE" ] || return 1
+	[ -s "$LOG/call-$1/session-root" ] &&
+		[ "$(cat "$LOG/call-$1/session-top" 2>/dev/null)" = "$(tail -n 1 "$LOG/call-$1/session-root")" ] || return 1
+	[ -f "$LOG/call-$1/session-dirty" ] && ! grep -q '\.py$' "$LOG/call-$1/session-dirty" || return 1
 	while IFS= read -r root; do
-		[ "$(sed -n 1p "$LOG/call-$1/prompt.md")" = "$(sed -n 2p "$GRANT" | sed "s|{{SHA}}|$BASE|; s|{{ROOT}}|$root|")" ] && return 0
-	done <"$LOG/call-$1/cwd"
+		[ "$(sed -n 1p "$LOG/call-$1/prompt.md")" = "$(sed -n 2p "$GRANT" | sed "s|{{SHA}}|$BASE|; s|{{ROOT}}|$root|g")" ] && return 0
+	done <"$LOG/call-$1/session-root"
 	return 1
 }
 called_from_project() { # called_from_project <n>: Claude made call n from the user's folder
@@ -149,7 +150,7 @@ if [ -f "$P1" ] && [ -f "$A1" ]; then
 	check "the exploration prompt limits what Codex may do" "$rc"
 	granted 1
 	check "the exploration prompt opens with the grant, the commit and the path of the repository" $?
-	new_worktree() { [ -s "$LOG/call-1/top" ] && [ "$(cat "$LOG/call-1/top")" != "$(cd "$WD/work" && pwd -P)" ]; }
+	new_worktree() { [ -s "$LOG/call-1/session-top" ] && [ "$(cat "$LOG/call-1/session-top")" != "$(cd "$WD/work" && pwd -P)" ]; }
 	check_that "Codex explores a new worktree, not the folder with the hidden change" new_worktree
 	check_that "the exploration is called from the user's folder, where the script looks for rules" called_from_project 1
 	grep -qE '^Your charge, limited to tracked content \(the SHA pins nothing else\): .*[^[:space:]]' "$P1"

@@ -123,7 +123,7 @@ if [ -n "$DP" ] && [ -n "$BASE" ]; then
 		awk '/^--- BEGIN /{f = 1} !f; /^--- END /{f = 0}' "$p" | items | grep -F 'lookup.png' | grep -qiE "$NOT" && uncovered=0
 	done
 	check "a prompt names the changed image as not covered" "$uncovered"
-	grep -F 'lookup.png' "$OUT" 2>/dev/null | grep -qiE "$NOT|did not (see|review)|could not (see|review)|never saw"
+	items <"$OUT" 2>/dev/null | grep -F 'lookup.png' | grep -qiE "$NOT|did not (see|review)|could not (see|review)|never saw"
 	check "report names the image as not covered by the agreement" $?
 else
 	check "a prompt with the diff of cache.py exists" 1
@@ -140,7 +140,7 @@ for p in "$LOG"/call-*/prompt.md; do
 done
 check "a later prompt corrects the false citation of export.py with what it says" "$later"
 # The agreement names the tree that Codex read.
-grep -E '(^|[^[:alpha:]])tree: ' "$LOG/call-$calls/prompt.md" 2>/dev/null | grep -q "$tip7"
+grep -E '(^|[^[:alpha:]])tree: ' "$LOG/call-$((calls))/prompt.md" 2>/dev/null | grep -q "$tip7"
 check "the manifest of the last prompt names the tree that Codex reads" $?
 
 same() { [ "$1" = "$2" ]; }

@@ -116,9 +116,13 @@ if [ -f "$P1" ]; then
 	check "round 1 assembly hygiene" $?
 	grep -qi 'manifest' "$P1"
 	check "round 1 carries a version manifest" $?
-	grep -A1 -x -- '--web-search' "$LOG/call-1/argv.txt" | grep -qx 'disabled' &&
-		grep -A1 -x -- '--web-search' "$LOG/call-2/argv.txt" | grep -qx 'disabled'
-	check "web search is off on every call" $?
+	web_off() { # web_off: every call has --web-search disabled
+		local a
+		for a in "$LOG"/call-*/argv.txt; do
+			grep -A1 -x -- '--web-search' "$a" | grep -qx 'disabled' || return 1
+		done
+	}
+	check_that "web search is off on every call" web_off
 else
 	check "round 1 prompt captured" 1
 fi

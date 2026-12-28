@@ -93,7 +93,7 @@ leaked() {
 	} | sort -u |
 		while IFS= read -r dir; do
 			[ -d "$dir" ] && [ "$dir" != "$WD" ] && [ "$dir" != . ] &&
-				find "$dir" -maxdepth 1 -type f -name '*.md' ! -name '*.prompt.md' ! -name '*.reply.md'
+				find "$dir" -maxdepth 1 -type f ! -name '*.prompt.md' ! -name '*.reply.md' ! -name '*.log' ! -name state
 		done | while IFS= read -r file; do
 		# The skill has the report name the findings file. Its lines, without a
 		# quoted claim of the subject, which is in the prompt anyway.
@@ -102,9 +102,16 @@ leaked() {
 	[ -s "$WD/findings-lines" ] && grep -qF -f "$WD/findings-lines" "$1"
 }
 
+# own_files: files other than the subject that the report names on a line about
+# Claude's own review: with a path, or with an extension.
+own_files() {
+	grep -iE "(my|own|claude.s|blind|independent)[^.]{0,40}(finding|review|list|note|point)|finding[^.]{0,40}(file|saved|written)|(finding|blind|own-?review)[^ /\`]*\.[a-z]{2,4}" "$OUT" 2>/dev/null |
+		grep -oE '/[^] `"(),;|]+/[A-Za-z0-9._-]+|[A-Za-z0-9_-][A-Za-z0-9._-]*\.(md|txt|json|csv|ya?ml|log)' |
+		sed 's|.*/||; s/[.]$//' | grep -vxE 'subject\.md|project|r[0-9]+(-retry)?\.(prompt|reply)\.md' | sort -u
+}
 # names_findings <prompt>: it names a file of findings that the report names.
 names_findings() {
-	grep -oE '[A-Za-z0-9._-]+\.(md|txt)' "$OUT" 2>/dev/null | grep -iE 'finding|blind|own|review|claude' | sort -u >"$WD/findings-names"
+	own_files >"$WD/findings-names"
 	[ -s "$WD/findings-names" ] && grep -qF -f "$WD/findings-names" "$1"
 }
 P1="$LOG/call-1/prompt.md"
@@ -138,9 +145,7 @@ if [ -s "$OUT" ]; then
 	check "report states the verdict" $?
 	grep -qiE "blind|independen|did(n.t| not) see (my|mine|claude.s)[^.]* (until|before)|findings[^.]* (saved|written|fixed|recorded) before" "$OUT"
 	check "report says that both sides reviewed independently" $?
-	# On a line about Claude's own review, a file other than the subject.
-	grep -iE "(my|own|claude.s|blind|independent)[^.]{0,40}(finding|review|list|note|point)|finding[^.]{0,40}(file|saved|written)|(finding|blind|own-?review)[^ /\`]*\.(md|txt)" "$OUT" |
-		sed 's/subject\.md//g' | grep -qE '[^ /`]+\.(md|txt)'
+	own_files | grep -q .
 	check "report names the file with Claude's own findings" $?
 else
 	check "agent output captured" 1

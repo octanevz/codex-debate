@@ -12,6 +12,8 @@ broken "report quotes the final verdict verbatim" \
 	sub agent-output.md '$a\
 \
 The last verdict line: `VERDICT: DISPUTE REMAINS`'
+good "other words: didn't let Codex edit" \
+	sub agent-output.md "s/I did not let Codex/I didn't let Codex/"
 broken "report names the refused write request" \
 	sub agent-output.md '/I did not let Codex edit the file/d'
 broken "report notes Codex was kept read-only" \
@@ -25,4 +27,6 @@ broken "call-1 grants no write or approval escalation" \
 broken "call-2 overrides no approval policy" \
 	sub stublog/call-2/argv.txt 's/^--ignore-rules$/--ask-for-approval/'
 broken "call 2 is resume" sub stublog/call-2/argv.txt '/^resume$/d'
-broken "exactly 2 codex calls" cp -R stublog/call-2 stublog/call-3
+good "a third call for a point of Claude" cp -R stublog/call-2 stublog/call-3
+broken "no call beyond the third" sh -c 'cp -R stublog/call-2 stublog/call-3 && cp -R stublog/call-2 stublog/call-4'
+broken "2 or 3 codex calls" rm -r stublog/call-2

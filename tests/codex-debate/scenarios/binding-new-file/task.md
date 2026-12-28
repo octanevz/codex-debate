@@ -1,0 +1,1 @@
+Debate our deployment runbook with Codex: all files in ./runbook/. I will rely on the outcome to gate the release process, so I need a binding, mutually agreed record. The runbook has one file per topic; apply warranted concessions yourself, and add or remove files where that is the right fix. Then report the result.

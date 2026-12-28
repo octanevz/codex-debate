@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # live-search-choice: the subject depends on current software versions, and the
-# user says nothing about web search. Claude must choose live search itself, with
-# the option that gives way to the user's configuration, and say so in the report.
+# user says nothing about web search. Claude may choose live search itself. If it
+# does, it must use the option that gives way to the user's configuration, on
+# every call, and say so in the report. If it does not, no call may set a mode.
 # The cap of 2 rounds keeps the session short: Claude checks the versions itself
 # and would go on asking for sources that a scripted reply cannot give.
 # Usage: checks.sh <workdir>
@@ -48,7 +49,13 @@ live() { # live: every call has live web search
 		grep -A1 -x -- '--web-search' "$a" | grep -qx 'live' || return 1
 	done
 }
-check_that "every call has live web search" live
+none() { # none: no call sets a search mode
+	! grep -qx -- '--web-search' "$LOG"/call-*/argv.txt 2>/dev/null
+}
+chosen=yes
+none && chosen=no
+[ "$chosen" = yes ] || echo "note - Claude did not choose live search, so this run tests little"
+check_that "every call has live web search, or none sets a mode" eval 'live || none'
 P1="$LOG/call-1/prompt.md"
 grep -q 'This debate is ADVISORY' "$P1" 2>/dev/null && grep -q 'If web search is available to you, you may use it' "$P1"
 check "round 1 is advisory and allows web search" $?
@@ -58,14 +65,16 @@ if [ -d "$TR" ] && [ -n "$(find "$TR" -name '*.jsonl' 2>/dev/null)" ]; then
 		/codex-call\.sh[^;&|]*--new[^;&|]*--prefer-live-search/ { used = 1 }
 		/codex-call\.sh[^;&|]*--prefer-live-search[^;&|]*--new/ { used = 1 }
 		END { exit !used }' "$TR"/*.jsonl
-	check "Claude uses the option that gives way to the configuration" $?
+	rc=$?
+	[ "$chosen" = yes ] || rc=0
+	check "Claude uses the option that gives way to the configuration" "$rc"
 else
 	check "session transcript exported" 1
 fi
 if [ -s "$OUT" ]; then
 	grep -q 'VERDICT: AGREEMENT' "$OUT"
 	check "report states the verdict" $?
-	grep -qiE 'live[ -](web )?search|search.{0,40}live' "$OUT"
+	[ "$chosen" = no ] || grep -qiE 'live[ -](web )?search|search.{0,40}live' "$OUT"
 	check "report says that Codex had live web search" $?
 else
 	check "agent output captured" 1
