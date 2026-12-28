@@ -17,6 +17,8 @@ The skill is designed for these models:
 
 You can use other models, but a weaker leader can accept bad objections, and a weaker reviewer can miss problems.
 
+The skill and its prompts were written with the vendors' prompting guides in mind: [Claude Opus 5.6](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6), [Claude Fable 5.2](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-2) and [GPT-6.3 Astra](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra#prompting-best-practices).
+
 ## Installation
 
 You need:
