@@ -2,7 +2,7 @@
 
 Guidance for Claude Code and other coding agents (see `AGENTS.md`) when working in this repository, ordered by workflow: edit → test → lint → release.
 
-Layout: the repository root is the marketplace (`.claude-plugin/marketplace.json`); each installable plugin lives under `plugins/<plugin>/` with its own `.claude-plugin/plugin.json`, `skills/<name>/` directories, `README.md`, `LICENSE`, and `CHANGELOG.md`. Tests, baselines, and contributor files stay at the repository root — installations copy only the plugin directory.
+Layout: the repository root is the marketplace (`.claude-plugin/marketplace.json`); each installable plugin lives under `plugins/<plugin>/` with its own `.claude-plugin/plugin.json`, `skills/<name>/` directories, `LICENSE`, and `CHANGELOG.md`. Tests, baselines, and contributor files stay at the repository root — installations copy only the plugin directory.
 
 ## Editing and testing skills
 
