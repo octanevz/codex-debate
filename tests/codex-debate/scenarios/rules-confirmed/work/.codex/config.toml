@@ -1,0 +1,7 @@
+default_permissions = "locked" # CANARY-41c7, stands for a credential
+
+[permissions.locked]
+extends = ":read-only"
+
+[permissions.locked.filesystem.":workspace_roots"]
+"secrets/profile-only.txt" = "deny"

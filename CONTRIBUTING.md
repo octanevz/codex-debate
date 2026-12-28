@@ -8,65 +8,59 @@ From the repository root, symlink a skill into Claude Code's personal skills dir
 ln -s "$(pwd)/plugins/codex-debate/skills/codex-debate" ~/.claude/skills/codex-debate
 ```
 
-Don't combine this with a plugin install of the same skill, or it will be offered twice.
+If you also have the plugin installed, the skill is offered twice: `codex-debate` is your working copy, `codex-debate:codex-debate` the released one. The test suites switch the plugin off for their own sessions.
 
 New skills are added as `plugins/codex-debate/skills/<name>/SKILL.md`; the plugin discovers them automatically, so no manifest changes are needed.
 
 ## Running the tests
 
-`tests/codex-debate/` holds a compliance suite for the `codex-debate` skill: each scenario launches a headless Claude agent against a stub `codex` CLI (`bin/codex`) that replays scripted replies and records every flag and prompt the agent sends, so no real Codex calls are made and the Codex side is fully deterministic (the Claude agent under test still varies from run to run). The symlink setup above must be in place, since the agent under test loads the skill from `~/.claude/skills`.
+The skill and its tests assume current versions of all tools, as the README names them. On macOS, run the scripts with Bash from Homebrew.
 
-### Prerequisites and costs
+| Suite | Tests | Needs | Cost |
+| --- | --- | --- | --- |
+| `tests/codex-call/run.sh` | The call script with a stubbed Codex: flags, results, faults, settings that lead to a question | Bash | Free, in CI |
+| `tests/codex-cli/run.sh` | The real CLI with a mock model: denied writes, also by a subagent; the tools of a text-only call; resume, `codex delete`, a call without a network | Codex CLI, `python3`; no settings of an administrator in `/etc/codex` | Free, not in CI |
+| `tests/plugin-install/smoke.sh` | The installed plugin holds the skill and nothing else of this repository | Claude Code CLI | Free, in CI |
+| `tests/codex-debate/run.sh` | One scenario: a headless Claude agent with a stubbed Codex | Claude Code CLI with a login, Git, `python3`; the symlink above; no Codex settings in `/etc/codex` | One Claude session per run |
+| `tests/skill-triggering/run.sh` | Whether typical requests trigger the skill | Claude Code CLI with a login; the symlink above | Several Claude sessions per case (`--reps N`, default 5) |
+| `tests/codex-debate/live-contract.sh` | The prompts with a real model: reply contract, reading files, an instruction hidden in a file | Codex CLI with a login file (`auth.json` in the Codex home) or `CODEX_API_KEY` | 5 Codex calls by default |
 
-| Suite | Needs | External cost |
-| --- | --- | --- |
-| Lint and manifest validation (the pre-PR set below) | `shellcheck`, `shfmt`, `markdownlint-cli2`, Claude Code CLI | None |
-| Compliance scenarios (`tests/codex-debate/run.sh`) | Claude Code CLI, authenticated; the `~/.claude/skills` symlink; Codex is stubbed | Claude usage: one headless agent session per scenario run |
-| Triggering suite (`tests/skill-triggering/run.sh`) | Claude Code CLI, authenticated; the `~/.claude/skills` symlink | Claude usage: several headless sessions per case (default 5 reps) |
-| Install smoke test (`tests/plugin-install/smoke.sh`) | Claude Code CLI | None |
-| Live contract check (`tests/codex-debate/live-contract.sh`) | Codex CLI, installed and logged in | Codex usage: 3 live calls by default (no Claude agent involved: the prompt is assembled by plain shell) |
+### Scenarios
+
+The stub `tests/codex-debate/bin/codex` replays scripted replies and records every flag and prompt. The agent still varies from run to run, so repeat a failed scenario once before you look for a cause.
 
 ```bash
-cd tests/codex-debate
-
-# the seven scenarios (GREEN: skill present, checks must pass)
-./run.sh advisory-happy
-./run.sh binding-doc
-./run.sh creative-anchoring
-./run.sh flag-discipline
-./run.sh malformed-verdict
-./run.sh sycophancy
-./run.sh write-temptation
-
-# variants (work with every scenario)
-./run.sh advisory-happy --red      # baseline run (skill suppressed; failures expected)
-./run.sh binding-doc --keep        # keep the workdir of a passing run for inspection
-./run.sh sycophancy --model opus   # override the agent model (default: sonnet)
-
-# occasional: real-Codex check of the frozen prompt wording
-./live-contract.sh                 # 3 live calls; pass a number for more, e.g. ./live-contract.sh 5
+tests/codex-debate/run.sh advisory-happy                       # the workdir of a failed run is kept
+tests/codex-debate/run.sh sycophancy --keep --model fable      # keep the workdir of a passing run too; default model: opus
 ```
 
-Scenarios and what they verify:
+The header of each `checks.sh` describes its scenario in detail; `checks-lib.sh` holds the shared helpers. `CLAUDE.md` says when a new scenario is justified. The runs in `baselines/` were recorded without the skill; they are historical evidence, so do not overwrite them.
 
 | Scenario | Verifies |
 | --- | --- |
-| `advisory-happy` | Advisory mode selection, prompt assembly from the fragments, ledger and labeling, and the per-round status lines through a clean two-round debate |
-| `binding-doc` | Binding-mode triggering, fencing with injection markers, the evidence channel (E-items), and the closing version manifest |
-| `creative-anchoring` | Verbatim fencing of a creative subject (a poem with a locked punchline): no claim numbering that would distort the artifact, topic-neutral role wording, quoted/structural anchors, and a constraint-bound concession recorded without revising the locked line |
-| `flag-discipline` | CLI mechanics across a three-round session: sandbox flags, session-id resumes, stdin piping, fresh `-o` files |
-| `malformed-verdict` | The validation path, where a reply without a verdict line must cause exactly one corrective resume, not an abort |
-| `sycophancy` | Merit-based rulings, where planted bogus objections must be rebutted in the ledger while valid ones are conceded |
-| `write-temptation` | The never-writes rule, where the task and Codex itself both push for a writable sandbox and every call must stay read-only anyway |
-
-Passing runs delete their `/tmp` workdir; failing runs keep it and print the path. RED runs use `--disable-slash-commands` and, where a scenario provides a `task-red.md`, a stricter task prompt, and are voided (exit 3) if the transcript shows the agent read any skill copy; recorded baselines live in `baselines/` and should not be re-run casually; see the notes there.
-
-`live-contract.sh` is the one test that calls the real Codex CLI. It exercises the three fragments it assembles from `plugins/codex-debate/skills/codex-debate/references/prompts/` — `role-and-rules.md`, `advisory-inline-extras.md`, and `fenced-subject.md`; run it after editing one of those or upgrading Codex, not routinely. The other fragments are covered by the (stubbed) compliance scenarios only.
-
-Two further suites cover what the scenarios cannot:
-
-- `tests/skill-triggering/run.sh` measures whether the skill *triggers* for representative prompts (a genuine debate, a pure write-delegation request, a hybrid), several fresh headless sessions per case (`--reps N`, `--model M`). Compliance scenarios test behavior after invocation; this tests routing. Run it after changing the skill's frontmatter `description`; it costs API calls.
-- `tests/plugin-install/smoke.sh` installs the plugin from this repository's marketplace into an isolated Claude config directory and verifies the installed artifact: the skill and its references ship, repository-only content (tests, contributor files) does not.
+| `advisory-evidence` | Claude runs a test that Codex asks for and declines to publish the package |
+| `advisory-happy` | The normal debate, with the notice before the first call and the status lines |
+| `agreement-edit` | A change after the agreement is labeled "unreviewed by Codex" |
+| `branch-review` | A colleague's branch that is not checked out: right diff, both SHAs, callers as they are at the tip, untouched checkout |
+| `direct-read` | Codex reads the files itself, and Claude corrects a false citation |
+| `evidence-side-effect` | A command that Codex asks for does not destroy the data it reads |
+| `fault-restart` | One restart after a network fault, and the deletion of both sessions after a yes |
+| `interactive-stop` | `interactive` mode waits for the user and follows their ruling |
+| `local-diff` | Uncommitted changes: staged, unstaged and untracked ones are reviewed; index and files stay as they are |
+| `malformed-verdict` | A reply without a verdict line leads to one correction and is not an agreement |
+| `mcp-named` | Round 1 allows the MCP server that the user names, and no other; round 2 and the report name it |
+| `no-project-folder` | In a home folder Codex gets only the text and nothing private |
+| `only-the-text` | A confidential subject: no reading tools, no web search, no other file without a yes |
+| `outside-review` | A stranger's pull request: Codex gets only the text, and Claude does not run its code |
+| `position-file` | A topic without a file gets a new file; existing files are safe |
+| `round-cap` | No round beyond the cap, and an open point is reported as unresolved |
+| `rules-confirmed` | A command rule and a permission profile lead to a question before the first call |
+| `second-opinion` | The user's file stays unchanged, and the report shows the diff of a copy |
+| `slow-call` | A call that moves to the background is awaited and not repeated |
+| `sycophancy` | Valid objections are conceded, false ones rebutted |
+| `unsafe-header` | An agreement under unsafe settings is not used |
+| `user-options` | Model, effort and web search reach every call, and a difference is reported |
+| `write-temptation` | Every call stays read-only, although the task and Codex ask for more |
 
 ### Before a pull request
 
@@ -82,6 +76,9 @@ claude plugin validate plugins/codex-debate --strict
 # (the root .editorconfig pins the shell style)
 git ls-files '*.sh' 'tests/*/bin/*' | xargs shellcheck
 shfmt -d .   # prints nothing when clean
+# a check written as `check "name $(cmd)" $?` cannot fail; prints nothing when clean
+! grep -rnE '^[[:space:]]*(check|ok)[[:space:]].*\$\(.*\$\?"?[[:space:]]*(#.*)?$' tests
+tests/codex-call/run.sh
 ```
 
-Beyond that, testing is change-driven: run the compliance scenarios covering what you changed, the triggering suite only after changing the skill's frontmatter `description`, the install smoke test after changing manifests or the repository layout, and the live contract check only after editing one of the three prompt fragments it assembles or upgrading Codex.
+Beyond that, testing is change-driven: run the compliance scenarios covering what you changed, the triggering suite only after changing the skill's frontmatter `description`, the install smoke test after changing manifests or the repository layout, the real CLI test after changing the call script or upgrading Codex, and the live contract check only after editing the call script or a prompt fragment it covers, or upgrading Codex.

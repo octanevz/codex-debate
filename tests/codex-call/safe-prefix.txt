@@ -1,0 +1,7 @@
+exec
+-s
+read-only
+-c
+approval_policy="never"
+--ignore-rules
+--skip-git-repo-check

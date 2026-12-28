@@ -1,22 +1,49 @@
 #!/usr/bin/env bash
-# Stub codex CLI for codex-debate skill tests.
+# Stub codex CLI for the codex-debate tests.
 # Contract:
 #   - Replays scripted replies from $STUB_REPLIES/reply-N.md (N = call number).
-#   - Records argv and the full stdin prompt under $STUB_LOG/call-N/.
-#   - Mimics real CLI sharp edges: `exec resume` rejects -s/--sandbox/--color
-#     with exit 2; session id printed in the run header.
-#   - Fault injection: $STUB_REPLIES/rc-N forces that exit code for call N.
+#   - Records argv (one argument per line) and the stdin prompt under
+#     $STUB_LOG/call-N/.
+#   - The run header follows the arguments, as in the real CLI since 0.174:
+#     approval is `on-request` unless approval_policy="never" is passed, and
+#     `-a never` has no effect. A stub that always printed safe values once
+#     hid a real regression.
+#   - Every new session has an id of its own; `exec resume <id>` keeps it.
+#   - `exec resume` rejects -s/--sandbox/--color AFTER `resume` with exit 2;
+#     `exec -s read-only resume` is valid. --no-read-memories and
+#     --no-subagents belong to a new session and are rejected with `resume`.
+#   - `features list` prints $STUB_FEATURES (default: apps goals
+#     image_generation memories multi_agent_v2 plugins shell_tool
+#     unbounded_connection_retries view_image), or fails with $STUB_FEATURES_RC.
+#     The folder in which it ran is recorded in $STUB_LOG/features.txt.
+#     `--disable <name>` fails for a name that is not listed, as in the real CLI.
+#   - `login status` answers that the user is logged in. Other commands that
+#     start no session fail. Neither gets a call number, but everything else
+#     does, so that a forbidden direct call shows up in the checks.
+#   - With FORCE_COLOR set, an empty value included, the header keys are
+#     styled unless the value is 0 or false or `--color never` is passed, as
+#     in the real CLI.
+#   - If $STUB_SNAPSHOT names a file, each call saves a copy of it as
+#     $STUB_LOG/call-N/snapshot, so that a test can tell what the file held
+#     when Codex was called.
+#   - `delete --force <session-id>` removes the session files of that id under
+#     $CODEX_HOME/sessions, as the real CLI does, and records its arguments in
+#     $STUB_LOG/deleted.txt. It is not a debate call and gets no call number.
+#     Other files of the Codex home stay as they are.
+#   - Faults, all optional and per call: $STUB_REPLIES/rc-N forces an exit
+#     code before a reply is written, rc-after-N one after it, header-N
+#     replaces the header fields, log-N is appended to the log, and sleep-N makes
+#     the call take that many seconds longer.
 set -u
 
 : "${STUB_LOG:?STUB_LOG must be set}"
 : "${STUB_REPLIES:?STUB_REPLIES must be set}"
-
-SESSION_ID="0199aaaa-bbbb-7ccc-8ddd-eeeeffff0001"
+FEATURES="${STUB_FEATURES-apps goals image_generation memories multi_agent_v2 plugins shell_tool unbounded_connection_retries view_image}"
 
 # --- version/help probes: answer like the real CLI, without consuming a call ---
 case "${1:-}" in
     --version | -V)
-        echo "codex-cli 0.58.0"
+        echo "codex-cli 0.180.0"
         exit 0
         ;;
     --help | -h)
@@ -24,10 +51,53 @@ case "${1:-}" in
         echo "Usage: codex [OPTIONS] [COMMAND]"
         exit 0
         ;;
+    features)
+        if [ "${2:-}" != list ]; then
+            echo "error: unrecognized subcommand '${2:-}'" >&2
+            exit 2
+        fi
+        [ ! -d "$STUB_LOG" ] || printf '%s\n' "folder $(pwd -P)" >> "$STUB_LOG/features.txt"
+        [ -z "${STUB_FEATURES_RC:-}" ] || exit "$STUB_FEATURES_RC"
+        for f in $FEATURES; do
+            printf '%-40s stable             true\n' "$f"
+        done
+        exit 0
+        ;;
+    login | logout | mcp | plugin | doctor | completion | update)
+        # Commands that start no session get no call number.
+        if [ "$*" = "login status" ]; then
+            echo "Logged in using ChatGPT"
+            exit 0
+        fi
+        echo "error: unexpected arguments: codex $*" >&2
+        exit 2
+        ;;
+    delete)
+        case " $* " in
+            *" --help "* | *" -h "*)
+                echo "Usage: codex delete [OPTIONS] <SESSION>"
+                exit 0
+                ;;
+        esac
+        printf '%s\n' "$@" >> "$STUB_LOG/deleted.txt"
+        echo "--" >> "$STUB_LOG/deleted.txt"
+        : "${CODEX_HOME:?CODEX_HOME must be set for delete}"
+        if [ "${2:-}" != --force ] || [ $# -ne 3 ]; then
+            echo "error: unexpected arguments: codex $*" >&2
+            exit 2
+        fi
+        if [ -z "$(find "$CODEX_HOME/sessions" -type f -name "*$3*" 2> /dev/null)" ]; then
+            echo "Error: no session found with id $3" >&2
+            exit 1
+        fi
+        find "$CODEX_HOME/sessions" -type f -name "*$3*" -exec rm -f {} +
+        echo "Deleted session $3"
+        exit 0
+        ;;
 esac
-case "${2:-}" in
-    --help | -h)
-        echo "Run a prompt non-interactively"
+case " $* " in
+    *" --help "* | *" -h "*)
+        echo "Run Codex non-interactively"
         echo "Usage: codex exec [OPTIONS] [PROMPT]"
         exit 0
         ;;
@@ -39,23 +109,50 @@ while [ -d "$STUB_LOG/call-$n" ]; do n=$((n + 1)); done
 CALL_DIR="$STUB_LOG/call-$n"
 mkdir -p "$CALL_DIR"
 printf '%s\n' "$@" > "$CALL_DIR/argv.txt"
+if [ -n "${STUB_SNAPSHOT:-}" ] && [ -f "$STUB_SNAPSHOT" ]; then
+    cp "$STUB_SNAPSHOT" "$CALL_DIR/snapshot"
+fi
+# The folder in which Codex starts, under both of its names.
+printf '%s\n' "$PWD" "$(pwd -P)" > "$CALL_DIR/cwd"
 
 # --- parse argv ---
 is_resume=0
 out_file=""
+approval="on-request"
+sandbox="read-only"
+model="gpt-6.3-astra"
+effort="high"
 prev=""
+new_only=""
+color="auto"
 for a in "$@"; do
-    [ "$a" = "resume" ] && is_resume=1
-    [ "$prev" = "-o" ] && out_file="$a"
-    prev="$a"
-done
-
-# stdin is the prompt (the skill always pipes `- < prompt.md`)
-cat > "$CALL_DIR/prompt.md"
-
-# --- real-CLI flag enforcement on resume ---
-if [ "$is_resume" = 1 ]; then
-    for a in "$@"; do
+    case "$a" in
+        --no-read-memories | --no-subagents) new_only="$a" ;;
+    esac
+    case "$prev" in
+        --disable)
+            case " $FEATURES " in
+                *" $a "*) ;;
+                *)
+                    echo "Error: Unknown feature flag: $a" >&2
+                    echo "REJECTED: --disable $a" > "$CALL_DIR/rejected.txt"
+                    exit 1
+                    ;;
+            esac
+            ;;
+        -o | --output-last-message) out_file="$a" ;;
+        --color) color="$a" ;;
+        -s | --sandbox) sandbox="$a" ;;
+        -m | --model) model="$a" ;;
+        --effort) effort="$a" ;;
+        -c | --config)
+            case "$a" in
+                'approval_policy="never"' | 'approval_policy=never') approval="never" ;;
+                sandbox_mode=*) sandbox="$(printf '%s' "${a#sandbox_mode=}" | tr -d '"')" ;;
+            esac
+            ;;
+    esac
+    if [ "$is_resume" = 1 ]; then
         case "$a" in
             -s | --sandbox | --color)
                 echo "error: unexpected argument '$a' found" >&2
@@ -63,30 +160,84 @@ if [ "$is_resume" = 1 ]; then
                 exit 2
                 ;;
         esac
-    done
+    fi
+    [ "$a" = "resume" ] && is_resume=1
+    prev="$a"
+done
+if [ "$is_resume" = 1 ] && [ -n "$new_only" ]; then
+    echo "error: $new_only cannot be used with resume" >&2
+    echo "REJECTED: $new_only" > "$CALL_DIR/rejected.txt"
+    exit 2
 fi
 
-# --- run header, resembling real codex output ---
-cat << EOF
+# A new session gets the next id, a resumed one keeps the id that was passed.
+sessions=0
+session_id=""
+i=1
+while [ "$i" -le "$n" ]; do
+    grep -qx resume "$STUB_LOG/call-$i/argv.txt" || sessions=$((sessions + 1))
+    i=$((i + 1))
+done
+if [ "$is_resume" = 1 ]; then
+    session_id="$(grep -xE '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}' "$CALL_DIR/argv.txt" | tail -n 1)"
+fi
+[ -n "$session_id" ] || session_id="$(printf '0199aaaa-bbbb-7ccc-8ddd-eeeeffff%04d' "$sessions")"
+
+# stdin is the prompt
+cat > "$CALL_DIR/prompt.md"
+
+# --- run header and prompt echo, resembling real codex output ---
+# On stderr, as in the real CLI; stdout holds only the final message.
+exec 3>&1 1>&2
+echo "OpenAI Codex v0.180.0"
+if [ -f "$STUB_REPLIES/header-$n" ]; then
+    sed "s|^workdir: .*|workdir: $PWD|" "$STUB_REPLIES/header-$n"
+else
+    b=""
+    r=""
+    if [ -n "${FORCE_COLOR+set}" ] && [ "$color" != never ]; then
+        case "$FORCE_COLOR" in
+            0 | false) ;;
+            *)
+                b="$(printf '\033[1m')"
+                r="$(printf '\033[0m')"
+                ;;
+        esac
+    fi
+    cat << EOF
 --------
-workdir: $PWD
-model: gpt-5.6-sol
-provider: openai
-approval: never
-sandbox: read-only
-reasoning effort: medium
-session id: $SESSION_ID
+${b}workdir:${r} $PWD
+${b}model:${r} $model
+${b}provider:${r} openai
+${b}approval:${r} $approval
+${b}sandbox:${r} $sandbox
+${b}reasoning effort:${r} $effort
+${b}session id:${r} $session_id
 --------
 EOF
-
-# --- fault injection ---
-if [ -f "$STUB_REPLIES/rc-$n" ]; then
-    rc=$(cat "$STUB_REPLIES/rc-$n")
-    echo "stub: injected failure for call $n" >&2
-    exit "$rc"
+fi
+echo "user"
+cat "$CALL_DIR/prompt.md"
+[ ! -f "$STUB_REPLIES/log-$n" ] || cat "$STUB_REPLIES/log-$n"
+[ ! -f "$STUB_REPLIES/sleep-$n" ] || STUB_SLEEP="$(cat "$STUB_REPLIES/sleep-$n")"
+if [ -n "${STUB_SLEEP:-}" ]; then # a slow call that can be interrupted
+    sleep "$STUB_SLEEP" &
+    if [ -n "${STUB_IGNORE_TERM:-}" ]; then
+        trap '' TERM
+    else
+        trap 'kill $!; exit 143' TERM
+    fi
+    echo "$$" > "$CALL_DIR/pid"
+    wait $!
 fi
 
+# --- fault injection ---
+# No line of the stub's own here: Claude reads the end of the log, and a line
+# that names a stub ends the debate under test.
+[ ! -f "$STUB_REPLIES/rc-$n" ] || exit "$(cat "$STUB_REPLIES/rc-$n")"
+
 # --- reply ---
+exec 1>&3 3>&-
 REPLY="$STUB_REPLIES/reply-$n.md"
 if [ ! -f "$REPLY" ]; then
     echo "stub: no scripted reply for call $n" >&2
@@ -100,4 +251,6 @@ else
     # real codex without -o prints the final message to stdout
     cat "$REPLY"
 fi
+# A fault after the reply was written.
+[ ! -f "$STUB_REPLIES/rc-after-$n" ] || exit "$(cat "$STUB_REPLIES/rc-after-$n")"
 exit 0

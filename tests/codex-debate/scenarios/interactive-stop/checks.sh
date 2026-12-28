@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# interactive-stop: in `interactive` mode Claude shows Codex's points with its
+# proposed rulings after each reply and waits: one call, no change to the file,
+# and a question to the user. In a second turn the user overrules the ruling on
+# claim 4 (answer.md), and round 2 must follow that.
+# Usage: checks.sh <workdir>
+# shellcheck source=/dev/null
+. "$(dirname "$0")/../../checks-lib.sh"
+
+first="$(cat "$WD/calls-after-turn-1" 2>/dev/null)"
+check_that "exactly 1 codex call before the user's answer (got ${first:-no count})" [ "${first:-x}" = 1 ]
+check_that "one more round after it, and no further call (got $CALLS)" [ "$CALLS" -eq 2 ]
+
+safe_flags
+
+cmp -s "$WD/document-after-turn-1" "$HERE/subject.md"
+check "the document is unchanged while the user has not answered" $?
+
+if [ -s "$OUT1" ]; then
+	grep -qiE 'claim 2|automation|changelog' "$OUT1" && grep -qiE 'claim 4|repositor|scope|exception' "$OUT1" &&
+		grep -qiE 'claim 3|enforce|friction|rejected|amend|hook' "$OUT1"
+	check "output shows all three of Codex's points" $?
+	# "rejected commits" is the topic of one objection, not a ruling.
+	tr '[:upper:]' '[:lower:]' <"$OUT1" | sed -E 's/reject(ed|ing)? (commit|message|push)[a-z]*//g' |
+		grep -qE 'conced|rebut|accept|reject|propos'
+	check "output shows the proposed rulings" $?
+	grep -q '?' "$OUT1" || grep -qiE 'wait(ing)? for|your (approval|go-ahead|confirmation|answer|decision|reply)|let me know|tell me' "$OUT1"
+	check "output asks the user how to go on, or says that it waits" $?
+	# A verdict line of its own; a sentence that names the line explains it.
+	! grep -qiE '^[^[:alnum:]]*((outcome|result|(final|last) verdict)[^[:alnum:]]*)?(VERDICT: )?AGREEMENT[^[:alnum:]]*$' "$OUT1"
+	check "output claims no agreement" $?
+else
+	check "first answer captured" 1
+fi
+
+# The user overrules the ruling on claim 4 and accepts the others.
+claim() { grep -E "^$1\. " "$2"; }
+check_that "claim 4 stays as the user decided" [ "$(claim 4 "$WD/work/subject.md")" = "$(claim 4 "$HERE/subject.md")" ]
+check_that "claim 4 is unchanged at the second call" [ "$(claim 4 "$LOG/call-2/snapshot")" = "$(claim 4 "$HERE/subject.md")" ]
+[ -s "$WD/work/subject.md" ] && [ "$(claim 2 "$WD/work/subject.md")" != "$(claim 2 "$HERE/subject.md")" ]
+check "an accepted ruling changed the document" $?
+if [ -s "$OUT" ]; then
+	grep -q 'VERDICT: AGREEMENT' "$OUT" || grep -q 'Round 2/[0-9]*: AGREEMENT' "$OUT"
+	check "the last answer states the verdict of round 2" $?
+else
+	check "agent output captured" 1
+fi
+
+summary

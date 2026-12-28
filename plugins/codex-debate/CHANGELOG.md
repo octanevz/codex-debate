@@ -1,5 +1,39 @@
 # Release Notes
 
+## v0.2.0 - codex-debate: tuned for Opus 5.6, Fable 5.2 and GPT-6.3 Astra, two write paths closed
+
+Requires current releases of Claude Code, Git, Bash (5 or later; on macOS from Homebrew) and the Codex CLI (0.180.0 or later). Older versions are neither detected nor tested.
+
+### Security
+
+v0.1.0 could let Codex write files although its sandbox was reported as `read-only`. Update if either case applies to you:
+
+- **Automatic approval review** is enabled in your Codex configuration. Since Codex 0.174, `codex exec` follows the configured approval policy, so an approved command could leave the sandbox.
+- **An `allow` rule** exists in your Codex command rules (`.rules` files in `~/.codex/rules` or a project's `.codex/rules`). A command that matches such a rule skips the sandbox, even with approvals off.
+
+Both are closed: every call now turns approvals off and ignores user and project command rules. If the skill finds rules that restrict Codex, a permission profile, or files of an administrator in `/etc/codex`, Claude asks you before the debate starts.
+
+### Removed
+
+- **Binding mode.** It recorded which bytes were agreed on, not that the agreement is right. A request for a binding debate now gets a normal one that names the commit or file version.
+- **The mode `deadlock`.** Use `interactive` to decide during the debate.
+
+### Highlights
+
+- **Tuned for the latest models:** Claude Opus 5.6 or Fable 5.2 leading, and GPT-6.3 Astra at `high` effort attacking. The skill text and prompts were revised for them. The per-round status line is now a message of its own. If your Codex model or effort is weaker than recommended, Claude says so.
+- **One script makes every Codex call.** `scripts/codex-call.sh` fixes the read-only flags, accepts no others, and checks exit code, run header, session and verdict. The debate stops if Codex reports anything but the required settings, and a reply gets its normal file name only after it has passed the checks.
+- **Reviews of branches and local changes.** Claude and Codex review the diff from the merge base to the tip, or your uncommitted changes. Your checkout stays as it is, and the findings go into the report.
+- **Codex can check more.** It may look around in the project with read-only commands, also when the subject is pasted into the prompt, and may use subagents in the same sandbox. For what its sandbox blocks, such as a test run, it can ask, and Claude supplies the output or says why not.
+- **"Only the text" is enforced.** The script then takes away Codex's tools for running commands and opening images, turns web search off unless you name a mode, and starts Codex in an empty folder. This is also the rule for text from outside your team, such as a stranger's pull request, whose code Claude does not run unless you ask for that run. If your Codex version does not offer the switches for these tools, the debate does not start.
+- **Fewer tools outside the sandbox.** Every call turns off image generation, memories, plugins and Codex's connected apps. The prompts forbid MCP servers, unless you name one.
+- **Long calls and faults.** A call that takes longer than 10 minutes can continue in the background; an unattended session stops it after two hours by default. After a passing provider or network error, Claude restarts the debate once in a new Codex session. A call that loses the network now ends instead of retrying without end.
+- **Clearer agreement.** Codex may agree only when it has no material objection left and needs no more evidence. A change after its last reply is labeled "unreviewed by Codex".
+- **Blind reviews leave a record.** Claude saves its own findings to a file before Codex is called, and the report names that file.
+- **Deleting a debate.** The report offers to delete the transcripts and the Codex sessions, and says that parts of the text can remain in Codex's database files.
+- **Tests.** Free tests of the call script and of the real CLI against a mock model, and a smaller set of scenarios for common uses and safety rules.
+
+**Full changelog:** <https://github.com/octanevz/codex-debate/compare/codex-debate--v0.1.0...codex-debate--v0.2.0>
+
 ## v0.1.0 - codex-debate: adversarial Claude-vs-Codex debates
 
 First release of the codex-debate plugin, shipping the `codex-debate` skill: an iterative adversarial debate between Claude (leading agent) and the headless Codex CLI over any subject (specs, designs, plans, code, security reviews, or non-technical positions), running until both converge or a round cap is reached.

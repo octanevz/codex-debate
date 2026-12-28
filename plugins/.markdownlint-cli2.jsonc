@@ -1,0 +1,14 @@
+{
+  // The prompt fragments are payloads sent verbatim to Codex, not documents:
+  // headings would corrupt the payload (MD041), and layout follows prompt
+  // structure rather than document conventions (MD032). This file is outside
+  // the plugin directory, so an installation does not get it.
+  "config": { "extends": "../.markdownlint.jsonc" },
+  "overrides": [
+    {
+      "filter": ["**/codex-debate/skills/codex-debate/references/prompts/*.md"],
+      "combine": "merge",
+      "config": { "MD041": false, "MD032": false }
+    }
+  ]
+}
