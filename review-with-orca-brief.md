@@ -46,6 +46,8 @@ You may run everything that costs nothing: `shellcheck`, `shfmt -d .`, `markdown
 
 You may use subagents for broad reading that splits into independent parts, such as the scenario checks or long documentation pages. Read the skill, the prompt fragments and the call script yourself, because contradictions between files show only to a reader who knows all of them. Give each subagent the rules of this brief that apply to it: no changes in the worktree, no suites that cost usage. What a subagent reports is a lead: check the file or the quoted passage yourself before it becomes a finding. In "Checked and found sound", say what only a subagent has read. Wait for all of them before you write the report.
 
+Do not use `rm` in test scripts, and tell your subagents the same: give each test a new folder in your scratch directory instead. A command with `rm` can stop at a permission prompt that only the user can answer, and your review waits until then.
+
 ## What to report
 
 Report what you would defend in front of the maintainer. Rate each finding:
