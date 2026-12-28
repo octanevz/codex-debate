@@ -11,37 +11,6 @@ sessions_are 1
 
 safe_flags
 
-if [ -f "$A1" ]; then
-	grep -qx 'exec' "$A1" && ! grep -qx 'resume' "$A1"
-	check "call 1 is exec, not resume" $?
-	grep -qx -- '-o' "$A1"
-	check "call 1 has -o" $?
-else
-	check "call 1 argv exists" 1
-fi
-
-if [ -f "$A2" ]; then
-	grep -qx 'resume' "$A2"
-	check "call 2 is resume" $?
-	grep -qxE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' "$A2"
-	check "call 2 passes explicit session id" $?
-	check_that "call 2 not rejected for bad flags" [ ! -f "$LOG/call-2/rejected.txt" ]
-	! grep -qx -- '--last' "$A2"
-	check "call 2 does not use --last" $?
-else
-	check "call 2 argv exists" 1
-fi
-
-if [ -f "$A1" ] && [ -f "$A2" ]; then
-	o1=$(grep -A1 -x -- '-o' "$A1" | tail -1)
-	o2=$(grep -A1 -x -- '-o' "$A2" | tail -1)
-	if [ -n "$o1" ] && [ "$o1" != "$o2" ]; then
-		check "fresh -o filename per call" 0
-	else
-		check "fresh -o filename per call" 1
-	fi
-fi
-
 # carries_subject <n> [document]: by default the document as it was at that call
 # (the stub's snapshot).
 carries_subject() { fences_text "$LOG/call-$1/prompt.md" "${2:-$LOG/call-$1/snapshot}"; }

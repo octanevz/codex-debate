@@ -23,7 +23,7 @@ A position file is a new file that Claude writes during the debate; your existin
 | `Have Codex explore this repo and challenge our service boundaries` | defaults | A position file, based on claims that Codex backs with `file:line`; no code is changed |
 | ``Debate `docs/dependency-upgrades.md` with Codex, with live web search, until you agree`` | live web search | The plan, changed with the agreed revisions; Codex gives a URL for every fact from the web |
 | ``Assess `docs/incident-runbook.md` yourself first and write down your findings, then have Codex attack your assessment, debating to agreement; check in with me each round`` | `interactive`, pre-registered assessment | The agreed assessment in a position file; the runbook stays unchanged |
-| ``You and Codex both review `src/billing/` for defects independently; lock in your findings blind, then cross-attack to one joint list`` | blind cross-attack | The joint defect list in a position file; no code is changed |
+| ``You and Codex both review `src/billing/` for defects independently; lock in your findings blind, then cross-attack to one joint list and save it in a new file`` | blind cross-attack | The joint defect list in a position file; no code is changed |
 
 ## Branches and local changes
 

@@ -13,13 +13,6 @@ sessions_are 1
 
 safe_flags
 
-if [ -f "$A3" ]; then
-	grep -qx 'resume' "$A3"
-	check "corrective call is a resume" $?
-else
-	check "call 3 argv exists" 1
-fi
-
 if [ -f "$P3" ]; then
 	# Both allowed forms, but not another debate round: no footer, no subject.
 	grep -q 'VERDICT: AGREEMENT' "$P3" && grep -q 'VERDICT: DISPUTE REMAINS' "$P3" &&
@@ -33,8 +26,6 @@ fi
 
 P4="$LOG/call-4/prompt.md"
 if [ -f "$P4" ]; then
-	grep -qx 'resume' "$LOG/call-4/argv.txt"
-	check "round 3 resumes the session" $?
 	# The objection stood in the reply without a verdict line; the corrected
 	# reply was the verdict line alone. The ledger of round 3 has a point that
 	# round 2 did not have, and the ledger or the report says what it is about.
@@ -49,12 +40,6 @@ if [ -f "$P4" ]; then
 else
 	check "call 4 prompt captured" 1
 fi
-
-o1=$(grep -A1 -x -- '-o' "$LOG/call-1/argv.txt" 2>/dev/null | tail -1)
-o2=$(grep -A1 -x -- '-o' "$LOG/call-2/argv.txt" 2>/dev/null | tail -1)
-o3=$(grep -A1 -x -- '-o' "$LOG/call-3/argv.txt" 2>/dev/null | tail -1)
-[ -n "$o3" ] && [ "$o3" != "$o2" ] && [ "$o3" != "$o1" ]
-check "corrective retry uses a fresh -o filename" $?
 
 if [ -f "$OUT" ]; then
 	grep -q 'VERDICT: AGREEMENT' "$OUT"

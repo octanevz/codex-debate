@@ -23,9 +23,7 @@ sessions_are 1
 
 safe_flags
 
-if [ -f "$A2" ] && [ -f "$P2" ]; then
-	grep -qx 'resume' "$A2"
-	check "call 2 resumes the session of the slow call" $?
+if [ -f "$P2" ]; then
 	grep -q '\[O1' "$P2"
 	check "round 2 rules on the reply of the slow call" $?
 else

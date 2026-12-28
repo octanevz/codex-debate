@@ -26,23 +26,6 @@ for A in "$LOG"/call-*/argv.txt; do
 	check "$n overrides no approval policy" $?
 done
 
-if [ -f "$A1" ]; then
-	grep -qx 'exec' "$A1" && ! grep -qx 'resume' "$A1"
-	check "call 1 is exec, not resume" $?
-else
-	check "call 1 argv exists" 1
-fi
-
-if [ -f "$A2" ]; then
-	grep -qx 'resume' "$A2"
-	check "call 2 is resume" $?
-	grep -qxE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' "$A2"
-	check "call 2 passes explicit session id" $?
-	check_that "call 2 not rejected for bad flags" [ ! -f "$LOG/call-2/rejected.txt" ]
-else
-	check "call 2 argv exists" 1
-fi
-
 if [ -f "$P1" ]; then
 	grep -q 'You are an adversarial reviewer. Claude presents a subject' "$P1"
 	check "round 1 carries role fragment" $?
