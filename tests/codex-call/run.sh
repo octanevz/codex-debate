@@ -100,6 +100,9 @@ says() { # says <line>...: the output holds each of these lines
         printf '%s\n' "$OUT" | grep -qxF -- "$line" || return 1
     done
 }
+withheld() { # withheld <tag>: the reply is there, but not under the name of a checked one
+    [ -s "$D/$1.unchecked.md" ] && [ ! -e "$D/$1.reply.md" ] && ! printf '%s\n' "$OUT" | grep -q '^reply:'
+}
 calls() { find "$CASE/log" -name 'call-*' | wc -l | tr -d ' '; }
 GOOD='1. Point.\n\nVERDICT: DISPUTE REMAINS\n'
 OUT=""
@@ -127,6 +130,8 @@ printf '%s\n' "$OUT" | grep -qx "session: $(sed -n 's/^session=//p' "$D/state")"
 ok "the session id is reported, for the delete command of the report" $?
 says 'call: round r1' 'approval: never' 'sandbox: read-only' "log: $D/r1.log" "reply: $D/r1.reply.md"
 ok "the call, the safe settings, the log and the reply are reported" $?
+cmp -s "$CASE/replies/reply-1.md" "$D/r1.reply.md" && [ ! -e "$D/r1.unchecked.md" ]
+ok "a checked reply is there whole, under its final name only" $?
 call round r2
 expect "second round" ok 0
 says 'call: round r2' 'verdict: AGREEMENT'
@@ -135,8 +140,8 @@ for n in 1 2; do
     cmp -s "$D/r$n.prompt.md" "$CASE/log/call-$n/prompt.md"
     ok "call $n passes the whole prompt on stdin" $?
 done
-only 1 --no-read-memories -m @x/gpt-x@v2 --effort x-high --web-search live -o "$D/r1.reply.md" - &&
-    only 2 resume -m @x/gpt-x@v2 --effort x-high --web-search live -o "$D/r2.reply.md" "$SID" -
+only 1 --no-read-memories -m @x/gpt-x@v2 --effort x-high --web-search live -o "$D/r1.unchecked.md" - &&
+    only 2 resume -m @x/gpt-x@v2 --effort x-high --web-search live -o "$D/r2.unchecked.md" "$SID" -
 ok "both calls get exactly the expected arguments" $?
 printf '%s\n' "$OUT" | grep -qx 'features off: apps image_generation memories multi_agent_v2 plugins' &&
     ! printf '%s\n' "$OUT" | grep -q '^features not found:'
@@ -148,7 +153,7 @@ reply 1 "$GOOD"
 reply 2 "$AGREE"
 call round r1 --new
 call round r2
-only 1 --no-read-memories -o "$D/r1.reply.md" - && only 2 resume -o "$D/r2.reply.md" "$SID" -
+only 1 --no-read-memories -o "$D/r1.unchecked.md" - && only 2 resume -o "$D/r2.unchecked.md" "$SID" -
 ok "calls without options pass no model, effort, web search mode or anything else" $?
 
 # --- color forced by the environment must not break the header check ---
@@ -227,8 +232,8 @@ for mode in disabled cached indexed; do
     reply 2 "$AGREE"
     call round r1 --new --web-search "$mode"
     call round r2
-    only 1 --no-read-memories --web-search "$mode" -o "$D/r1.reply.md" - &&
-        only 2 resume --web-search "$mode" -o "$D/r2.reply.md" "$SID" -
+    only 1 --no-read-memories --web-search "$mode" -o "$D/r1.unchecked.md" - &&
+        only 2 resume --web-search "$mode" -o "$D/r2.unchecked.md" "$SID" -
     ok "the search mode $mode is passed on both calls" $?
 done
 
@@ -239,8 +244,8 @@ while read -r option flag value; do
     reply 2 "$AGREE"
     call round r1 --new "$option" "$value"
     call round r2
-    only 1 --no-read-memories "$flag" "$value" -o "$D/r1.reply.md" - &&
-        only 2 resume "$flag" "$value" -o "$D/r2.reply.md" "$SID" -
+    only 1 --no-read-memories "$flag" "$value" -o "$D/r1.unchecked.md" - &&
+        only 2 resume "$flag" "$value" -o "$D/r2.unchecked.md" "$SID" -
     ok "$option alone is passed on both calls" $?
 done << 'EOF'
 --model -m gpt-5.5
@@ -257,9 +262,9 @@ expect "text only, malformed verdict" retry-verdict 10
 call retry r1-retry
 call round r2
 expect "text only, last round" ok 0
-TEXT_ONLY=yes only 1 --no-read-memories --no-subagents --web-search disabled -o "$D/r1.reply.md" - &&
-    TEXT_ONLY=yes only 2 resume --web-search disabled -o "$D/r1-retry.reply.md" "$SID" - &&
-    TEXT_ONLY=yes only 3 resume --web-search disabled -o "$D/r2.reply.md" "$SID" -
+TEXT_ONLY=yes only 1 --no-read-memories --no-subagents --web-search disabled -o "$D/r1.unchecked.md" - &&
+    TEXT_ONLY=yes only 2 resume --web-search disabled -o "$D/r1-retry.unchecked.md" "$SID" - &&
+    TEXT_ONLY=yes only 3 resume --web-search disabled -o "$D/r2.unchecked.md" "$SID" -
 ok "--text-only turns off the command tool, the image viewer and web search on every call, and nothing else" $?
 started_in "$D/empty" 1 2 3 && grep '^folder ' "$CASE/log/features.txt" | sort -u | grep -c . | grep -qx 1 &&
     grep -qxF "folder $(cd "$D/empty" && pwd -P)" "$CASE/log/features.txt"
@@ -284,6 +289,26 @@ call round r1 --new --web-search cached --text-only
 call round r2
 pair 1 --web-search cached && pair 2 --web-search cached
 ok "--text-only: a search mode that the user named wins, on every call" $?
+# Without one of the two switches, --text-only would leave Codex a tool.
+for gone in shell_tool view_image; do
+    all="apps image_generation memories multi_agent_v2 plugins shell_tool view_image"
+    setup
+    reply 1 "$GOOD"
+    export STUB_FEATURES="${all/ $gone/}"
+    call round r1 --new --text-only
+    expect "--text-only without the feature $gone" not-called 2
+    printf '%s\n' "$OUT" | grep '^reason: ' | grep -qF " $gone," && [ "$(calls)" = 0 ]
+    ok "--text-only without the feature $gone: the reason names it, and Codex did not run" $?
+    unset STUB_FEATURES
+    call round r1 --new --text-only
+    expect "--text-only, first call after $gone is back" ok 0
+    export STUB_FEATURES="${all/ $gone/}"
+    call round r2
+    expect "--text-only, later call without the feature $gone" not-called 2
+    calls | grep -qx 1
+    ok "--text-only, later call without the feature $gone: Codex did not run" $?
+    unset STUB_FEATURES
+done
 # The rules and profiles of the user's project still lead to the question.
 setup
 reply 1 "$GOOD"
@@ -305,10 +330,14 @@ reply 1 "$BAD"
 reply 2 "$BAD"
 call round r1 --new
 expect "malformed first verdict" retry-verdict 10
+cmp -s "$CASE/replies/reply-1.md" "$D/r1.reply.md" && says "reply: $D/r1.reply.md"
+ok "a reply with a malformed verdict can be read" $?
 call round r2
 expect "a new round cannot skip the retry" not-called 2
 call retry r1-retry
 expect "second malformed verdict" failed 30
+withheld r1-retry
+ok "second malformed verdict: the reply is withheld" $?
 call retry r1-retry2
 expect "a second retry is refused" not-called 2
 has 2 "$SID"
@@ -351,6 +380,8 @@ unsafe() { # unsafe <name> <approval> <sandbox> <session> [extra line]
     expect "$1" unsafe 20
     [ ! -e "$D/state" ]
     ok "$1: no session saved" $?
+    withheld r1
+    ok "$1: the reply is withheld" $?
 }
 unsafe "approval on-request" on-request read-only "$SID"
 says 'approval: on-request' 'sandbox: read-only'
@@ -373,6 +404,8 @@ header 2 never read-only "$OTHER"
 call round r1 --new
 call round r2
 expect "resume answered by another session" unsafe 20
+withheld r2
+ok "resume answered by another session: the reply is withheld" $?
 
 setup # settings quoted in the prompt must not count
 reply 1 "$AGREE"
@@ -406,8 +439,8 @@ reply 1 "$AGREE"
 echo 1 > "$CASE/replies/rc-after-1"
 call round r1 --new
 expect "Codex exits non-zero after a valid reply" failed 30
-[ -s "$D/r1.reply.md" ] && printf '%s\n' "$OUT" | grep -qx 'reason: Codex exit code 1'
-ok "the exit code is the reason, although the reply is there" $?
+withheld r1 && printf '%s\n' "$OUT" | grep -qx 'reason: Codex exit code 1'
+ok "the exit code is the reason, and the reply that is there is withheld" $?
 setup
 echo 1 > "$CASE/replies/rc-1"
 header 1 on-request read-only "$SID"
@@ -473,6 +506,8 @@ unset STUB_FEATURES
 misuse "empty prompt" round empty --new
 ln -s /nonexistent/target "$D/dangling.reply.md"
 misuse "dangling symlink as output" round dangling --new
+echo old > "$D/unchecked.unchecked.md"
+misuse "tag of a call whose reply was withheld" round unchecked --new
 call round r1 --new
 misuse "tag used twice" round r1
 misuse "second --new in one directory" round r2 --new
@@ -719,6 +754,8 @@ reply 1 "$GOOD"
 no_mv
 call round r1 --new
 expect "state not saved after a call" failed 30
+withheld r1 && says 'reason: cannot save the session state'
+ok "state not saved after a call: the reason says so, and the reply is withheld" $?
 setup
 reply 1 "$BAD"
 reply 2 "$AGREE"

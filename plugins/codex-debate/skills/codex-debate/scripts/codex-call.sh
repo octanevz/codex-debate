@@ -18,6 +18,8 @@
 #
 # Reads <dir>/<tag>.prompt.md; writes <dir>/<tag>.reply.md, <dir>/<tag>.log,
 # <dir>/state and, with --text-only, the empty folder <dir>/empty.
+# The reply gets that name only with `ok` or `retry-verdict`; until then, and
+# after any other result, it is <dir>/<tag>.unchecked.md.
 # The last output line and the exit code give the result:
 #   RESULT: ok             0
 #   RESULT: not-called     2  bad usage, setup or prompt; no Codex turn
@@ -97,10 +99,13 @@ matches "$TAG" '[a-z0-9-]+' || not_called "tag must match [a-z0-9-]+: $TAG"
 
 PROMPT="$DIR/$TAG.prompt.md"
 REPLY="$DIR/$TAG.reply.md"
+# Codex writes here. A caller that prints the reply in the same command as this
+# script, whatever the result, must not get one that failed the checks.
+UNCHECKED="$DIR/$TAG.unchecked.md"
 LOG="$DIR/$TAG.log"
 STATE="$DIR/state"
 [ -s "$PROMPT" ] || not_called "missing or empty prompt: $PROMPT"
-for f in "$REPLY" "$LOG"; do
+for f in "$REPLY" "$UNCHECKED" "$LOG"; do
     ! exists "$f" || not_called "tag already used: $f exists"
 done
 
@@ -257,6 +262,12 @@ for f in $OFF_FEATURES; do
         features_unknown="$features_unknown $f"
     fi
 done
+# For --text-only these two are the promise itself, so no call without them.
+if [ "$text_only" = yes ]; then
+    for f in shell_tool view_image; do
+        known "$f" || not_called "--text-only is not possible: this Codex does not list the feature $f, so the script cannot turn it off"
+    done
+fi
 for f in $ENDLESS_FEATURES; do
     ! known "$f" || disable+=(--disable "$f")
 done
@@ -282,7 +293,7 @@ cmd+=(-c 'default_permissions=":read-only"' --color never "${isolate[@]}" "${dis
 [ -z "$model" ] || cmd+=(-m "$model")
 [ -z "$effort" ] || cmd+=(--effort "$effort")
 [ -z "$web_search" ] || cmd+=(--web-search "$web_search")
-cmd+=(-o "$REPLY")
+cmd+=(-o "$UNCHECKED")
 [ "$NEW" = yes ] || cmd+=("$session")
 cmd+=(-)
 
@@ -359,14 +370,13 @@ session="$seen_session"
 # Not the reason that allows a restart: whoever stopped the call wanted it to end.
 [ "$interrupted" = no ] || finish failed 30 "the call was interrupted (Codex exit code $codex_rc)"
 [ "$codex_rc" -eq 0 ] || finish failed 30 "Codex exit code $codex_rc"
-[ -f "$REPLY" ] || finish failed 30 "no reply file"
-grep -q '[^[:space:]]' "$REPLY" || finish failed 30 "empty reply"
-echo "reply: $REPLY"
+[ -f "$UNCHECKED" ] || finish failed 30 "no reply file"
+grep -q '[^[:space:]]' "$UNCHECKED" || finish failed 30 "empty reply"
 
-verdict="$(grep -v '^[[:space:]]*$' "$REPLY" | tail -n 1)"
+verdict="$(grep -v '^[[:space:]]*$' "$UNCHECKED" | tail -n 1)"
 verdict=${verdict%$'\r'} # a CRLF line end
 verdict_ok=no
-[ "$(grep -c '^VERDICT:' "$REPLY")" -eq 1 ] &&
+[ "$(grep -c '^VERDICT:' "$UNCHECKED")" -eq 1 ] &&
     matches "$verdict" 'VERDICT: (AGREEMENT|DISPUTE REMAINS)' && verdict_ok=yes
 
 # Save before reporting, so that a malformed first verdict can be corrected.
@@ -374,8 +384,12 @@ pending_retry=no
 [ "$verdict_ok" = yes ] || [ "$TYPE" = retry ] || pending_retry=yes
 save_state || finish failed 30 "cannot save the session state"
 
+[ "$verdict_ok" = yes ] || [ "$TYPE" = round ] ||
+    finish failed 30 "the verdict is still malformed after one retry"
+
+mv "$UNCHECKED" "$REPLY" || finish failed 30 "cannot save the reply"
+echo "reply: $REPLY"
 if [ "$verdict_ok" = no ]; then
-    [ "$TYPE" = round ] || finish failed 30 "the verdict is still malformed after one retry"
     finish retry-verdict 10 "the reply does not end with exactly one valid verdict line"
 fi
 echo "verdict: ${verdict#VERDICT: }"
