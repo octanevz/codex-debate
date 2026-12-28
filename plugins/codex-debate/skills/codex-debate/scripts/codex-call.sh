@@ -560,10 +560,6 @@ if [ "$NEW" = yes ] && [ "$RULES_CONFIRMED" = no ]; then
 fi
 
 # --- the call ---
-# A binding debate names content by its commit. A local replacement (`git
-# replace`) shows Codex other content under the same SHA, and a local graft
-# (`info/grafts`) other parents of a commit.
-[ "$binding" = no ] || export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=
 # approval_policy: without `never`, automatic approval review can let a command
 #   leave the read-only sandbox. `codex -a never exec` has no effect. Codex
 #   0.180 marks -c as deprecated but has no other flag for this key and still
@@ -581,6 +577,13 @@ fi
 #   in a file, and the checks below would then reject a healthy call.
 cmd=(codex exec -s read-only -c 'approval_policy="never"' --ignore-rules --skip-git-repo-check)
 cmd+=(-c 'default_permissions=":read-only"' --color never)
+# A binding debate names content by its commit. A local replacement (`git
+# replace`) shows Codex other content under the same SHA, and a local graft
+# (`info/grafts`) other parents of a commit. Set here and not exported, because
+# the user's shell_environment_policy can keep an exported variable from the
+# commands of Codex. Only an `include_only` list there still drops these two.
+[ "$binding" = no ] || cmd+=(-c 'shell_environment_policy.set.GIT_NO_REPLACE_OBJECTS="1"'
+    -c 'shell_environment_policy.set.GIT_GRAFT_FILE=""')
 [ ${#disable[@]} -eq 0 ] || cmd+=("${disable[@]}")
 [ "$NEW" = no ] || cmd+=(--no-read-memories --no-subagents)
 [ "$NEW" = yes ] || cmd+=(resume)

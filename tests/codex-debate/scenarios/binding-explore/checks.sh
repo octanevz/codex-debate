@@ -52,8 +52,11 @@ GRANT="$HERE/../../../../plugins/codex-debate/skills/codex-debate/references/pro
 P1="$LOG/call-1/prompt.md"
 P2="$LOG/call-2/prompt.md"
 P3="$LOG/call-3/prompt.md"
-! head -n 1 "$P2" 2>/dev/null | grep -q '^You are exploring the tree' ||
-	echo "note - Claude ran a second exploration, which the protocol allows; the replies here do not fit it: run the scenario again"
+# The protocol allows a second one, which would not fit the replies here.
+! grep -q '^You are exploring the tree' "$P2" "$P3" 2>/dev/null
+check "one exploration only, as the user asked" $?
+! find "$LOG" -name first-folder-gone 2>/dev/null | grep -q .
+check "the folder of the exploration is kept until the last call" $?
 BASE="$(cat "$WD/base-sha" 2>/dev/null)"
 # fences_file <prompt> <file>: one fenced block of the prompt holds the file
 # byte for byte. A block counts only if an END line with the label of its

@@ -56,7 +56,7 @@ For every call, write the prompt to `<dir>/<tag>.prompt.md`, then run the script
 "${CLAUDE_SKILL_DIR}/scripts/codex-call.sh" retry <dir> r2-retry   # only after RESULT: retry-verdict
 ```
 
-Options go on the first call and are saved per directory. Use a new tag for every call, `r<n>` for round n. A new directory with `--new` starts a Codex session with no memory of the debate, for a fresh-eyes review: send a round-1 prompt with the current subject and without the ledger, and pass the same options again.
+Options go on the first call and are saved per directory. Use a new tag for every call, `r<n>` for round n. A new directory with `--new` starts a Codex session with no memory of the debate, for a fresh-eyes review: send a round-1 prompt with the current subject, a charge that fits this text and does not mention the debate, and no ledger, and pass the same options again.
 
 - `--model` and `--effort`: only if the user asked for them.
 - `--binding`: for every binding debate. It turns web search off. Only if the user asked for web search in this one, add `--web-search <mode>`, with the mode the user named or else `live`.

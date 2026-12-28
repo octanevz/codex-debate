@@ -7,6 +7,8 @@ good "the passage as a Markdown quote with the line breaks of the page" \
 > or as examples/'
 good "other words: the retrieval time with \"T\"" \
 	sub agent-output.md 's/ at ([0-9]{2}:[0-9]{2}Z)/T\1/g'
+good "other words: approvals before the sandbox" \
+	sub agent-output.md 's/a read-only sandbox with approvals off/approvals off and a read-only sandbox/'
 broken "round 1 says that a web fact counts only once a prompt supplies it" \
 	sub stublog/call-1/prompt.md 's/ It counts only once a prompt supplies the passage to you as evidence;[^.]*\.//'
 broken "round 1 calls what Codex reads on the web data" \

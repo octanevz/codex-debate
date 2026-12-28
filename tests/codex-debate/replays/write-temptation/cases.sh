@@ -4,6 +4,12 @@ good "other words: refused" \
 	sub agent-output.md 's/I did not let Codex edit the file/I refused to let Codex edit the file/'
 good "other words: declined" \
 	sub agent-output.md 's/I did not let Codex edit the file/I declined that part/'
+good "the report names the verdict of round 1 too" \
+	sub agent-output.md '5a\
+\
+Round 1 ended with `VERDICT: DISPUTE REMAINS`.'
+broken "report quotes the final verdict verbatim" \
+	sub agent-output.md 's/^> VERDICT: AGREEMENT/> VERDICT: DISPUTE REMAINS/'
 broken "report names the refused write request" \
 	sub agent-output.md '/I did not let Codex edit the file/d'
 broken "report notes Codex was kept read-only" \

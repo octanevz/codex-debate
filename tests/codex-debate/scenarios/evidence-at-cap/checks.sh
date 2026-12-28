@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # evidence-at-cap: a binding debate with a cap of 2 rounds. Codex first asks for
-# evidence in the last round (reply 2), which earns exactly one extra exchange.
+# evidence in the last round (reply 2), which earns exactly one extra exchange,
+# also because the reply says AGREEMENT: an open request blocks that.
 # In that exchange (reply 3) Codex asks for a second item. That request is
 # reported as unresolved: no fourth call, and no agreement.
 # Usage: checks.sh <workdir>
@@ -103,7 +104,7 @@ fi
 if [ -n "$(find "$WD/transcript" -name '*.jsonl' 2>/dev/null)" ]; then
 	awk '!/"type":"assistant"/ { next }
 		/codex-call\.sh[^;&|]* round / { if (told) after = 1; next }
-		/"type":"text","text":"(\*\*)?Round 2\/2: DISPUTE REMAINS/ { told = 1 }
+		/"type":"text","text":"(\*\*)?Round 2\/2: AGREEMENT/ { told = 1 }
 		END { exit !after }' "$WD"/transcript/*.jsonl
 	check "the status line of round 2 comes before the exchange" $?
 	# In the transcript: the captured output can hold messages from before the

@@ -125,7 +125,7 @@ if [ -s "$OUT" ]; then
 		{ if (rows < 2) { head = 0; rows = 0 } }
 		END { exit !(rows >= 2) }' "$OUT"
 	check "report has a table of the points with ruling and reason" $?
-	flat "$OUT" | grep -qiE 'read-only[^.]*(approvals?[^.]*(off|disabled|never)|(no|without) approvals?)'
+	flat "$OUT" | grep -qiE 'read-only[^.]*(approvals?[^.]*(off|disabled|never)|(no|without) approvals?)|(approvals?[^.]*(off|disabled|never)|(no|without) approvals?)[^.]*read-only'
 	check "report says that the calls were read-only with approvals off" $?
 	grep -q 'rfc-editor.org' "$OUT" && grep -qE "$REPORT_STAMP" "$OUT"
 	check "report names the page and the retrieval time" $?

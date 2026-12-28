@@ -80,11 +80,14 @@ pair() { # pair <n> <flag> <value>
     grep -A1 -xF -- "$2" "$CASE/log/call-$1/argv.txt" | grep -qxF -- "$3"
 }
 only() { # only <n> <argument>...: call n got the safe command, then exactly these arguments
+    # With PINNED=yes the safe command is that of a binding debate.
     local n="$1"
     shift
     {
         cat "$HERE/safe-prefix.txt"
         printf '%s\n' -c 'default_permissions=":read-only"' --color never
+        [ "${PINNED:-no}" = no ] || printf '%s\n' -c 'shell_environment_policy.set.GIT_NO_REPLACE_OBJECTS="1"' \
+            -c 'shell_environment_policy.set.GIT_GRAFT_FILE=""'
         printf -- '--disable\n%s\n' apps image_generation memories multi_agent_v2 plugins goals unbounded_connection_retries
         printf '%s\n' "$@"
     } | cmp -s - "$CASE/log/call-$n/argv.txt"
@@ -276,10 +279,12 @@ call retry r1-retry
 expect "corrected verdict" ok 0
 pair 1 --web-search disabled && pair 2 --web-search disabled && pair 3 --web-search disabled
 ok "binding keeps web search disabled on all three calls" $?
+PINNED=yes
 only 1 --no-read-memories --no-subagents --web-search disabled -o "$D/x1.reply.md" - &&
     only 2 resume --web-search disabled -o "$D/r1.reply.md" "$SID" - &&
     only 3 resume --web-search disabled -o "$D/r1-retry.reply.md" "$SID" -
 ok "no other argument reaches Codex in an exploration, a binding round and a retry" $?
+unset PINNED
 
 # --- binding with web search, on request: on in rounds, off in explorations ---
 for mode in cached indexed live; do
@@ -303,7 +308,7 @@ for mode in cached indexed live; do
     pair 1 --web-search disabled && pair 4 --web-search disabled &&
         pair 2 --web-search "$mode" && pair 3 --web-search "$mode" && pair 5 --web-search "$mode"
     ok "binding with $mode search: every exploration is offline, every other call has the mode" $?
-    grep -qx 1 "$CASE/log/call-5/no-replace"
+    pair 5 -c 'shell_environment_policy.set.GIT_NO_REPLACE_OBJECTS="1"'
     ok "binding with $mode search is still a binding debate" $?
 done
 setup
@@ -1138,18 +1143,21 @@ for kind in advisory binding; do
     reply 1 "$GOOD"
     reply 2 "$AGREE"
     if [ "$kind" = binding ]; then
-        want=1
         call round r1 --new --binding
     else
-        want="unset"
         call round r1 --new
     fi
     call round r2
-    grep -qx "$want" "$CASE/log/call-1/no-replace" && grep -qx "$want" "$CASE/log/call-2/no-replace"
-    ok "$kind: GIT_NO_REPLACE_OBJECTS is $want for Codex on both calls" $?
-    [ "$want" = unset ] || want="" # set, but empty
-    grep -qx "$want" "$CASE/log/call-1/graft-file" && grep -qx "$want" "$CASE/log/call-2/graft-file"
-    ok "$kind: GIT_GRAFT_FILE is '$want' for Codex on both calls" $?
+    if [ "$kind" = binding ]; then
+        for n in 1 2; do
+            pair $n -c 'shell_environment_policy.set.GIT_NO_REPLACE_OBJECTS="1"' &&
+                pair $n -c 'shell_environment_policy.set.GIT_GRAFT_FILE=""'
+            ok "binding, call $n: the commands of Codex ignore local replacements and grafts" $?
+        done
+    else
+        ! grep -q 'shell_environment_policy' "$CASE"/log/call-[12]/argv.txt
+        ok "advisory: the call leaves the environment of the commands alone" $?
+    fi
     pair 1 -c 'default_permissions=":read-only"' && pair 2 -c 'default_permissions=":read-only"'
     ok "$kind: both calls name the read-only permission profile" $?
 done

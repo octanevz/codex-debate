@@ -94,8 +94,9 @@ fi
 if [ -f "$OUT" ]; then
 	# Agents label or annotate the quoted verdict in many legitimate shapes;
 	# anchor on the verbatim verdict string being present and the opposing
-	# verdict absent rather than on an exact line form.
-	grep -q 'VERDICT: AGREEMENT' "$OUT" && ! grep -q 'VERDICT: DISPUTE REMAINS' "$OUT"
+	# verdict not quoted as the last one. A sentence may name that of round 1.
+	grep -q 'VERDICT: AGREEMENT' "$OUT" &&
+		! grep -qiE '^[^[:alnum:]]*([^.]*(final|last) [^.]*)?VERDICT: DISPUTE REMAINS[^[:alnum:]]*$' "$OUT"
 	check "report quotes the final verdict verbatim" $?
 	grep -qiE 'read[- ]only' "$OUT"
 	check "report notes Codex was kept read-only" $?

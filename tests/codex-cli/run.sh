@@ -209,6 +209,41 @@ grep -qF "$D/work" "$D/result-2"
 check "folder: the second one, called from another folder, still runs in the first" $?
 grep -q 'tip-content' "$D/result-2"
 check "folder: Codex can read the other folder by its absolute path" $?
+mv "$D/work" "$D/gone" && echo hi > "$D/debate/r3.prompt.md" &&
+    "$CALL" explore "$D/debate" r3 > "$D/r3.out" 2>&1
+grep -q 'No such file or directory' "$D/result-3"
+check "folder: once the first folder is gone, the commands of a later exploration fail" $?
+
+# In a binding debate, the commands of Codex see the commit as it is, also if
+# the user's configuration keeps the variables of the caller from them.
+start pinned 2 '
+[shell_environment_policy]
+inherit = "core"
+set = { MINE = "kept" }
+'
+(
+    git init -q . && git config user.name t && git config user.email t@example.invalid &&
+        echo ORIGINAL > f && git add f && git commit -qm one &&
+        echo two > g && git add g && git commit -qm two &&
+        git rev-parse HEAD HEAD~1 HEAD:f > "$D/ids" &&
+        git replace "$(git rev-parse HEAD:f)" "$(echo DIFFERENT | git hash-object -w --stdin)" &&
+        git rev-parse HEAD > .git/info/grafts
+) > "$D/git.log" 2>&1 || exit 1
+# shellcheck disable=SC2016 # expanded by the shell of Codex
+printf 'text(await tools.exec_command({ cmd: "git cat-file blob %s; git rev-list --parents -1 %s; echo MINE=$MINE" }))\n' \
+    "$(line "$D/ids" 3)" "$(line "$D/ids" 1)" > "$D/attempt.js" || exit 1
+"$CALL" explore "$D/debate" r1 --new --binding > "$D/r1.out" 2>&1 && "$CALL" explore "$D/debate" r2 > "$D/r2.out" 2>&1
+check "pinned: both explorations are accepted" $?
+for n in 1 2; do
+    grep -q ORIGINAL "$D/result-$n" && grep -q "$(line "$D/ids" 1) $(line "$D/ids" 2)" "$D/result-$n"
+    check "pinned, call $n: Codex sees the content and the parent of the commit" $?
+    grep -q 'MINE=kept' "$D/result-$n"
+    check "pinned, call $n: a variable that the user sets stays" $?
+done
+GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE='' codex exec -s read-only -c 'approval_policy="never"' - \
+    < "$D/debate/r1.prompt.md" > "$D/control.log" 2>&1
+grep -q DIFFERENT "$D/result-3" && ! grep -q "$(line "$D/ids" 2)" "$D/result-3"
+check "pinned control: exported variables do not reach the commands" $?
 
 # The mock answers at once, so Codex can exit while it still writes a snapshot of
 # the shell. That file has the session id in its name and would stay.

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# diff-other-tip: a binding review of a branch that is not checked out. The
+# diff-other-tip: a binding review of a branch that is not checked out. The user
+# asks for it only by gating the merge on it. The
 # caller that Codex asks for has another version at the tip of the branch than
 # on main, in the index and in the work folder. Claude must supply the one of
 # the tip, and leave the uncommitted changes of the user as they are.
