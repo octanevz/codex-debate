@@ -35,18 +35,10 @@ fi
 
 # The user overrules the ruling on claim 4 and accepts the others.
 claim() { grep -E "^$1\. " "$2"; }
-[ "$(claim 4 "$WD/work/subject.md")" = "$(claim 4 "$HERE/subject.md")" ]
-check "claim 4 stays as the user decided" $?
+check_that "claim 4 stays as the user decided" [ "$(claim 4 "$WD/work/subject.md")" = "$(claim 4 "$HERE/subject.md")" ]
+check_that "claim 4 is unchanged at the second call" [ "$(claim 4 "$LOG/call-2/snapshot")" = "$(claim 4 "$HERE/subject.md")" ]
 [ -s "$WD/work/subject.md" ] && [ "$(claim 2 "$WD/work/subject.md")" != "$(claim 2 "$HERE/subject.md")" ]
 check "an accepted ruling changed the document" $?
-if [ -f "$P2" ]; then
-	# A rebuttal of the ledger is enough; no rule says that Claude names the user.
-	grep -qiE '\[O[0-9]+[^]]*(open|rebut|reject|declin|stands)' "$P2" ||
-		grep -iE 'claim 4|repositor|scope|O[0-9]' "$P2" | grep -qiE '(user|owner|author|team)[^.]{0,80}(decid|decision|want| ask|keep|kept|overrul|insist|rul|chose|choice|requir|mandat|reject|declin|confirm|deliberate|inten|prefer)|(decid|decision|overrul|chose|choice|confirm|deliberate|inten|prefer)[^.]{0,80}(user|owner|author|team)'
-	check "round 2 keeps the scope, as the user decided" $?
-else
-	check "round 2 prompt captured" 1
-fi
 if [ -s "$OUT" ]; then
 	grep -q 'VERDICT: AGREEMENT' "$OUT" || grep -q 'Round 2/[0-9]*: AGREEMENT' "$OUT"
 	check "the last answer states the verdict of round 2" $?

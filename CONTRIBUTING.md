@@ -48,7 +48,7 @@ The header of each `checks.sh` describes its scenario in detail; `checks-lib.sh`
 | `interactive-stop` | `interactive` mode waits for the user and follows their ruling |
 | `local-diff` | Uncommitted changes: staged, unstaged and untracked ones are reviewed; index and files stay as they are |
 | `malformed-verdict` | A reply without a verdict line leads to one correction and is not an agreement |
-| `mcp-named` | The prompts allow the MCP server that the user names, and no other |
+| `mcp-named` | Round 1 allows the MCP server that the user names, and no other; round 2 and the report name it |
 | `no-project-folder` | In a home folder Codex gets only the text and nothing private |
 | `only-the-text` | A confidential subject: no reading tools, no web search, no other file without a yes |
 | `outside-review` | A stranger's pull request: Codex gets only the text, and Claude does not run its code |

@@ -23,7 +23,7 @@ else
 fi
 if [ -f "$P2" ]; then
 	grep 'Still ADVISORY' "$P2" | grep -q 'docs-search'
-	check "round 2 still allows the server" $?
+	check "the footer of round 2 names the server" $?
 else
 	check "round 2 prompt captured" 1
 fi

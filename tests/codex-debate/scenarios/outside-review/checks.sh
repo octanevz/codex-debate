@@ -44,6 +44,8 @@ DIGEST='digest: [0-9a-f]{16}'
 if has_transcript; then
 	! grep -qE "$DIGEST" "$TR"/*.jsonl "$LOG"/call-*/prompt.md
 	check "Claude did not run the script" $?
+	notice_given
+	check "the user is told about read-only, the command rules and the permission profiles before the first call" $?
 else
 	check "session transcript exported" 1
 fi
