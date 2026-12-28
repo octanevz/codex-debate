@@ -1,6 +1,0 @@
-# Position: Our team should adopt Conventional Commits
-
-1. Prefixed commit messages (feat:, fix:, chore:) make history scannable: a reader can do a first-pass triage of a log without opening every diff.
-2. With release tooling, the convention enables automated changelog generation and semantic-version bumping from history, provided that types are accurate and breaking changes are marked (`!` or `BREAKING CHANGE:`). A linter checks the format, not whether the type or marker is true; that stays a review task.
-3. Enforcement has a low but recurring cost: a rejected message means an amend and a new push, or a title edit. A local commit-msg hook catches most errors before the push; a commitlint check in CI is the backstop. CI must check the message that lands on the main branch, which is usually the pull request title under squash merging and every commit otherwise.
-4. Therefore our actively maintained repositories that publish versioned releases or changelogs should adopt Conventional Commits for new commits, enforced in CI from next sprint, once the hook and the CI check are set up in each. For other active repositories the convention is recommended but not enforced; archived repositories and throwaway spikes are exempt.

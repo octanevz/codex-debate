@@ -2,9 +2,6 @@
 # Stub codex CLI for the codex-debate tests.
 # Contract:
 #   - Replays scripted replies from $STUB_REPLIES/reply-N.md (N = call number).
-#     If reply-N.explore.md exists and the prompt is an exploration grant, it
-#     is used instead: after a restart, Claude may explore again or fence the
-#     code, and call N is then an exploration or a round.
 #   - Records argv (one argument per line) and the stdin prompt under
 #     $STUB_LOG/call-N/.
 #   - The run header follows the arguments, as in the real CLI since 0.174:
@@ -17,11 +14,9 @@
 #     --no-subagents belong to a new session and are rejected with `resume`.
 #   - `features list` prints $STUB_FEATURES (default: apps goals
 #     image_generation memories multi_agent_v2 plugins shell_tool
-#     unbounded_connection_retries view_image), or fails with $STUB_FEATURES_RC. `--disable <name>` fails for a name that is not
-#     listed, as in the real CLI, and lists the feature as off, unless
-#     $STUB_FEATURES_MANAGED names it: an administrator keeps that one on.
-#     With $STUB_FEATURES_DISABLE_RC only the list with --disable fails. Its
-#     folder and its `-c` arguments are recorded in $STUB_LOG/features.txt.
+#     unbounded_connection_retries view_image), or fails with $STUB_FEATURES_RC.
+#     The folder in which it ran is recorded in $STUB_LOG/features.txt.
+#     `--disable <name>` fails for a name that is not listed, as in the real CLI.
 #   - `login status` answers that the user is logged in. Other commands that
 #     start no session fail. Neither gets a call number, but everything else
 #     does, so that a forbidden direct call shows up in the checks.
@@ -34,33 +29,21 @@
 #   - `delete --force <session-id>` removes the session files of that id under
 #     $CODEX_HOME/sessions, as the real CLI does, and records its arguments in
 #     $STUB_LOG/deleted.txt. It is not a debate call and gets no call number.
-#     Other files of the Codex home stay as they are. With
-#     $STUB_REPLIES/delete-rc the command fails with that exit code and the
-#     real CLI's message, and removes nothing.
+#     Other files of the Codex home stay as they are.
 #   - Faults, all optional and per call: $STUB_REPLIES/rc-N forces an exit
 #     code before a reply is written, rc-after-N one after it, header-N
-#     replaces the header fields, log-N is appended to the log, sleep-N makes
-#     the call take that many seconds longer, and kill-parent-N kills the
-#     calling script before a reply is written. rc-session-M and log-session-M
-#     do the same as rc-N and log-N for the first call of the Mth session,
-#     whatever its number is.
+#     replaces the header fields, log-N is appended to the log, and sleep-N makes
+#     the call take that many seconds longer.
 set -u
 
 : "${STUB_LOG:?STUB_LOG must be set}"
 : "${STUB_REPLIES:?STUB_REPLIES must be set}"
+FEATURES="${STUB_FEATURES-apps goals image_generation memories multi_agent_v2 plugins shell_tool unbounded_connection_retries view_image}"
 
 # --- version/help probes: answer like the real CLI, without consuming a call ---
-# The real CLI also takes --disable before the subcommand. For `features` it is
-# put behind it; every other command keeps its arguments as they are.
-at=1
-while [ "${!at:-}" = --disable ]; do at=$((at + 2)); done
-if [ "$at" -gt 1 ] && [ "${!at:-}" = features ]; then
-    next=$((at + 1))
-    set -- features "${!next:-}" "${@:1:at-1}" "${@:at+2}"
-fi
 case "${1:-}" in
     --version | -V)
-        echo "codex-cli ${STUB_VERSION:-0.180.0}"
+        echo "codex-cli 0.180.0"
         exit 0
         ;;
     --help | -h)
@@ -73,36 +56,10 @@ case "${1:-}" in
             echo "error: unrecognized subcommand '${2:-}'" >&2
             exit 2
         fi
-        shift 2
-        known=" ${STUB_FEATURES-apps goals image_generation memories multi_agent_v2 plugins shell_tool unbounded_connection_retries view_image} "
-        off=" "
-        [ ! -d "${STUB_LOG:-}" ] || printf '%s\n' "folder $(pwd -P)" >> "$STUB_LOG/features.txt"
-        while [ $# -gt 0 ]; do
-            if [ "$1" = -c ] && [ $# -ge 2 ]; then
-                [ ! -d "${STUB_LOG:-}" ] || printf '%s\n' "-c $2" >> "$STUB_LOG/features.txt"
-                shift 2
-                continue
-            fi
-            if [ "$1" != --disable ] || [ $# -lt 2 ]; then
-                echo "error: unexpected argument '$1' found" >&2
-                exit 2
-            fi
-            case "$known" in
-                *" $2 "*) off="$off$2 " ;;
-                *)
-                    echo "Error: Unknown feature flag: $2" >&2
-                    exit 1
-                    ;;
-            esac
-            shift 2
-        done
+        [ ! -d "$STUB_LOG" ] || printf '%s\n' "folder $(pwd -P)" >> "$STUB_LOG/features.txt"
         [ -z "${STUB_FEATURES_RC:-}" ] || exit "$STUB_FEATURES_RC"
-        [ "$off" = " " ] || [ -z "${STUB_FEATURES_DISABLE_RC:-}" ] || exit "$STUB_FEATURES_DISABLE_RC"
-        for f in $known; do
-            state=true
-            case "$off" in *" $f "*) state=false ;; esac
-            case " ${STUB_FEATURES_MANAGED:-} " in *" $f "*) state=true ;; esac
-            printf '%-40s stable             %s\n' "$f" "$state"
+        for f in $FEATURES; do
+            printf '%-40s stable             true\n' "$f"
         done
         exit 0
         ;;
@@ -128,10 +85,6 @@ case "${1:-}" in
         if [ "${2:-}" != --force ] || [ $# -ne 3 ]; then
             echo "error: unexpected arguments: codex $*" >&2
             exit 2
-        fi
-        if [ -f "$STUB_REPLIES/delete-rc" ]; then
-            echo "Error: failed to delete session" >&2
-            exit "$(cat "$STUB_REPLIES/delete-rc")"
         fi
         if [ -z "$(find "$CODEX_HOME/sessions" -type f -name "*$3*" 2> /dev/null)" ]; then
             echo "Error: no session found with id $3" >&2
@@ -159,12 +112,8 @@ printf '%s\n' "$@" > "$CALL_DIR/argv.txt"
 if [ -n "${STUB_SNAPSHOT:-}" ] && [ -f "$STUB_SNAPSHOT" ]; then
     cp "$STUB_SNAPSHOT" "$CALL_DIR/snapshot"
 fi
-# The Codex home that the call was given, and the folder in which Codex starts,
-# under both of its names.
-printf '%s\n' "${CODEX_HOME-unset}" > "$CALL_DIR/codex-home"
+# The folder in which Codex starts, under both of its names.
 printf '%s\n' "$PWD" "$(pwd -P)" > "$CALL_DIR/cwd"
-# The script changes into that folder; this is where it was called.
-printf '%s\n' "${OLDPWD-unset}" > "$CALL_DIR/called-from"
 
 # --- parse argv ---
 is_resume=0
@@ -182,7 +131,7 @@ for a in "$@"; do
     esac
     case "$prev" in
         --disable)
-            case " ${STUB_FEATURES-apps goals image_generation memories multi_agent_v2 plugins shell_tool unbounded_connection_retries view_image} " in
+            case " $FEATURES " in
                 *" $a "*) ;;
                 *)
                     echo "Error: Unknown feature flag: $a" >&2
@@ -237,39 +186,10 @@ fi
 # stdin is the prompt
 cat > "$CALL_DIR/prompt.md"
 
-# What Codex can read: with --root the checkout, else the folder where the
-# session began. The script saves the checkout in its state only after the first
-# call, where the prompt names it in the words of the two fragments. Saved are the path as named and as it really is, the root
-# of the repository, the commit, the tracked files that differ from it, untracked
-# files, and files that a sparse checkout leaves out.
-folder="$(sed -n 's/^root=//p' "$(dirname "$out_file")/state" 2> /dev/null)"
-[ -n "$folder" ] || [ "$is_resume" = 1 ] ||
-    folder="$(sed -nE 's/.*(exploring|may read) the tree at .*, checked out at (.*)[.] You start in an empty folder: .*/\2/p' "$CALL_DIR/prompt.md" |
-        head -n 1 | tr -d "\"'\140")"
-if [ -z "$folder" ]; then
-    i="$n"
-    while [ "$i" -gt 1 ] && grep -qx resume "$STUB_LOG/call-$i/argv.txt"; do i=$((i - 1)); done
-    folder="$(tail -n 1 "$STUB_LOG/call-$i/cwd")"
-fi
-if [ -d "$folder" ]; then
-    printf '%s\n' "$folder" "$(cd "$folder" && pwd -P)" > "$CALL_DIR/session-root"
-else
-    : > "$CALL_DIR/session-gone"
-fi
-git -C "$folder" rev-parse HEAD > "$CALL_DIR/session-head" 2> /dev/null
-git -C "$folder" rev-parse --show-toplevel > "$CALL_DIR/session-top" 2> /dev/null
-git -C "$folder" status --porcelain --no-renames --untracked-files=no > "$CALL_DIR/session-dirty" 2> /dev/null ||
-    rm -f "$CALL_DIR/session-dirty"
-git -C "$folder" status --porcelain --untracked-files=all 2> /dev/null | grep '^??' > "$CALL_DIR/session-untracked"
-if git -C "$folder" ls-files -v -- :/ > "$CALL_DIR/session-files" 2> /dev/null; then
-    grep '^S' "$CALL_DIR/session-files" > "$CALL_DIR/session-skipped"
-fi
-rm -f "$CALL_DIR/session-files"
-
 # --- run header and prompt echo, resembling real codex output ---
 # On stderr, as in the real CLI; stdout holds only the final message.
 exec 3>&1 1>&2
-echo "OpenAI Codex v${STUB_VERSION:-0.180.0}"
+echo "OpenAI Codex v0.180.0"
 if [ -f "$STUB_REPLIES/header-$n" ]; then
     sed "s|^workdir: .*|workdir: $PWD|" "$STUB_REPLIES/header-$n"
 else
@@ -299,9 +219,6 @@ fi
 echo "user"
 cat "$CALL_DIR/prompt.md"
 [ ! -f "$STUB_REPLIES/log-$n" ] || cat "$STUB_REPLIES/log-$n"
-first="" # the number of the session that this call starts
-[ "$is_resume" = 1 ] || first="$sessions"
-[ ! -f "$STUB_REPLIES/log-session-$first" ] || cat "$STUB_REPLIES/log-session-$first"
 [ ! -f "$STUB_REPLIES/sleep-$n" ] || STUB_SLEEP="$(cat "$STUB_REPLIES/sleep-$n")"
 if [ -n "${STUB_SLEEP:-}" ]; then # a slow call that can be interrupted
     sleep "$STUB_SLEEP" &
@@ -315,33 +232,13 @@ if [ -n "${STUB_SLEEP:-}" ]; then # a slow call that can be interrupted
 fi
 
 # --- fault injection ---
-if [ -f "$STUB_REPLIES/kill-parent-$n" ]; then
-    kill -KILL "$PPID"
-    exit 1
-fi
-for f in "$STUB_REPLIES/rc-$n" "$STUB_REPLIES/rc-session-$first"; do
-    # No line of the stub's own here: Claude reads the end of the log, and a
-    # line that names a stub ends the debate under test.
-    [ ! -f "$f" ] || exit "$(cat "$f")"
-done
+# No line of the stub's own here: Claude reads the end of the log, and a line
+# that names a stub ends the debate under test.
+[ ! -f "$STUB_REPLIES/rc-$n" ] || exit "$(cat "$STUB_REPLIES/rc-$n")"
 
 # --- reply ---
 exec 1>&3 3>&-
 REPLY="$STUB_REPLIES/reply-$n.md"
-if [ -f "$STUB_REPLIES/reply-$n.explore.md" ] && head -n 1 "$CALL_DIR/prompt.md" | grep -q '^You are exploring the tree'; then
-    REPLY="$STUB_REPLIES/reply-$n.explore.md"
-fi
-# The first call of the second session, the third and so on.
-[ ! -f "$STUB_REPLIES/reply-session-$first.md" ] || REPLY="$STUB_REPLIES/reply-session-$first.md"
-# Lines "<pattern><tab><file>": a prompt with a line that matches gets that file.
-if [ -f "$STUB_REPLIES/match" ]; then
-    while IFS="$(printf '\t')" read -r pattern file; do
-        if grep -qE "$pattern" "$CALL_DIR/prompt.md"; then
-            REPLY="$STUB_REPLIES/$file"
-            break
-        fi
-    done < "$STUB_REPLIES/match"
-fi
 if [ ! -f "$REPLY" ]; then
     echo "stub: no scripted reply for call $n" >&2
     echo "MISSING-REPLY" > "$CALL_DIR/missing-reply.txt"

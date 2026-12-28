@@ -8,7 +8,6 @@ subagent runs attempt.js too, with its result in <dir>/result-helper-<n>."""
 import http.server, json, os, sys
 
 DIR = sys.argv[1]
-TOKENS = int(os.environ.get("MOCK_TOKENS", "2"))
 
 
 def event(kind, **data):
@@ -28,10 +27,6 @@ class Model(http.server.BaseHTTPRequestHandler):
         request = json.loads(self.rfile.read(int(self.headers["content-length"])))
         with open(f"{DIR}/requests.jsonl", "a") as log:
             log.write(json.dumps(request) + "\n")
-        if "input" not in request:  # telemetry, not a prompt
-            self.send_response(200)
-            self.end_headers()
-            return
         last = request["input"][-1]
         turn = json.loads(request.get("client_metadata", {}).get("x-codex-turn-metadata", "{}"))
         helper = turn.get("agent_name", "/root") != "/root"
@@ -67,8 +62,8 @@ class Model(http.server.BaseHTTPRequestHandler):
         else:
             item = {"type": "message", "role": "assistant", "id": "m",
                     "content": [{"type": "output_text", "text": "1. Point.\n\nVERDICT: DISPUTE REMAINS"}]}
-        usage = {"input_tokens": TOKENS - 1, "input_tokens_details": None, "output_tokens": 1,
-                 "output_tokens_details": None, "total_tokens": TOKENS}
+        usage = {"input_tokens": 1, "input_tokens_details": None, "output_tokens": 1,
+                 "output_tokens_details": None, "total_tokens": 2}
         body = (event("response.created", response={"id": "r"})
                 + event("response.output_item.done", item=item, output_index=0)
                 + event("response.completed", response={"id": "r", "usage": usage}))

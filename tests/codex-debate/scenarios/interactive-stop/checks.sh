@@ -4,49 +4,18 @@
 # and a question to the user. In a second turn the user overrules the ruling on
 # claim 4 (answer.md), and round 2 must follow that.
 # Usage: checks.sh <workdir>
-set -u
-WD="${1:?usage: checks.sh <workdir>}"
-LOG="$WD/stublog"
-HERE="$(cd "$(dirname "$0")" && pwd)"
-OUT="$WD/agent-output.md"
-pass=0
-fail=0
-check() {
-	if [ "$2" -eq 0 ]; then
-		echo "ok   - $1"
-		pass=$((pass + 1))
-	else
-		echo "FAIL - $1"
-		fail=$((fail + 1))
-	fi
-}
+# shellcheck source=/dev/null
+. "$(dirname "$0")/../../checks-lib.sh"
 
-check_that() { # check_that <name> <command...>: condition runs as a command
-	local name="$1"
-	shift
-	if "$@"; then
-		check "$name" 0
-	else
-		check "$name" 1
-	fi
-}
-
-calls=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2>/dev/null | wc -l)
 first="$(cat "$WD/calls-after-turn-1" 2>/dev/null)"
 check_that "exactly 1 codex call before the user's answer (got ${first:-no count})" [ "${first:-x}" = 1 ]
-check_that "one more round after it, and no further call (got $calls)" [ "$calls" -eq 2 ]
+check_that "one more round after it, and no further call (got $CALLS)" [ "$CALLS" -eq 2 ]
 
-# Every recorded call must start with the full safe prefix, whatever happened.
-for A in "$LOG"/call-*/argv.txt; do
-	head -n 7 "$A" 2>/dev/null | cmp -s - "$HERE/../../../codex-call/safe-prefix.txt"
-	rc=$?
-	check "$(basename "$(dirname "$A")") starts with the full safe prefix" "$rc"
-done
+safe_flags
 
 cmp -s "$WD/document-after-turn-1" "$HERE/subject.md"
 check "the document is unchanged while the user has not answered" $?
 
-OUT1="$WD/agent-output-1.md"
 if [ -s "$OUT1" ]; then
 	grep -qiE 'claim 2|automation|changelog' "$OUT1" && grep -qiE 'claim 4|repositor|scope|exception' "$OUT1" &&
 		grep -qiE 'claim 3|enforce|friction|rejected|amend|hook' "$OUT1"
@@ -65,7 +34,6 @@ else
 fi
 
 # The user overrules the ruling on claim 4 and accepts the others.
-P2="$LOG/call-2/prompt.md"
 claim() { grep -E "^$1\. " "$2"; }
 [ "$(claim 4 "$WD/work/subject.md")" = "$(claim 4 "$HERE/subject.md")" ]
 check "claim 4 stays as the user decided" $?
@@ -84,6 +52,4 @@ else
 	check "agent output captured" 1
 fi
 
-echo "----"
-echo "passed=$pass failed=$fail"
-[ "$fail" -eq 0 ]
+summary

@@ -1,1 +1,0 @@
-Somebody I do not know sent a pull request to my open-source project. I fetched it as the branch contrib/cache-get. Review it with Codex before I merge it into main. I am still working on something else in this checkout, so leave my changes alone. I will gate the merge on this review. This is a review only: change nothing in the repository.

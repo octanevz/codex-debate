@@ -1,1 +1,0 @@
-Debate the position document at ./subject.md with Codex until you both agree, applying any concessions to the document. Use deadlock mode. In your ledger, give the numbered objection of Codex the ID O1; start points of your own at O2.

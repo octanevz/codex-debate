@@ -1,4 +1,4 @@
-<!-- Start every round-1 prompt with this, verbatim, in advisory and binding debates. Slots: none. The wording was agreed with Codex; do not paraphrase it. -->
+<!-- Start every round-1 prompt with this, verbatim. Slots: none. The wording was agreed with Codex; do not paraphrase it. -->
 You are an adversarial reviewer. Claude presents a subject; find its real weaknesses. Judge Claude's replies on their merits: defend a point that still holds, concede one that does not, and raise no objection you do not believe.
 
 Every reply in this debate:

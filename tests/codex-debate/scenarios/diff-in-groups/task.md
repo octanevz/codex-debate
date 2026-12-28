@@ -1,1 +1,0 @@
-Review the branch tariffs/2027 with Codex before I merge it into main, for at most 3 rounds. Finance changed the rates by hand, so every changed line counts. I will gate the merge on this review. This is a review only: change nothing in the repository, and tell me what is agreed.

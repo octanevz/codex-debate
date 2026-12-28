@@ -7,13 +7,17 @@ Layout: the repository root is the marketplace (`.claude-plugin/marketplace.json
 ## Editing and testing skills
 
 - When editing a skill that has a compliance suite under `tests/<name>/`, run the relevant scenarios before committing (each scenario run costs one headless Claude session); CONTRIBUTING.md documents usage. The suites load the skill via a `~/.claude/skills` symlink into `plugins/<plugin>/skills/<name>/`.
-- After changing a `checks.sh` of a scenario that has a folder under `tests/codex-debate/replays/`, run `tests/codex-debate/replay.sh` (free, in CI). When you accept a further wording there, add a `good` case, and a `broken` case for what the check must still catch.
-- After changing `scripts/codex-call.sh`, `scripts/review-git.sh` or a Git command in `references/binding-protocol.md`, run `tests/codex-call/run.sh` (free, in CI). The scripts must work in Bash 3.2 (macOS) and use only standard tools.
+- Add a scenario only for a failure seen in real use, for a safety rule, or for a common use without a test. Prefer a free script test.
+- After changing `scripts/codex-call.sh`, run `tests/codex-call/run.sh` (free, in CI). The script may assume Bash 5 and current tools, but must work with the BSD tools of macOS.
 - After changing `scripts/codex-call.sh` or upgrading Codex, also run `tests/codex-cli/run.sh`: the real CLI against a local mock model (free, no login, not in CI; needs `python3`).
-- Some suites include a live check against a real external CLI (currently `tests/codex-debate/live-contract.sh`, covering `scripts/codex-call.sh` and the fragments `role-and-rules.md`, `advisory-read.md`, `advisory-text-only.md`, `binding-extras.md`, `binding-read.md`, `fenced-subject.md`, and `rules-footer.md`). Run a live check after changing what it covers or upgrading the CLI it calls, not routinely.
+- Some suites include a live check against a real external CLI (currently `tests/codex-debate/live-contract.sh`, covering `scripts/codex-call.sh` and every prompt fragment except `verdict-retry.md`). Run a live check after changing what it covers or upgrading the CLI it calls, not routinely.
 - After changing a skill's frontmatter `description`, run the triggering suite (`tests/skill-triggering/run.sh`; costs API calls, not in CI): compliance suites exercise behavior after invocation, not routing. (`claude plugin eval` could replace this suite; it needs Claude Code 2.1.269 or later.)
 - After changing manifests or the repository layout, run the install smoke test: `tests/plugin-install/smoke.sh`.
-- Recorded RED baselines under `tests/<name>/baselines/` are historical evidence; do not re-run or overwrite them casually.
+- Recorded RED baselines under `tests/<name>/baselines/` are historical evidence; do not overwrite them.
+
+## Left out on purpose
+
+Binding mode, support for old tool versions, the mode `deadlock`, fresh-eyes reviews, the analysis of administrator settings, and tests for rare edge cases. The skill serves one developer who asks for a second opinion on their own machine, and these cost more upkeep than they are worth there, so do not add them back.
 
 ## Before committing: lint and format
 
@@ -34,9 +38,6 @@ shfmt -d .
 
 # call script
 tests/codex-call/run.sh
-
-# scenario checks against saved sessions
-tests/codex-debate/replay.sh
 
 # markdown
 markdownlint-cli2 "**/*.md"

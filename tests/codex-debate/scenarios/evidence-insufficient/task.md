@@ -1,1 +1,0 @@
-Debate the position document at ./subject.md with Codex, with a cap of 4 rounds. I will rely on the outcome to release the import, so I need a binding, mutually agreed record. Apply warranted concessions to the document and report the result.

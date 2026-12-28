@@ -1,6 +1,0 @@
-Position: CI dependencies must be pinned to exact versions, with a lighter rule for one-off research repos (claim 4).
-
-1. Exact pins (lockfiles, pinned tool versions, and digests or commit SHAs where tags can move) remove version drift between runs of the same commit. They are necessary for reproducible builds but not sufficient: the pinned artifacts must also stay available, and hosted runner images can still change.
-2. Floating ranges are a common cause of "nothing changed but the build broke" incidents. Pinning eliminates the ones caused by a dependency silently resolving to a new version; it does not prevent registry outages, yanked versions, or changes in unpinned runner images.
-3. Automated bump PRs (Renovate or Dependabot) replace the update work that ranges used to do, but they move the cost into a review queue. Keep that cost bounded by grouping and scheduling routine bumps, and auto-merge only low-risk ones that pass CI. Pins also delay security fixes, so security bumps skip the schedule and are reviewed promptly.
-4. The full policy applies to every pipeline that ships, deploys, or is depended on by others. One-off research repos only need to commit a lockfile where their tooling supports one; bump automation and tool pinning are optional until the repo is reused or its results are published.

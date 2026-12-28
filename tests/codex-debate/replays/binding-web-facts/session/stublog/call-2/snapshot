@@ -1,5 +1,0 @@
-# Position: sample domains in our documentation
-
-1. Placeholder domain names in the code samples of our public documentation are only `example.com`, `example.net`, `example.org`, names under one of these three, or names under the top-level domain `.example`. Authors may choose descriptive labels, such as `api.example.com` or `shop.example`, to keep a sample easy to follow. This rule does not cover real domains that a sample has to name in order to work, such as the endpoints of our own services.
-2. The names in claim 1 are reserved for documentation (RFC 2606, sections 2 and 3; RFC 6761, section 6.5). Authors must not invent other placeholder names, even names that are unregistered on the day they write the page: somebody else may register such a name later, and the sample would then point to a domain that we do not control.
-3. How the LinkCheck service that tests our published pages treats these names is not confirmed. Until it is confirmed for the service as we run it, authors must not assume that LinkCheck skips them, or that no extra configuration is needed.

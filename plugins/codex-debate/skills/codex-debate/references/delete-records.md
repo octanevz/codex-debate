@@ -1,6 +1,6 @@
 # Deleting the records of a debate
 
-Only after the user's yes. Delete every directory with transcripts and every session of the debate: each restart and each fresh-eyes review started one more of both. This command removes one session:
+Only after the user's yes. Delete every directory with transcripts and every session of the debate: a restart started one more of both. This command removes one session:
 
 ```bash
 (cd / && CODEX_HOME="${CODEX_HOME:-$HOME/.codex}" codex delete --force <session-id>)

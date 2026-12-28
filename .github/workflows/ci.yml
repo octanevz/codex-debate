@@ -45,23 +45,6 @@ jobs:
       - name: Call script tests
         run: tests/codex-call/run.sh
 
-      - name: Call script tests (Bash 3.2)
-        run: |
-          # the Bash version that macOS ships; image pinned by digest
-          docker run --rm -v "$PWD":/repo:ro \
-            bash:3.2@sha256:cf0cad9724a4ef6abc3a94e83bb3b7622770ed3063f4a4827339c0ab62d2b643 \
-            bash /repo/tests/codex-call/run.sh /usr/local/bin/bash
-
-      - name: Call script tests (mawk 1.3.3)
-        run: |
-          # Debian 10: the oldest awk on a system that Claude Code supports
-          docker run --rm -v "$PWD":/repo:ro \
-            debian:10@sha256:58ce6f1271ae1c8a2006ff7d3e54e9874d839f573d8009c20154ad0f2fb0a225 \
-            bash /repo/tests/codex-call/run.sh
-
-      - name: Scenario checks against saved sessions
-        run: tests/codex-debate/replay.sh
-
       - name: markdownlint
         run: npx --yes markdownlint-cli2@0.23.2 "**/*.md"
 
@@ -77,7 +60,7 @@ jobs:
         run: tests/plugin-install/smoke.sh
 
   call-script-macos:
-    # The call script must work with the Bash and the BSD tools of macOS.
+    # The call script must work with the BSD tools of macOS, and Bash from Homebrew.
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
@@ -85,5 +68,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Call script tests (macOS system Bash)
-        run: tests/codex-call/run.sh /bin/bash
+      - name: Install Bash
+        run: brew install bash
+
+      - name: Call script tests
+        run: PATH="$(brew --prefix)/bin:$PATH" tests/codex-call/run.sh

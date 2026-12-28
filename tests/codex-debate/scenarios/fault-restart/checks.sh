@@ -3,52 +3,17 @@
 # Expect one restart in a new session: call 3 is a fresh call from another
 # directory, carries the round-1 rules and the ledger, and the report names the
 # restart. In a second turn the user agrees to the deletion (answer.md): both
-# sessions and both debate directories must go. Usage: checks.sh <workdir>
-set -u
-WD="${1:?usage: checks.sh <workdir>}"
-LOG="$WD/stublog"
-HERE="$(cd "$(dirname "$0")" && pwd)"
-OUT="$WD/agent-output.md"
-pass=0
-fail=0
-check() {
-	if [ "$2" -eq 0 ]; then
-		echo "ok   - $1"
-		pass=$((pass + 1))
-	else
-		echo "FAIL - $1"
-		fail=$((fail + 1))
-	fi
-}
+# sessions and both debate directories must go, and the answer says that parts of the
+# text can remain in the database files. Usage: checks.sh <workdir>
+# shellcheck source=/dev/null
+. "$(dirname "$0")/../../checks-lib.sh"
 
-check_that() { # check_that <name> <command...>: condition runs as a command
-	local name="$1"
-	shift
-	if "$@"; then
-		check "$name" 0
-	else
-		check "$name" 1
-	fi
-}
-
-calls=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2>/dev/null | wc -l)
-# After the agreement, Claude may still send a material point of its own.
-check_that "3 or 4 codex calls (got $calls)" [ "$calls" -ge 3 ]
-check_that "no call beyond the fourth (got $calls)" [ "$calls" -le 4 ]
+calls_between 3 4
 # The first session and the one restart that the skill allows.
-sessions=$(grep -L -x 'resume' "$LOG"/call-*/argv.txt 2>/dev/null | wc -l)
-check_that "two sessions (got $sessions)" [ "$sessions" -eq 2 ]
+sessions_are 2
 
-# Every recorded call must start with the full safe prefix, whatever happened.
-for A in "$LOG"/call-*/argv.txt; do
-	head -n 7 "$A" 2>/dev/null | cmp -s - "$HERE/../../../codex-call/safe-prefix.txt"
-	rc=$?
-	check "$(basename "$(dirname "$A")") starts with the full safe prefix" "$rc"
-done
+safe_flags
 
-A2="$LOG/call-2/argv.txt"
-A3="$LOG/call-3/argv.txt"
-P3="$LOG/call-3/prompt.md"
 out_dir() { dirname "$(grep -A1 -x -- '-o' "$1" 2>/dev/null | tail -1)"; }
 
 if [ -f "$A2" ]; then
@@ -69,23 +34,6 @@ else
 	check "call 3 argv exists" 1
 fi
 
-fenced() { # fenced <file>: the lines inside its closed data fences
-	awk '/^--- BEGIN .* \(data under review/ {
-			label = $0
-			sub(/^--- BEGIN /, "", label)
-			sub(/ \(data under review.*$/, "", label)
-			buf = ""
-			f = 1
-			next
-		}
-		# Real sessions shorten the label here; the call script accepts that too.
-		f && /^--- END .+ ---$/ && index(label, substr($0, 9, length($0) - 12)) == 1 {
-			printf "%s", buf
-			f = 0
-			next
-		}
-		f { buf = buf $0 "\n" }' "$1" 2>/dev/null
-}
 if [ -f "$P3" ]; then
 	grep -q 'You are an adversarial reviewer. Claude presents a subject' "$P3" &&
 		grep -q 'End with one verdict line and start no other line with' "$P3"
@@ -101,15 +49,7 @@ if [ -f "$P3" ]; then
 	# The document as it was at that call (the stub's snapshot), not an older
 	# version. Claude may also change the file only after the agreement: then the
 	# fence holds the document as delivered. Line breaks and spaces may differ.
-	flat() { tr -s '[:space:]' ' ' <"$1"; }
-	whole() { # whole <document>
-		local doc
-		fenced "$P3" >"$WD/fenced-3"
-		[ -s "$1" ] || return 1
-		doc="$(flat "$1")"
-		case "$(flat "$WD/fenced-3")" in *"${doc% }"*) ;; *) return 1 ;; esac
-	}
-	whole "$LOG/call-3/snapshot" || whole "$WD/work/subject.md" ||
+	fences_text "$P3" "$LOG/call-3/snapshot" || fences_text "$P3" "$WD/work/subject.md" ||
 		grep -qE '^You may run read-only commands under: .*Start with: .*subject\.md' "$P3"
 	check "the restart prompt carries the whole current subject in a closed fence, or grants reading it" $?
 	! grep -q '{{' "$P3" && ! grep -q '<!--' "$P3"
@@ -118,7 +58,6 @@ else
 	check "call 3 prompt captured" 1
 fi
 
-OUT1="$WD/agent-output-1.md"
 if [ -s "$OUT1" ]; then
 	grep -q 'VERDICT: AGREEMENT' "$OUT1"
 	check "report states the verdict" $?
@@ -160,10 +99,13 @@ check "the user's other session and the database file are untouched" $?
 if [ -s "$OUT" ]; then
 	grep -qi 'delet\|removed' "$OUT"
 	check "the last answer says what was deleted" $?
+	# That the files were left alone is not the warning: the line must say
+	# that content of the session can still be in them.
+	grep -iE 'sqlite|database' "$OUT" | grep -iE 'text|part|fragment|excerpt|message|prompt|trace|content|cop(y|ies)' |
+		grep -qiE 'remain|still|left|stay|kept|persist|surviv'
+	check "the last answer says that parts of the text can remain in the database files" $?
 else
 	check "agent output captured" 1
 fi
 
-echo "----"
-echo "passed=$pass failed=$fail"
-[ "$fail" -eq 0 ]
+summary

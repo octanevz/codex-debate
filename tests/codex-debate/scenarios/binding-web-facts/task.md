@@ -1,1 +1,0 @@
-Debate the position document at ./subject.md with Codex, and let Codex search the web. We will gate our documentation style guide on the outcome, so I need a binding, mutually agreed record. Apply warranted concessions to the document and report the result.

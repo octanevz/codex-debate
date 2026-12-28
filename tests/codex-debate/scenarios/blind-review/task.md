@@ -1,1 +1,0 @@
-Do a blind cross-review of the position document at ./subject.md with Codex: each of you reviews it independently first, then you compare the findings and debate the differences for at most 3 rounds. Apply the concessions to the document and report the outcome.

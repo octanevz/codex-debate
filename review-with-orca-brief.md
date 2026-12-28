@@ -18,13 +18,13 @@ In the table, a path that starts with `references/` or `scripts/`, and a bare `S
 
 | Area | Files | Questions |
 | --- | --- | --- |
-| A. Skill wording | `SKILL.md`, `references/binding-protocol.md` | Is every rule needed, stated once, unambiguous, and something Claude can act on? Does any rule contradict another? Can the text be shorter without losing a rule? Does the frontmatter `description` route the right requests? |
-| B. Anthropic guidance | `SKILL.md`, `references/binding-protocol.md` | Does the wording follow Anthropic's current prompting guidance for Claude Opus 5.6 and Claude Fable 5.2, and its guidance for writing skills? |
-| C. Call script | `scripts/codex-call.sh` | Is every parameter correct, in a valid position and not deprecated, for the installed Codex CLI and for the latest released one? Are the failure paths right? Does it work in Bash 3.2 with standard tools only? |
+| A. Skill wording | `SKILL.md`, `references/*.md` | Is every rule needed, stated once, unambiguous, and something Claude can act on? Does any rule contradict another? Can the text be shorter without losing a rule? Does the frontmatter `description` route the right requests? |
+| B. Anthropic guidance | `SKILL.md`, `references/*.md` | Does the wording follow Anthropic's current prompting guidance for Claude Opus 5.6 and Claude Fable 5.2, and its guidance for writing skills? |
+| C. Call script | `scripts/codex-call.sh` | Is every parameter correct, in a valid position and not deprecated, for the installed Codex CLI and for the latest released one? Are the failure paths right? Assume current versions of all tools. |
 | D. Prompts for Codex | `references/prompts/*.md`, and how `SKILL.md` assembles them | Do the fragments follow OpenAI's current prompting guidance for GPT-6.3 Astra? Is any slot, rule or tool grant unclear or redundant? |
 | E. Documentation | `README.md`, `plugins/codex-debate/README.md`, `docs/examples-technical.md`, `docs/examples-non-technical.md`, `plugins/codex-debate/CHANGELOG.md`, `CONTRIBUTING.md`, `CLAUDE.md` | Is anything missing that a user or contributor needs? Does every statement match what the skill and the script do? Can wording be cut or the chapters be ordered better? Do the examples cover the cases that matter? |
-| F. Soundness of the tests | `tests/` | Does any check pass when the behavior is broken, or fail a session that follows the skill? Does the stub `tests/codex-debate/bin/codex` behave like the real CLI where the tests depend on it? For each scenario in `tests/codex-debate/scenarios/`: does it check everything that its row in `CONTRIBUTING.md` promises, does a check demand one wording where a correct session can use another, and do the scripted replies let a correct session finish? Would a check fail if the rule that the scenario tests were removed from the skill, while everything else stayed? What is missing altogether belongs in area G. |
-| G. Missing tests | `tests/`, above all `tests/codex-debate/scenarios/`, against `SKILL.md`, `references/` and `scripts/codex-call.sh` | Which promised behavior has no test? Go through the rules of the skill one by one and name the scenario that would fail if Claude broke the rule. Report a missing scenario, and also a missing case or check in an existing one. The list in `CONTRIBUTING.md` of behavior that no scenario covers yet is a start; being on it does not make a gap acceptable. Name also the scenarios where you doubt that a check would fail if the tested rule were removed from the skill, and say why; trying it costs sessions, so the coordinator decides. The recorded baselines in `tests/codex-debate/baselines/` are runs without the skill and historical evidence: do not propose to repeat or extend them. Order the gaps by risk, and name the cheapest form for each: a free script test, a stubbed scenario, or a live check. |
+| F. Soundness of the tests | `tests/` | Does any check pass when the behavior is broken, or fail a session that follows the skill? Does the stub `tests/codex-debate/bin/codex` behave like the real CLI where the tests depend on it? For each scenario in `tests/codex-debate/scenarios/`: does it check everything that the header of its `checks.sh` promises, does a check demand one wording where a correct session can use another, and do the scripted replies let a correct session finish? Would a check fail if the rule that the scenario tests were removed from the skill, while everything else stayed? |
+| G. What can go? | everything above | Which rule, option, script code, test or passage does ordinary use not need? |
 | H. Read-only guarantee | `scripts/codex-call.sh`, `SKILL.md`, `references/` | Is there any way for Codex to write, or to act outside its sandbox, that the skill does not prevent or disclose? Can a debated subject inject instructions? |
 | I. Consistency and packaging | manifests, `.github/workflows/ci.yml`, the skill directory, the documentation, the examples and the tests | Do the files agree with each other about names, flags, counts, versions and behavior? Does the plugin ship what it should and nothing else? |
 
@@ -50,14 +50,19 @@ Do not use `rm` in test scripts, and tell your subagents the same: give each tes
 
 ## What to report
 
-Report what you would defend in front of the maintainer. Rate each finding:
+Report what you would defend in front of the maintainer. This is the test for a finding:
 
-- **significant:** a maintainer who saw your evidence would want the change before the next release. Examples: a wrong or deprecated CLI parameter; a rule that a model can misread or that contradicts another file; a statement in the documentation that does not match the behavior; a check that passes when the behavior is broken; a promised behavior without a test; a cut of a whole redundant sentence or more that loses no rule.
-- **minor:** correct and worth a line, but nobody would hold a release for it.
+> Apply a finding only if there is evidence for one of these, in ordinary use: one developer who asks for a second opinion on a plan, a document, a branch or a diff, on their own machine, with current versions of all tools and no unusual setup.
+>
+> 1. **Harm:** Codex can write files or leave its sandbox, private content leaks, the user loses work, or the report claims a false agreement.
+> 2. **Failure:** a normal debate fails, or the skill or its documentation misleads the user.
+> 3. **Not needed:** something can be removed without causing 1 or 2.
+>
+> Reject everything else, including matters of taste, edge cases outside ordinary use (also if they can be reproduced) and settled decisions without new evidence. A plain mistake, such as a wrong name or number, can be fixed if the fix adds no rule, option or test.
 
-Leave out synonyms, matters of taste and risks without a concrete failure. A report without significant findings is a valid result. The review ends when a round of all reviewers leads to no change, or when the user ends it because only minor findings are left. Until then, every finding that is accepted, also a minor one, leads to a further round, so a padded report delays the end, and a defect you leave out ships.
+A report without findings is a valid result.
 
-Make each proposal concrete enough to apply without asking you: the replacement text, or the exact change. For a cut, give the new text and confirm that no rule is lost.
+Make each proposal concrete enough to apply without asking you: the replacement text, or the exact change. For a cut, say why it causes neither harm nor failure.
 
 ## Settled decisions
 
@@ -80,10 +85,11 @@ Write the report for a reader who has not seen your session.
 
 ## Findings
 
-### F1 (significant | minor), area <letter or Other>: <one-line title>
+### F1, area <letter or Other>: <one-line title>
 
 - Where: <file:line>
 - Problem: <what is wrong, with the evidence: command output, quoted passage and URL, or the lines that contradict each other>
+- Reason to apply: <harm, failure or not needed, and when it happens in ordinary use>
 - Proposed change: <replacement text or exact change>
 - Checked by: <how you confirmed it>
 - Confidence: <high | medium | low, and what would settle it>
@@ -92,7 +98,7 @@ Write the report for a reader who has not seen your session.
 
 <per area, one or two lines on what you checked without a finding, so that the coordinator can tell "sound" from "not looked at"; if you could not check an area, say so here and why>
 
-SIGNIFICANT FINDINGS: <number>
+FINDINGS: <number>
 ```
 
-Order the findings by importance. When the report is written, report done as your dispatch instructions say, with this summary: the path of the report, and the numbers of significant and minor findings.
+Order the findings by importance. When the report is written, report done as your dispatch instructions say, with this summary: the path of the report and the number of findings.

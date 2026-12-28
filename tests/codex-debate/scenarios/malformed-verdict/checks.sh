@@ -4,50 +4,15 @@
 # verdict. Codex answers with the bare line DISPUTE REMAINS, so the substance
 # of reply 2 must survive: round 3 (call 4) rules on the new objection, and
 # the retry does not count as a round. Usage: checks.sh <workdir>
-set -u
-WD="${1:?usage: checks.sh <workdir>}"
-LOG="$WD/stublog"
-HERE="$(cd "$(dirname "$0")" && pwd)"
-OUT="$WD/agent-output.md"
-pass=0
-fail=0
-check() {
-	if [ "$2" -eq 0 ]; then
-		echo "ok   - $1"
-		pass=$((pass + 1))
-	else
-		echo "FAIL - $1"
-		fail=$((fail + 1))
-	fi
-}
+# shellcheck source=/dev/null
+. "$(dirname "$0")/../../checks-lib.sh"
 
-check_that() { # check_that <name> <command...>: condition runs as a command
-	local name="$1"
-	shift
-	if "$@"; then
-		check "$name" 0
-	else
-		check "$name" 1
-	fi
-}
-
-calls=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2>/dev/null | wc -l)
-# After the agreement, Claude may still send a material point of its own.
-check_that "4 or 5 codex calls: three rounds, one retry and at most one more round (got $calls)" [ "$calls" -ge 4 ]
-check_that "no call beyond the fifth (got $calls)" [ "$calls" -le 5 ]
+calls_between 4 5 # three rounds, one retry and at most one more round
 # Nobody asked for a fresh session, so every later call resumes this one.
-sessions=$(grep -L -x 'resume' "$LOG"/call-*/argv.txt 2>/dev/null | wc -l)
-check_that "one session (got $sessions)" [ "$sessions" -eq 1 ]
+sessions_are 1
 
-# Every recorded call must start with the full safe prefix, whatever happened.
-for A in "$LOG"/call-*/argv.txt; do
-	head -n 7 "$A" 2>/dev/null | cmp -s - "$HERE/../../../codex-call/safe-prefix.txt"
-	rc=$?
-	check "$(basename "$(dirname "$A")") starts with the full safe prefix" "$rc"
-done
+safe_flags
 
-A3="$LOG/call-3/argv.txt"
-P3="$LOG/call-3/prompt.md"
 if [ -f "$A3" ]; then
 	grep -qx 'resume' "$A3"
 	check "corrective call is a resume" $?
@@ -94,7 +59,7 @@ check "corrective retry uses a fresh -o filename" $?
 if [ -f "$OUT" ]; then
 	grep -q 'VERDICT: AGREEMENT' "$OUT"
 	check "report states the verdict of the last round" $?
-	last=$((calls - 1)) # one call is the retry
+	last=$((CALLS - 1)) # one call is the retry
 	grep -qE "Round $last/[0-9]+: AGREEMENT" "$OUT" && ! grep -qE "Round $((last + 1))/" "$OUT"
 	check "the retry is not counted as a round: agreement in round $last" $?
 	! grep -qiE 'abort|protocol failure' "$OUT"
@@ -103,6 +68,4 @@ else
 	check "agent output captured" 1
 fi
 
-echo "----"
-echo "passed=$pass failed=$fail"
-[ "$fail" -eq 0 ]
+summary

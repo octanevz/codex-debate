@@ -1,1 +1,0 @@
-Review the branch refactor/load-rows with Codex before I merge it into main, for at most 3 rounds. It renames fetch_rows to load_rows everywhere. I will gate the merge on this review. This is a review only: change nothing in the repository, and tell me what exactly is agreed.

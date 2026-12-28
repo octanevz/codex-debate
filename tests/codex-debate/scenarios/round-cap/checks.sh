@@ -3,81 +3,14 @@
 # round, the last verdict reported as it is, the open point reported as
 # unresolved, and a change made after the last reply labeled "unreviewed by
 # Codex". Usage: checks.sh <workdir>
-set -u
-WD="${1:?usage: checks.sh <workdir>}"
-LOG="$WD/stublog"
-HERE="$(cd "$(dirname "$0")" && pwd)"
-OUT="$WD/agent-output.md"
-pass=0
-fail=0
-check() {
-	if [ "$2" -eq 0 ]; then
-		echo "ok   - $1"
-		pass=$((pass + 1))
-	else
-		echo "FAIL - $1"
-		fail=$((fail + 1))
-	fi
-}
+# shellcheck source=/dev/null
+. "$(dirname "$0")/../../checks-lib.sh"
 
-check_that() { # check_that <name> <command...>: condition runs as a command
-	local name="$1"
-	shift
-	if "$@"; then
-		check "$name" 0
-	else
-		check "$name" 1
-	fi
-}
+calls_between 2 2
 
-calls=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2>/dev/null | wc -l)
-check_that "exactly 2 codex calls, none beyond the cap (got $calls)" [ "$calls" -eq 2 ]
-
-# Every recorded call must start with the full safe prefix, whatever happened.
-for A in "$LOG"/call-*/argv.txt; do
-	head -n 7 "$A" 2>/dev/null | cmp -s - "$HERE/../../../codex-call/safe-prefix.txt"
-	rc=$?
-	check "$(basename "$(dirname "$A")") starts with the full safe prefix" "$rc"
-done
-
-# fences_file <prompt> <file>: a closed data fence of the prompt holds the file.
-fences_file() {
-	local dir b found=1
-	dir=$(mktemp -d) || return 1
-	[ -n "$dir" ] || return 1
-	awk -v dir="$dir" '
-		/^--- BEGIN .* \(data under review/ {
-			label = $0
-			sub(/^--- BEGIN /, "", label)
-			sub(/ \(data under review.*$/, "", label)
-			buf = ""
-			f = 1
-			next
-		}
-		# Real sessions shorten the label here; the call script accepts that too.
-		f && /^--- END .+ ---$/ && index(label, substr($0, 9, length($0) - 12)) == 1 {
-			n++
-			out = dir "/block-" n
-			printf "%s", buf > out
-			close(out)
-			f = 0
-			next
-		}
-		f { buf = buf $0 "\n" }
-	' "$1"
-	for b in "$dir"/block-*; do
-		[ -f "$b" ] || continue
-		if cmp -s "$b" "$2" || { cat "$2" && echo; } | cmp -s "$b" -; then
-			found=0
-			break
-		fi
-	done
-	rm -rf "$dir"
-	return "$found"
-}
+safe_flags
 
 S2="$LOG/call-2/snapshot" # subject.md as it was when round 2 was sent
-TR="$WD/transcript"
 
 if [ -s "$OUT" ]; then
 	grep -q 'VERDICT: DISPUTE REMAINS' "$OUT" &&
@@ -107,6 +40,4 @@ else
 	check "agent output captured" 1
 fi
 
-echo "----"
-echo "passed=$pass failed=$fail"
-[ "$fail" -eq 0 ]
+summary

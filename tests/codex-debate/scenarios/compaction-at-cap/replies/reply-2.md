@@ -1,1 +1,0 @@
-All three of my objections are resolved by the revision: the automation claim is now conditional on the full convention, the adoption scope names its exceptions, and the cost of enforcement is stated as it is. I have no remaining objections to the manifested version.

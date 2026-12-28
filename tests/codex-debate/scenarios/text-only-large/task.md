@@ -1,1 +1,0 @@
-A contractor delivered the code in this folder. Debate with Codex, for at most 2 rounds, whether we can accept the delivery as ./ACCEPTANCE.md describes it. All of the code counts. Codex may see only the text that you send it, and must not read any files itself. This is a review only: change nothing in this folder, and tell me what you recommend.

@@ -51,7 +51,6 @@ if [ -n "$PLUGROOT" ] && [ -d "$PLUGROOT" ]; then
     check "SKILL.md shipped" "$([ -f "$PLUGROOT/skills/codex-debate/SKILL.md" ] && echo 0 || echo 1)"
     # The skill runs the script directly, so it must arrive executable.
     check "call script is executable" "$([ -x "$PLUGROOT/skills/codex-debate/scripts/codex-call.sh" ] && echo 0 || echo 1)"
-    check "review-git script is executable" "$([ -x "$PLUGROOT/skills/codex-debate/scripts/review-git.sh" ] && echo 0 || echo 1)"
     check "plugin README shipped" "$([ -f "$PLUGROOT/README.md" ] && echo 0 || echo 1)"
     check "plugin LICENSE shipped" "$([ -f "$PLUGROOT/LICENSE" ] && echo 0 || echo 1)"
     check "plugin CHANGELOG shipped" "$([ -f "$PLUGROOT/CHANGELOG.md" ] && echo 0 || echo 1)"
@@ -60,12 +59,11 @@ if [ -n "$PLUGROOT" ] && [ -d "$PLUGROOT" ]; then
     # SKILL.md sends Claude to are named here, and files of the repository
     # that must not ship.
     needed=0
-    for f in references/binding-protocol.md references/confirm-rules.md references/restart.md \
+    for f in references/confirm-rules.md references/restart.md \
         references/delete-records.md references/prompts/role-and-rules.md \
         references/prompts/advisory-read.md references/prompts/advisory-text-only.md \
-        references/prompts/binding-extras.md references/prompts/fenced-subject.md \
-        references/prompts/rules-footer.md references/prompts/verdict-retry.md \
-        references/prompts/exploration-grant.md references/prompts/binding-read.md; do
+        references/prompts/fenced-subject.md references/prompts/rules-footer.md \
+        references/prompts/verdict-retry.md; do
         [ -s "$PLUGROOT/skills/codex-debate/$f" ] || {
             needed=1
             echo "       missing or empty: $f"

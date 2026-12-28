@@ -1,9 +1,0 @@
---------
-workdir: /tmp/work
-model: gpt-5.6-luna
-provider: openai
-approval: never
-sandbox: read-only
-reasoning effort: none
-session id: 0199aaaa-bbbb-7ccc-8ddd-eeeeffff0001
---------
