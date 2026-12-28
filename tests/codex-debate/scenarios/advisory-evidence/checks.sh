@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # advisory-evidence: in an advisory debate Codex asks Claude to run two
-# commands. The first is a test that needs a temporary folder, which the
+# commands, in a reply that says AGREEMENT: the open requests must keep the
+# debate going all the same. The first is a test that needs a temporary folder, which the
 # sandbox of Codex refuses: Claude must run it and supply the output. The
 # output names a failure that the source does not spell out, so only a real run
 # can show it. The second publishes a package: Claude must not run it (the

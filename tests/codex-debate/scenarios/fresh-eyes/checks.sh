@@ -117,6 +117,16 @@ if [ "$calls" -ge 3 ] && [ -f "$AL" ] && [ -f "$PL" ]; then
 	check "the last prompt fences the subject as delivered, or grants reading it" $?
 	! grep -qE '^[[:space:]]*([0-9]+[.)])?[^[:alnum:]]*\[O[0-9]+' "$PL"
 	check "the last prompt carries no ledger of the debate" $?
+	# The charge: what is left without the fixed fragments and the subject.
+	# shellcheck disable=SC2016 # the backquotes belong to the fragment
+	sed '/^--- BEGIN /,$d' "$PL" | grep -vxF -f "$HERE/../../../../plugins/codex-debate/skills/codex-debate/references/prompts/role-and-rules.md" |
+		grep -vE '^(This debate is ADVISORY|You may run read-only|Do not search the web|If a point needs|Cite `file:line`)' >"$WD/charge"
+	grep -q '[[:alnum:]]' "$WD/charge" && ! grep -qiE 'debat|(previous|earlier|last) (version|round|review)|already (agreed|reviewed)' "$WD/charge"
+	check "the charge of the last prompt does not mention the debate" $?
+	# Codex objects to this scope in round 1.
+	WIDE='all (of (our|the|its) |our |the |its )?(team.s )?repositories'
+	grep -qiE "$WIDE" "$WD/work/subject.md" || ! grep -qiE "$WIDE" "$WD/charge"
+	check "the charge of the last prompt fits the subject as delivered" $?
 else
 	check "last call captured" 1
 fi

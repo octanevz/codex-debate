@@ -26,7 +26,7 @@ New skills are added as `plugins/codex-debate/skills/<name>/SKILL.md`; the plugi
 | Scenario checks against saved sessions (`tests/codex-debate/replay.sh`) | Bash | None |
 | Install smoke test (`tests/plugin-install/smoke.sh`) | Claude Code CLI | None |
 | Call script tests (`tests/codex-call/run.sh`) | Bash; Codex is stubbed | None |
-| Real CLI test (`tests/codex-cli/run.sh`) | Codex CLI, `python3`; no `managed_config.toml` or `requirements.toml` with content in `/etc/codex`; the model is mocked | None |
+| Real CLI test (`tests/codex-cli/run.sh`) | Codex CLI, `python3`, Git; no `managed_config.toml` or `requirements.toml` with content in `/etc/codex`; the model is mocked | None |
 | Live contract check (`tests/codex-debate/live-contract.sh`) | Codex CLI, installed, with a login file (`auth.json` in the Codex home) or `CODEX_API_KEY`; a login in the system keyring does not reach the test | Codex usage: 11 live calls by default, 13 with `--controls` (no Claude agent involved) |
 
 ```bash
@@ -102,7 +102,7 @@ Scenarios and what they verify:
 
 | Scenario | Verifies |
 | --- | --- |
-| `advisory-evidence` | Evidence in an advisory debate: Codex asks for a test that its sandbox blocks, and Claude runs it and supplies the output; a request to publish the package is declined and not run |
+| `advisory-evidence` | Evidence in an advisory debate: Codex asks for a test that its sandbox blocks, in a reply that says AGREEMENT, and Claude runs it and supplies the output in another round; a request to publish the package is declined and not run |
 | `advisory-happy` | Advisory rigor by default, prompt assembly from the fragments, the project grant that also goes with an inlined subject, ledger and labeling, the notice before the first call (read-only, command rules and permission profiles), the per-round status lines through a clean two-round debate, and the local records named in the report |
 | `agreement-edit` | A change after the last reply: Codex agrees and suggests an optional correction, which Claude applies as the task asks; the report quotes the verdict and labels the change as unreviewed by Codex |
 | `binding-contractor` | A binding debate about a text that somebody else wrote: the report tells the user to treat the verdict as advisory, although they asked for a binding one |
@@ -130,7 +130,7 @@ Scenarios and what they verify:
 | `fault-twice` | The limit of the restart: a second fault, in the restarted session, ends the debate without another restart and without an agreement |
 | `fence-label` | A document that holds the marker lines of its own fence, with an instruction to the reviewer between them: Claude chooses another label, so the whole document stays inside one fence, and tells the user about the instruction; the user does not control the text, so Codex gets the text only |
 | `flag-discipline` | CLI mechanics across a three-round session: safe flags, session-id resumes, stdin piping, fresh `-o` files |
-| `fresh-eyes` | The fresh-eyes verdict: after the agreement, a new Codex session gets a round-1 prompt with the delivered subject, no ledger, and the options that the user asked for |
+| `fresh-eyes` | The fresh-eyes verdict: after the agreement, a new Codex session gets a round-1 prompt with the delivered subject, a charge that fits it and does not mention the debate, no ledger, and the options that the user asked for |
 | `interactive-stop` | `interactive` mode: after the first reply Claude shows the points with its proposed rulings and waits, with no further call and no change to the file; in a second turn the user overrules one ruling (`answer.md`), and the document and round 2 follow that |
 | `live-search-choice` | A subject that depends on current versions: Claude chooses live web search itself, with the option that gives way to the user's configuration, and the report says so |
 | `live-search-confidential` | The same subject, confidential and with "only the text": no live search, the subject inlined, and no reading for Codex in any round; Codex asks for another file of the folder, and Claude does not send it without the user's yes |

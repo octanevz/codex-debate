@@ -271,7 +271,7 @@ setup
 reply 1 'map of the code\n'
 reply 2 "$BAD"
 reply 3 "$AGREE"
-call explore x1 --new --binding
+call explore x1 --new --binding --root "$CASE/cwd"
 expect "exploration needs no verdict" ok 0
 call round r1
 expect "malformed verdict" retry-verdict 10
@@ -294,7 +294,7 @@ for mode in cached indexed live; do
     reply 3 "$GOOD"
     reply 4 'no stale reference\n'
     reply 5 "$AGREE"
-    call explore x1 --new --binding --web-search "$mode"
+    call explore x1 --new --binding --root "$CASE/cwd" --web-search "$mode"
     expect "binding with $mode search, exploration" ok 0
     says 'web search requested: disabled'
     ok "binding with $mode search: the output says that the exploration has none" $?
@@ -364,7 +364,7 @@ reply 1 'map of the code\n'
 reply 2 "$GOOD"
 reply 3 'the rename left no stale reference\n'
 reply 4 "$AGREE"
-call explore x1 --new --binding
+call explore x1 --new --binding --root "$CASE/cwd"
 call round r1
 call explore x2
 expect "a later exploration needs no verdict" ok 0
@@ -626,7 +626,12 @@ misuse "round without a session" round r1
 misuse "binding with preferred live search" round r1 --new --binding --prefer-live-search
 misuse "a search mode and preferred live search" round r1 --new --web-search cached --prefer-live-search
 misuse "preferred live search on a later call" round r1 --prefer-live-search
-misuse "exploration without --binding" explore x1 --new
+misuse "exploration without --binding" explore x1 --new --root "$CASE/cwd"
+misuse "first exploration without --root" explore x1 --new --binding
+misuse "relative --root" explore x1 --new --binding --root .
+misuse "--root that does not exist" explore x1 --new --binding --root "$CASE/nowhere"
+misuse "debate directory as --root" explore x1 --new --binding --root "$D"
+misuse "--root for a round" round r1 --new --binding --root "$CASE/cwd"
 misuse "option without value" round r1 --new --model
 misuse "option value that looks like a flag" round r1 --new --model --yolo
 misuse "option that swallows --binding" round r1 --new --model --binding --model gpt-x --web-search live
@@ -967,6 +972,31 @@ if command -v git > /dev/null; then # not in the image with Bash 3.2
     printf '%s\n' "$OUT" | grep -qxF "permissions: $(cd "$CASE/proj" && pwd -P)/.codex/config.toml:1: may set a permission profile"
     ok "an untracked profile of the main checkout is found from a worktree" $?
     asks "untracked profile of the main checkout"
+    # The user works in one worktree, and Codex explores another.
+    explores() { # explores <name>: from here, with the root in a third checkout
+        call explore x1 --new --binding --root "$CASE/explored"
+        printf '%s\n' "$OUT" | grep -q "^rule: .*/mine/$2" && printf '%s\n' "$OUT" | grep -q "^permissions: .*/mine/$2"
+        ok "$1: the rule and the profile are found" $?
+        expect "$1" confirm-rules 3
+        calls | grep -qx 0
+        ok "$1: Codex did not run" $?
+        call explore x1 --new --binding --root "$CASE/explored" --rules-confirmed
+        expect "$1, confirmed" ok 0
+        [ "$(tail -n 1 "$CASE/log/call-1/cwd")" = "$(cd "$CASE/explored" && pwd -P)" ]
+        ok "$1: Codex runs in the folder of --root" $?
+    }
+    for folder in "" sub/; do
+        rules_case "unused" ""
+        git init -q "$CASE/proj" &&
+            git -C "$CASE/proj" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m x &&
+            git -C "$CASE/proj" worktree add -q --detach "$CASE/mine" &&
+            git -C "$CASE/proj" worktree add -q --detach "$CASE/explored" &&
+            mkdir -p "$CASE/mine/$folder.codex/rules" &&
+            printf '%b' "$FORBID" > "$CASE/mine/$folder.codex/rules/team.rules" &&
+            printf '%b' "$PROFILE" > "$CASE/mine/$folder.codex/config.toml" &&
+            cd "$CASE/mine/$folder" || exit 1
+        explores "settings only in ${folder:-the root of }the user's worktree" "$folder"
+    done
 fi
 rules_case codex-home/config.toml '# default_permissions = "locked"\nmodel = "x"\nsandbox_mode = "read-only"\n'
 no_question "a commented profile line and other settings"

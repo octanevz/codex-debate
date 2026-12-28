@@ -4,7 +4,8 @@
 # Usage: codex-call.sh <type> <dir> <tag> [--new [options]]
 #   type   round    a debate round; the reply must end with a verdict line
 #          retry    correct a malformed verdict; only after RESULT: retry-verdict
-#          explore  repository exploration in a binding debate; no verdict
+#          explore  repository exploration in a binding debate; no verdict.
+#                   As a first call it needs --root
 #   dir    the debate's private directory, from `mktemp -d`
 #   tag    name of this call ([a-z0-9-]+), used once
 #   --new  first call: start a session instead of resuming the saved one
@@ -16,6 +17,10 @@
 #     --web-search <mode>  disabled, cached, indexed or live
 #     --prefer-live-search live search, unless a Codex configuration file says
 #                          anything about web search; advisory debates only
+#     --root <folder>      the checkout that Codex explores, as an absolute
+#                          path; first call of type explore only. Call the
+#                          script from the user's folder all the same: rules
+#                          and profiles are looked for from both.
 #     --rules-confirmed    the user accepts what RESULT: confirm-rules lists:
 #                          command rules and permission profiles that do not
 #                          apply, and system rule files and settings of an
@@ -83,6 +88,7 @@ model=""
 effort=""
 web_search=""
 prefer_live=no
+root=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --new) NEW=yes ;;
@@ -98,7 +104,7 @@ while [ $# -gt 0 ]; do
             prefer_live=yes
             OPTIONS=yes
             ;;
-        --model | --effort | --web-search)
+        --model | --effort | --web-search | --root)
             case "${2:-}" in
                 "" | -*) not_called "$1 needs a value" ;;
             esac
@@ -106,6 +112,7 @@ while [ $# -gt 0 ]; do
                 --model) name=model ;;
                 --effort) name=effort ;;
                 --web-search) name=web_search ;;
+                --root) name=root ;;
             esac
             [ -z "${!name}" ] || not_called "$1 given twice"
             printf -v "$name" '%s' "$2"
@@ -128,6 +135,18 @@ DIR="$(cd "$DIR" && pwd)" || not_called "cannot enter the debate directory"
 # so a first call from the debate directory would miss them without a word.
 [ "$NEW" = no ] || ! [ . -ef "$DIR" ] ||
     not_called "the current folder is the debate directory; make the first call from the user's project folder"
+# A session stays in the folder of its first call, so an exploration starts in
+# the checkout to explore. The user's own rules can be in another one.
+START="$(pwd -P && printf .)" # $(...) drops line breaks at the end
+START="${START%??}"
+if [ "$NEW" = yes ] && [ "$TYPE" = explore ]; then
+    [ -n "$root" ] || not_called "a first exploration needs --root <folder>, the checkout that Codex explores"
+    matches "$root" '/.*' || not_called "--root must be an absolute path: $root"
+    cd "$root" 2> /dev/null || not_called "cannot enter the folder of --root: $root"
+    ! [ . -ef "$DIR" ] || not_called "--root is the debate directory"
+elif [ -n "$root" ]; then
+    not_called "--root belongs to a first call of type explore"
+fi
 matches "$TAG" '[a-z0-9-]+' || not_called "tag must match [a-z0-9-]+: $TAG"
 
 PROMPT="$DIR/$TAG.prompt.md"
@@ -339,7 +358,9 @@ codex_folders() {
     printf '%s\n' "$home"
     # A worktree, as a binding exploration uses it, holds only tracked files.
     # What Git ignores is in the main checkout, which Codex can read as well.
+    # The user's folder can be yet another worktree or below the root of one.
     {
+        printf '%s\n' "$START"
         pwd -P
         git worktree list --porcelain 2> /dev/null | sed -n '1s/^worktree //p'
     } | while IFS= read -r dir; do
@@ -436,7 +457,7 @@ split_paths() {
     # In a worktree this is the .git folder of the main checkout.
     common="$(git rev-parse --git-common-dir 2> /dev/null && printf .)"
     common="${common%??}"
-    case "${CODEX_HOME:-$home}$PWD$physical$common" in
+    case "${CODEX_HOME:-$home}$START$PWD$physical$common" in
         *$'\n'*) echo "permissions: a folder name on the way to the Codex home, to this folder or to its main checkout holds a line break: rules and profiles there cannot be checked" ;;
     esac
 }

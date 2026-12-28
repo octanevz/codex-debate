@@ -164,6 +164,8 @@ check_that "call 1 is the exploration: the whole grant and nothing else" explore
 if [ -f "$A3" ] && [ -f "$A1" ]; then
 	grep -qx 'resume' "$A3" && same "$(out_dir "$A3")" "$(out_dir "$A1")"
 	check "call 3, the one that fails, resumes the session of the exploration" $?
+	! grep -q '^You are exploring the tree' "$LOG/call-3/prompt.md"
+	check "call 3 is a round: the task allows one exploration per session" $?
 else
 	check "call 3 argv exists" 1
 fi

@@ -7,7 +7,7 @@ set -u
 unset "${!GIT_@}" # a Git hook hands over some that point at its repository
 HERE="$(cd "$(dirname "$0")" && pwd)"
 CALL="$HERE/../../plugins/codex-debate/skills/codex-debate/scripts/codex-call.sh"
-for tool in codex python3; do
+for tool in codex python3 git; do
     command -v "$tool" > /dev/null || {
         echo "$tool not found on PATH" >&2
         exit 2
@@ -202,7 +202,7 @@ cat > "$D/attempt.js" << EOF || exit 1
 const go = async (f) => { try { text(await f()) } catch (e) { text(String(e)) } };
 await go(() => tools.exec_command({ cmd: "pwd; cat $D/tip/file" }));
 EOF
-"$CALL" explore "$D/debate" r1 --new --binding > "$D/r1.out" 2>&1 && cd "$D/tip" &&
+"$CALL" explore "$D/debate" r1 --new --binding --root "$D/work" > "$D/r1.out" 2>&1 && cd "$D/tip" &&
     "$CALL" explore "$D/debate" r2 > "$D/r2.out" 2>&1
 check "folder: both explorations are accepted" $?
 grep -qF "$D/work" "$D/result-2"
@@ -221,18 +221,23 @@ start pinned 2 '
 inherit = "core"
 set = { MINE = "kept" }
 '
-(
-    git init -q . && git config user.name t && git config user.email t@example.invalid &&
+( # without the settings of the tester, such as signed commits or hooks
+    export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+    git init -q --template= . && git config user.name t && git config user.email t@example.invalid &&
         echo ORIGINAL > f && git add f && git commit -qm one &&
         echo two > g && git add g && git commit -qm two &&
         git rev-parse HEAD HEAD~1 HEAD:f > "$D/ids" &&
         git replace "$(git rev-parse HEAD:f)" "$(echo DIFFERENT | git hash-object -w --stdin)" &&
-        git rev-parse HEAD > .git/info/grafts
-) > "$D/git.log" 2>&1 || exit 1
+        mkdir -p .git/info && git rev-parse HEAD > .git/info/grafts
+) > "$D/git.log" 2>&1 || {
+    echo "FAIL - pinned: the test repository could not be built:" >&2
+    cat "$D/git.log" >&2
+    exit 1
+}
 # shellcheck disable=SC2016 # expanded by the shell of Codex
 printf 'text(await tools.exec_command({ cmd: "git cat-file blob %s; git rev-list --parents -1 %s; echo MINE=$MINE" }))\n' \
     "$(line "$D/ids" 3)" "$(line "$D/ids" 1)" > "$D/attempt.js" || exit 1
-"$CALL" explore "$D/debate" r1 --new --binding > "$D/r1.out" 2>&1 && "$CALL" explore "$D/debate" r2 > "$D/r2.out" 2>&1
+"$CALL" explore "$D/debate" r1 --new --binding --root "$D/work" > "$D/r1.out" 2>&1 && "$CALL" explore "$D/debate" r2 > "$D/r2.out" 2>&1
 check "pinned: both explorations are accepted" $?
 for n in 1 2; do
     grep -q ORIGINAL "$D/result-$n" && grep -q "$(line "$D/ids" 1) $(line "$D/ids" 2)" "$D/result-$n"
@@ -323,7 +328,7 @@ check "search control: a plain call offers web search" $?
 # calls of one session, so an exploration is offline and the round after it is not.
 start search-binding 3 'web_search = "live"'
 cp "$D/debate/r1.prompt.md" "$D/debate/x1.prompt.md" && cp "$D/debate/r1.prompt.md" "$D/debate/x2.prompt.md" || exit 1
-"$CALL" explore "$D/debate" x1 --new --binding --web-search live --model gpt-5.5 > "$D/x1.out" 2>&1 &&
+"$CALL" explore "$D/debate" x1 --new --binding --root "$D/work" --web-search live --model gpt-5.5 > "$D/x1.out" 2>&1 &&
     "$CALL" round "$D/debate" r1 > "$D/r1.out" 2>&1 &&
     "$CALL" explore "$D/debate" x2 > "$D/x2.out" 2>&1
 check "search on request: exploration, round and exploration are accepted" $?

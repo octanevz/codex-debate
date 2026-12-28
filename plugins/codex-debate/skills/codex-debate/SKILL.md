@@ -48,7 +48,7 @@ Before the first call, in this order:
 1. Tell the user in one line, sent as a normal text message of its own, that Codex runs read-only and that their Codex command rules (`.rules` files) and permission profiles do not apply during the debate.
 2. Create the debate directory once with `mktemp -d`.
 
-For every call, write the prompt to `<dir>/<tag>.prompt.md`, then run the script with a Bash timeout of 7200000 ms, more than the tool allows in the foreground: a slow call moves to the background, and an unattended session stops it there when this time is used up. Shell variables do not survive between Bash calls, so use literal paths. Do not change into the debate directory: call the script from the user's working directory, because it looks for the project's rules and profiles from there. The `--new` call of a binding exploration (`references/prompts/exploration-grant.md`) runs from the root of the checkout that Codex explores.
+For every call, write the prompt to `<dir>/<tag>.prompt.md`, then run the script with a Bash timeout of 7200000 ms, more than the tool allows in the foreground: a slow call moves to the background, and an unattended session stops it there when this time is used up. Shell variables do not survive between Bash calls, so use literal paths. Do not change into the debate directory: call the script from the user's working directory, because it looks for the project's rules and profiles from there. This also holds for the `--new` call of a binding exploration, which names the checkout that Codex explores with `--root <folder>`.
 
 ```bash
 "${CLAUDE_SKILL_DIR}/scripts/codex-call.sh" round <dir> r1 --new   # first call
