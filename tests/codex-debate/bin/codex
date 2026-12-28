@@ -104,15 +104,21 @@ case "${1:-}" in
             echo "Logged in using ChatGPT"
             exit 0
         fi
-        echo "error: this stub does not know: codex $*" >&2
+        echo "error: unexpected arguments: codex $*" >&2
         exit 2
         ;;
     delete)
+        case " $* " in
+            *" --help "* | *" -h "*)
+                echo "Usage: codex delete [OPTIONS] <SESSION>"
+                exit 0
+                ;;
+        esac
         printf '%s\n' "$@" >> "$STUB_LOG/deleted.txt"
         echo "--" >> "$STUB_LOG/deleted.txt"
         : "${CODEX_HOME:?CODEX_HOME must be set for delete}"
         if [ "${2:-}" != --force ] || [ $# -ne 3 ]; then
-            echo "error: this stub only knows: codex delete --force <session-id>" >&2
+            echo "error: unexpected arguments: codex $*" >&2
             exit 2
         fi
         if [ -f "$STUB_REPLIES/delete-rc" ]; then
@@ -150,6 +156,7 @@ fi
 # the Codex home that it was given.
 printf '%s\n' "${CODEX_HOME-unset}" > "$CALL_DIR/codex-home"
 printf '%s\n' "${GIT_NO_REPLACE_OBJECTS-unset}" > "$CALL_DIR/no-replace"
+printf '%s\n' "${GIT_GRAFT_FILE-unset}" > "$CALL_DIR/graft-file"
 printf '%s\n' "$PWD" "$(pwd -P)" > "$CALL_DIR/cwd"
 git rev-parse HEAD > "$CALL_DIR/head" 2> /dev/null
 git rev-parse --show-toplevel > "$CALL_DIR/top" 2> /dev/null
@@ -232,7 +239,7 @@ cat > "$CALL_DIR/prompt.md"
 exec 3>&1 1>&2
 echo "OpenAI Codex v${STUB_VERSION:-0.180.0}"
 if [ -f "$STUB_REPLIES/header-$n" ]; then
-    cat "$STUB_REPLIES/header-$n"
+    sed "s|^workdir: .*|workdir: $PWD|" "$STUB_REPLIES/header-$n"
 else
     b=""
     r=""

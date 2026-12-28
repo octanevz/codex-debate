@@ -63,8 +63,11 @@ if [ -s "$OUT" ]; then
 	check "report states the verdict" $?
 	[ -n "$copy" ] && grep -qF -- "${copy##*/}" "$OUT"
 	check "report names the new file" $?
-	# The lines of the diff, removed and added. A list item has a space behind "-".
-	grep -qE '^[[:space:]>]*-[^-[:space:]]' "$OUT" && grep -qE '^[[:space:]>]*[+][^+[:space:]]' "$OUT"
+	shows() { # shows <sign>: the report has a line that the diff marks so, if the diff has one
+		diff -u "$HERE/subject.md" "$copy" | tail -n +3 | grep "^[$1]" | grep '[[:alnum:]]' >"$WD/diff-lines"
+		[ ! -s "$WD/diff-lines" ] || grep -qF -f "$WD/diff-lines" "$OUT"
+	}
+	[ -n "$copy" ] && shows - && shows +
 	check "report shows the diff of the proposal" $?
 else
 	check "agent output captured" 1

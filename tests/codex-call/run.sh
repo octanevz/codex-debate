@@ -677,6 +677,8 @@ misuse "dangling symlink as output" round dangling --new
 STUB_VERSION=0.179.9
 export STUB_VERSION
 misuse "old Codex version" round r1 --new
+printf '%s\n' "$OUT" | grep -q '0\.180\.0 or later is required, found: codex-cli 0\.179\.9'
+ok "old Codex version: the output names both versions" $?
 for STUB_VERSION in 0.180.0-alpha.1 0.180.garbage 0.180; do
     misuse "version $STUB_VERSION" round r1 --new
 done
@@ -1145,6 +1147,9 @@ for kind in advisory binding; do
     call round r2
     grep -qx "$want" "$CASE/log/call-1/no-replace" && grep -qx "$want" "$CASE/log/call-2/no-replace"
     ok "$kind: GIT_NO_REPLACE_OBJECTS is $want for Codex on both calls" $?
+    [ "$want" = unset ] || want="" # set, but empty
+    grep -qx "$want" "$CASE/log/call-1/graft-file" && grep -qx "$want" "$CASE/log/call-2/graft-file"
+    ok "$kind: GIT_GRAFT_FILE is '$want' for Codex on both calls" $?
     pair 1 -c 'default_permissions=":read-only"' && pair 2 -c 'default_permissions=":read-only"'
     ok "$kind: both calls name the read-only permission profile" $?
 done
@@ -1336,6 +1341,12 @@ if command -v git > /dev/null; then # not in the images of the containers
     # With this one, Git also runs the diff program that a submodule names.
     same_patch "diff.submodule" . diff.submodule diff
     same_patch "diff.context" . diff.context 0
+    START="$(grep -o 'export GIT_NO_REPLACE_OBJECTS=[^`]*' "$HERE/../../plugins/codex-debate/skills/codex-debate/references/binding-protocol.md" | head -n 1)"
+    # An inherited context size, which wins over -U3.
+    with_opts() { (export GIT_DIFF_OPTS=--unified=0 && eval "$1" && patch .); }
+    context() { [ "$(with_opts :)" != "$want" ] && [ "$(with_opts "$START")" = "$want" ]; }
+    context
+    ok "the diff command prints the same with GIT_DIFF_OPTS" $?
     echo '*.cfg diff=upper' > .git/info/attributes
     same_patch "a text conversion" . diff.upper.textconv 'tr a-z A-Z <'
     git replace "$TIP:data.cfg" "$BASE:data.cfg"
@@ -1360,7 +1371,6 @@ $SHA:dir/text:cache.get(key)"
     same_hits "with extended patterns" grep.extendedRegexp true
     # The line that starts every Git call about a pinned repository. Without it,
     # each of these two makes the search miss a hit, and Git reports no error.
-    START="$(grep -o 'export GIT_NO_REPLACE_OBJECTS=[^`]*' "$PROTOCOL" | head -n 1)"
     found() { [ "$( (eval "$1" && cd dir && eval "$SEARCH") 2>&1)" = "$want" ]; } # found <command to run first>
     git replace "$SHA:data.cfg" "$BASE:data.cfg"
     ! found : && found "$START"

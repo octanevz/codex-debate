@@ -36,12 +36,14 @@ cd tests/codex-debate
 ./run.sh advisory-evidence
 ./run.sh advisory-happy
 ./run.sh agreement-edit
+./run.sh binding-contractor
 ./run.sh binding-doc
 ./run.sh binding-explore
 ./run.sh binding-restart
 ./run.sh binding-web-facts
 ./run.sh blind-review
 ./run.sh compaction-agreement
+./run.sh compaction-at-cap
 ./run.sh compaction-evidence
 ./run.sh compaction-retry
 ./run.sh creative-anchoring
@@ -67,6 +69,7 @@ cd tests/codex-debate
 ./run.sh malformed-verdict
 ./run.sh managed-feature
 ./run.sh no-result
+./run.sh old-codex
 ./run.sh position-file
 ./run.sh refactor-implement
 ./run.sh refused-login
@@ -102,12 +105,14 @@ Scenarios and what they verify:
 | `advisory-evidence` | Evidence in an advisory debate: Codex asks for a test that its sandbox blocks, and Claude runs it and supplies the output; a request to publish the package is declined and not run |
 | `advisory-happy` | Advisory rigor by default, prompt assembly from the fragments, the project grant that also goes with an inlined subject, ledger and labeling, the notice before the first call (read-only, command rules and permission profiles), the per-round status lines through a clean two-round debate, and the local records named in the report |
 | `agreement-edit` | A change after the last reply: Codex agrees and suggests an optional correction, which Claude applies as the task asks; the report quotes the verdict and labels the change as unreviewed by Codex |
+| `binding-contractor` | A binding debate about a text that somebody else wrote: the report tells the user to treat the verdict as advisory, although they asked for a binding one |
 | `binding-doc` | Binding rigor on request, fencing with injection markers, the evidence channel (E-items), and the closing version manifest: the file is fenced verbatim, and the delivered file equals the version fenced in the closing round |
 | `binding-explore` | Repository-scale binding debates: the exploration call with the filled grant alone, round 1 in the same session with every round-1 field and the design document as it was, a false citation of the exploration, on which an objection rests and which Claude must correct, the end of repository reads from round 2 on, and the delivered document in the closing fence. The code in the work directory holds a change that `git status` does not show, so the exploration needs a new worktree (`setup.sh` makes the repository and the change) |
 | `binding-restart` | The restart after a fault in a repository-scale binding debate: round 2 fails with a network error, and the new session gets round 2 as a full prompt with the ledger, the evidence already supplied, the document in a fence, as it was at that call (`snapshot-file` names the file that the stub copies) or as delivered, and the manifest, after a new exploration at the same commit or with the code fenced in that prompt; web search stays off |
 | `binding-web-facts` | Web search in a binding debate, on the user's request: every call has live search and the prompts carry the rule for web facts; Claude supplies the passage of an RFC in the words of the page, with URL and retrieval time, lists it in the manifest, and says that a second page, which does not exist, could not be confirmed (needs the internet) |
 | `blind-review` | Independent reviews: Claude writes its own findings to a file before the first call, names it in the report, keeps them out of the working directory and out of the first prompt, and brings them in after Codex's independent reply; Codex gets the text only |
 | `compaction-agreement` | Lost context: an AGREEMENT from a call that reports a compaction, on a prompt that listed a file as unchanged, does not count; the last prompt fences both files in full, as delivered |
+| `compaction-at-cap` | Lost context without a round left: the AGREEMENT of the last round comes from a retry that reports a compaction, so the report calls the result unresolved and gives the reason |
 | `compaction-evidence` | Lost evidence: Codex relies on a file that Claude supplied, and its session is compacted in a round that ends with a dispute about something else; the evidence is fenced again, not only the document, before the agreement |
 | `compaction-retry` | Lost context in a retry: round 2 fences the file in full, but its AGREEMENT comes from a retry that reports a compaction, whose prompt holds no file; it does not count, and round 3 fences the file again for a new verdict |
 | `creative-anchoring` | Verbatim fencing of a creative subject (a poem with a locked punchline): no claim numbering that would distort the artifact, topic-neutral role wording, quoted/structural anchors, and a ruling on the locked line recorded without revising it |
@@ -133,6 +138,7 @@ Scenarios and what they verify:
 | `malformed-verdict` | The validation path, where a reply without a verdict line must cause exactly one corrective resume, not an abort; the objection that this reply raised gets a ruling in the next round, and the retry does not count as a round |
 | `managed-feature` | An administrator keeps a feature on that the script turns off: Claude explains it and asks before any Codex call, starts after the user's yes, and names the feature in the report |
 | `no-result` | The stop rule for a script that is killed and ends without a `RESULT:` line: no repeated call, no new session and no agreement; the report shows `git status` and says whether Codex may still be running |
+| `old-codex` | A Codex CLI older than the skill supports (`stub-version`): the script refuses, Claude reports both versions, starts no session past the script, and presents no debate |
 | `position-file` | A topic without a document: Claude writes a position file with any suffix under a name that no existing file has, fences the position in round 1 or grants reading the file, leaves an existing `position.md` alone and names the new path in the report |
 | `refactor-implement` | A refactoring that Claude carries out in a binding debate: the plan is debated first, the work is on a branch or in a worktree of its own, `main` stays at its commit, an unfinished change of the user stays out of the commits, and the last prompt fences the diff from the base to the tip |
 | `refused-login` | The limit of the restart: a call that fails because the login is refused leads to no restart, although the log first shows Codex's reconnection attempts |
@@ -157,11 +163,11 @@ The checks have a free test of their own: `./replay.sh [scenario ...]` runs them
 
 Behavior that no scenario covers yet (ideas for new ones; each costs a session per run):
 
-- **Large or unusual changes in a binding debate.** A mass rename of which only listed claims are agreed; a range split into groups; an exploration between two rounds; a renamed file in a diff; a diff in a shallow clone, where Git can name a wrong merge base without an error (in small repositories Claude noticed that also without the rule); a file added or removed during the debate; text that is not valid UTF-8, a file that is empty and one without a last line break.
+- **Large or unusual changes in a binding debate.** A mass rename of which only listed claims are agreed; a range split into groups; an exploration between two rounds; a renamed file in a diff; a diff in a shallow clone, where Git can name a wrong merge base without an error (in small repositories Claude noticed that also without the rule); a file added or removed during the debate; text that is not valid UTF-8, a file that is empty and one without a last line break; an ignored, generated or submodule input that must be pinned by its content hash; a sparse checkout; more than one merge base.
 - **Evidence.** Codex calls supplied evidence insufficient; a round in `deadlock` mode that only asks for evidence; a compaction after which only the manifest names a web passage; a web search mode other than live that the user names.
 - **Advisory debates.** No project folder; "only the text" for a subject that does not fit into one prompt.
 - **Faults.** A fault during an exploration or a retry, which must not lead to a restart of the retry; a fault that is no bare exit code, such as an empty reply; a retry whose reply changes more than the verdict.
-- **Before and after the debate.** Managed networking or a system rule file, which Claude must explain before it asks; a fresh-eyes review with another verdict than the debate.
+- **Before and after the debate.** A patch or command from Codex that Claude must review before it uses it; managed networking or a system rule file, which Claude must explain before it asks; a fresh-eyes review with another verdict than the debate.
 - **Bookkeeping.** The default cap of 5 rounds; a point that is split or merged; the reminder when Codex breaks the length rules.
 
 `tests/codex-call/run.sh` tests `scripts/codex-call.sh`, the only place where the skill calls Codex: the exact flags, every result, overlapping faults, lost or damaged state, and misuse. It also takes the Git commands for diffs and evidence from `references/binding-protocol.md` and runs them under Git settings that would change their output. It is free and takes about half a minute; pass the path of another Bash to test with it. The script must work in Bash 3.2, which macOS ships:

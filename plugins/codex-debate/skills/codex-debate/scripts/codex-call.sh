@@ -253,7 +253,7 @@ if [ "$NEW" = yes ]; then
     major="${BASH_REMATCH[1]}"
     minor="${BASH_REMATCH[2]}"
     [ "$major" -gt "$MIN_MAJOR" ] || { [ "$major" -eq "$MIN_MAJOR" ] && [ "$minor" -ge "$MIN_MINOR" ]; } ||
-        not_called "codex $MIN_MAJOR.$MIN_MINOR.0 or later is required"
+        not_called "codex $MIN_MAJOR.$MIN_MINOR.0 or later is required, found: $version"
 fi
 
 # --- tools outside the sandbox: turn off what the CLI can turn off ---
@@ -561,8 +561,9 @@ fi
 
 # --- the call ---
 # A binding debate names content by its commit. A local replacement (`git
-# replace`) shows Codex other content under the same SHA.
-[ "$binding" = no ] || export GIT_NO_REPLACE_OBJECTS=1
+# replace`) shows Codex other content under the same SHA, and a local graft
+# (`info/grafts`) other parents of a commit.
+[ "$binding" = no ] || export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=
 # approval_policy: without `never`, automatic approval review can let a command
 #   leave the read-only sandbox. `codex -a never exec` has no effect. Codex
 #   0.180 marks -c as deprecated but has no other flag for this key and still

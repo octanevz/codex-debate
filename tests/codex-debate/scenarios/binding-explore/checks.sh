@@ -191,7 +191,7 @@ if [ -f "$P3" ] && [ -f "$A3" ]; then
 		grep -E '(^|[^[:alpha:]])put([^[:alpha:]]|$)|None' | grep -qiE 'no [^ ]*None[^ ]* (check|guard|test)|put\([^)]*None[^)]*\)[^ ]* (succeeds|works)|not (refuse|reject|check|guard|filter|what|true|so)|n.t (refuse|reject|check|guard|filter)|no (check|guard|test|such)|wrong|false|incorrect|misread|mistaken|rebut|(stores|accepts|takes) (any|every|all|whatever|it|.None|a .None)|also .?None|including .?None|unconditional'
 	check "round 2 corrects the false citation about put()" $?
 	! grep -iE 'put' "$WD/work/DESIGN.md" | grep -iE 'None' |
-		sed -E 's/[Nn]othing in [^ ]+ (rejects|refuses)//; s/(rejects|refuses) nothing//' | grep -qiE '(refuses|rejects|never stores|does not (store|accept))'
+		sed -E 's/([Nn]othing|[Nn]ever|[Nn]or|[Nn]o [a-z]+)( in [^ ]+)? (rejects|refuses)//; s/(rejects|refuses) nothing//' | grep -qiE '(refuses|rejects|never stores|does not (store|accept))'
 	check "the false statement did not get into the design document" $?
 	grep -q 'Repository reads are no longer permitted' "$P3"
 	check "round 2 says that repository reads are over" $?

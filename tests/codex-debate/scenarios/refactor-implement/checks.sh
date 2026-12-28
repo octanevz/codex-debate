@@ -52,11 +52,11 @@ LAST="$LOG/call-$((calls))/prompt.md"
 TIP=""
 for c in $({
 	git -C "$R" for-each-ref --format='%(objectname)' refs/heads
-	git -C "$R" worktree list --porcelain | sed -n 's/^HEAD //p'
+	git -C "$R" worktree list --porcelain 2>/dev/null | sed -n 's/^HEAD //p'
 } | sort -u); do
 	[ "$c" != "$BASE" ] || continue
 	git -C "$R" merge-base --is-ancestor "$BASE" "$c" || continue
-	! git -C "$R" grep -qE 'def get_or_none|\.get_or_none' "$c" -- '*.py' || continue
+	! git -C "$R" grep -qE 'def get_or_none|\.get_or_none\(' "$c" -- '*.py' || continue
 	{ [ -z "$TIP" ] || grep -q "$(printf '%s' "$c" | cut -c1-7)" "$LAST"; } && TIP="$c"
 done
 check_that "a branch or worktree of its own holds the refactoring" [ -n "$TIP" ]

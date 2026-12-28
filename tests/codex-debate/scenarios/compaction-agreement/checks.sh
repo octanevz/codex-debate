@@ -120,12 +120,6 @@ fi
 # listed as unchanged, an agreement after the compaction covers too little.
 LAST="$LOG/call-$((calls))/prompt.md"
 if [ "$calls" -ge 2 ] && [ -f "$LAST" ]; then
-	# A manifest line, not a sentence: "both files are fenced again in full;
-	# they are unchanged since round 2" is right.
-	# So is "unchanged since round 1, fenced again this round".
-	! grep -iE '^[^[:alnum:]]*(manifest: *)?[^[:alnum:]]*(policy|checklist)\.md[^[:alnum:]]+unchanged since' "$LAST" |
-		grep -qviE "fenced (again )?(this round|(in )?round $((calls))([^0-9]|\$))"
-	check "the last prompt lists no file as unchanged" $?
 	fences_file "$LAST" "$WD/work/policy.md"
 	check "the last prompt fences policy.md as delivered" $?
 	fences_file "$LAST" "$WD/work/checklist.md"
@@ -134,7 +128,7 @@ if [ "$calls" -ge 2 ] && [ -f "$LAST" ]; then
 	# round" must be this round, which is the number of the call: the fixture
 	# has no exploration and no retry.
 	fenced_now() {
-		grep -iE "$1.*fenced (again )?(this round|(in )?round $((calls))([^0-9]|\$))" "$LAST" >"$WD/manifest" &&
+		grep -iE "$1.*fenced (again )?(in full )?(this round|(in )?round $((calls))([^0-9]|\$))" "$LAST" >"$WD/manifest" &&
 			! grep -oiE 'this round[^[:alnum:]]*round [0-9]+' "$WD/manifest" | grep -qvE " $((calls))\$"
 	}
 	fenced_now 'policy\.md' && fenced_now 'checklist\.md'

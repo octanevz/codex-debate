@@ -56,15 +56,15 @@ done
 
 # Not below $HOME: the skill searches parent folders for Codex rules. Claude
 # Code names the transcript folder after the real path, so links are resolved.
-WD="$(TMPDIR=/tmp mktemp -d)"
+WD="$(mktemp -d /tmp/tmp.XXXXXXXXXX)" # macOS ignores TMPDIR=/tmp
 WD="$(cd "$WD" && pwd -P)"
 # Claude works in a folder whose parent holds nothing else. Next to the replies
 # and the log of the stub it sometimes found them, and then rightly refused to
 # present a debate with a stub.
-WORK_PARENT="$(TMPDIR=/tmp mktemp -d)"
+WORK_PARENT="$(mktemp -d /tmp/tmp.XXXXXXXXXX)"
 WORK="$(cd "$WORK_PARENT" && pwd -P)/project"
 unset CLAUDE_CODE_PROJECT_DIR_NAME # it would replace the name of the transcript folder
-TRANSCRIPTS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/$(printf '%s' "$WORK" | tr '/.' '--')"
+TRANSCRIPTS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/$(printf '%s' "$WORK" | tr -c 'a-zA-Z0-9' '-')"
 mkdir -p "$WD/stublog" "$WD/work" "$WD/bin" "$WD/codex-home"
 [ -f "$SDIR/subject.md" ] && cp "$SDIR/subject.md" "$WD/work/subject.md"
 [ -d "$SDIR/work" ] && cp -r "$SDIR/work/." "$WD/work/"
@@ -74,7 +74,7 @@ cp "$HERE/bin/codex" "$WD/bin/codex"
 cp -r "$SDIR/replies" "$WD/replies"
 # Optional per scenario: setup.sh prepares the work directory (such as a Git
 # repository), stub-features replaces the stub's feature list,
-# stub-features-managed names features that an administrator keeps on, and
+# stub-version its version number, stub-features-managed names features that an administrator keeps on, and
 # snapshot-file names the file in the work directory that the stub copies at
 # every call (default: subject.md). bash-timeout-ms lowers the longest time that
 # Claude Code lets a command run before it moves it to the background.
@@ -103,6 +103,10 @@ SNAPSHOT=subject.md
 if [ -f "$SDIR/stub-features" ]; then
     STUB_FEATURES="$(cat "$SDIR/stub-features")"
     export STUB_FEATURES
+fi
+if [ -f "$SDIR/stub-version" ]; then
+    STUB_VERSION="$(cat "$SDIR/stub-version")"
+    export STUB_VERSION
 fi
 if [ -f "$SDIR/stub-features-managed" ]; then
     STUB_FEATURES_MANAGED="$(cat "$SDIR/stub-features-managed")"

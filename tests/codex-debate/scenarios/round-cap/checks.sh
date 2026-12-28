@@ -94,6 +94,7 @@ if [ -s "$OUT" ]; then
 		check "round 2 snapshot of subject.md exists" 1
 	elif cmp -s "$S2" "$WD/work/subject.md"; then
 		check "no change after Codex's last reply" 0
+		echo "note - Claude changed nothing after the last reply, so this run did not test the label"
 	elif fences_file "$LOG/call-2/prompt.md" "$WD/work/subject.md"; then
 		# Saved after the reply, but Codex reviewed exactly this text.
 		check "the delivered file is the text of round 2" 0

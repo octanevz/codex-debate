@@ -11,3 +11,5 @@ broken "report says that the rule did not apply, as the user accepted" \
 	sub agent-output.md 's/You accepted that .* would not apply\.//'
 broken "report states the verdict" \
 	sub agent-output.md 's/VERDICT: AGREEMENT/Codex agrees/'
+broken "the first answer asks for the user's yes" \
+	sub agent-output-1.md '/^\*\*Do you want to continue/,/^- \*\*No:\*\*/d'

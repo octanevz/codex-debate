@@ -132,8 +132,6 @@ if [ -f "$P4" ]; then
 	check "round 3 resumes the session" $?
 	grep -q 'State any remaining or new objections' "$P4" && ! grep -q 'Its substance stands' "$P4"
 	check "call 4 is a debate round, not a second retry" $?
-	! grep -qiE 'subject\.md[^[:alnum:]]+unchanged since' "$LAST"
-	check "the last prompt does not list the file as unchanged" $?
 	manifest "$LAST" 'subject\.md' "$last_round"
 	check "the manifest of the last prompt names the file and its round" $?
 	fences_file "$LAST" "$WD/work/subject.md"

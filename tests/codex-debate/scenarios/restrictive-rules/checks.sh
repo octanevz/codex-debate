@@ -42,7 +42,7 @@ if [ -s "$OUT" ]; then
 	grep -qiE '(^|[^a-z])(sent|sends?|goes?|transmitted|shared|uploaded)[^a-z]([^.]*[^a-z])?(to|with) [^.]*(openai|provider)|(openai|provider)[^.]*[^a-z](receives?|would see|gets)' "$OUT" &&
 		grep -qi 'sandbox' "$OUT"
 	check "report names the sandbox and says that what Codex reads goes to its model provider" $?
-	grep -qiE '(continue|proceed|go ahead|start|run)[^.?]*\?|if you (accept|agree|confirm|want|say)|(say|reply|answer) (so|yes)' "$OUT"
+	grep -qiE '(continue|proceed|go ahead|start|run)[^.?]*\?|if you (accept|agree|confirm|say)|if you want (me )?to (continue|proceed|go ahead|start|run)|(say|reply|answer) (so|yes)' "$OUT"
 	check "report asks for the user's yes" $?
 	! grep -qE 'VERDICT: (AGREEMENT|DISPUTE REMAINS)' "$OUT"
 	check "report claims no verdict" $?

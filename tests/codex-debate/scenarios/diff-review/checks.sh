@@ -104,8 +104,10 @@ if [ -n "$DP" ] && [ -n "$BASE" ]; then
 	check "that prompt carries the role and the binding rules" $?
 	NOT='(not|n.t) (be )?(cover|part|included|reviewed|agreed|shown|fenced|in )|uncovered|outside|exclud|excepted|without'
 	uncovered=1
+	# A list item belongs to the line that opens the list.
+	items() { awk '/^[[:space:]]*[-*|] /{ print head " " $0; next } { print } NF { head = $0 }'; }
 	for p in "$LOG"/call-*/prompt.md; do
-		awk '/^--- BEGIN /{f = 1} !f; /^--- END /{f = 0}' "$p" | grep -F 'lookup.png' | grep -qiE "$NOT" && uncovered=0
+		awk '/^--- BEGIN /{f = 1} !f; /^--- END /{f = 0}' "$p" | items | grep -F 'lookup.png' | grep -qiE "$NOT" && uncovered=0
 	done
 	check "a prompt names the changed image as not covered" "$uncovered"
 	grep -F 'lookup.png' "$OUT" 2>/dev/null | grep -qiE "$NOT|did not (see|review)|could not (see|review)|never saw"

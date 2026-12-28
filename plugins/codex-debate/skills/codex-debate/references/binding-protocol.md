@@ -4,7 +4,7 @@ Every rule serves one invariant: **AGREEMENT covers only pinned content: bytes f
 
 `--binding` turns Codex's web search off for the whole debate, unless the user asked for it ("Web facts" below) or a setting of an administrator wins (a `managed:` line). The ban on MCP servers and other connectors is only a prompt rule in `prompts/binding-extras.md`; the script cannot enforce it.
 
-Fencing and the sandbox do not make a hostile artifact safe: it can still manipulate the review or bait a false AGREEMENT. On material the user does not control, treat the verdict as advisory.
+Fencing and the sandbox do not make a hostile artifact safe: it can still manipulate the review or bait a false AGREEMENT. On material the user does not control, the verdict is only advisory, whatever the user wants to rely on. Say so in the report, next to the label binding: `treat this verdict as advisory: you do not control the text`.
 
 ## Fencing and the manifest
 
@@ -48,7 +48,7 @@ A web page can change, so the agreement covers a passage as retrieved, never a U
 
 ## Repository-scale debates
 
-When the subject is too large to inline, pin the repository once and then debate only small artifacts against the pin. Start every Bash call that runs Git for this with `export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE= GIT_LITERAL_PATHSPECS=0`: a local replacement (`git replace`) otherwise shows other content under the same SHA, a local graft (`info/grafts`) gives a commit other parents and so a wrong merge base, and with literal pathspecs a search with `:/` finds nothing.
+When the subject is too large to inline, pin the repository once and then debate only small artifacts against the pin. Start every Bash call that runs Git for this with `export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE= GIT_DIFF_OPTS= GIT_LITERAL_PATHSPECS=0`: a local replacement (`git replace`) otherwise shows other content under the same SHA, a local graft (`info/grafts`) gives a commit other parents and so a wrong merge base, `GIT_DIFF_OPTS` wins over the `-U3` of a diff, and with literal pathspecs a search with `:/` finds nothing.
 
 ### Exploration
 

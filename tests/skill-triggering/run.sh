@@ -96,7 +96,7 @@ for c in "${CASES[@]}"; do
         # must end the rep: `cd ""` succeeds, so the caller's directory would
         # become the work directory and then be deleted.
         # Below /tmp, so that the name of the transcript folder is predictable.
-        TMP="$(TMPDIR=/tmp mktemp -d)" || TMP=""
+        TMP="$(mktemp -d /tmp/tmp.XXXXXXXXXX)" || TMP=""
         if [ -z "$TMP" ] || [ ! -d "$TMP" ]; then
             broken=$((broken + 1))
             echo "       $c: cannot create a temporary directory"
@@ -118,7 +118,7 @@ for c in "${CASES[@]}"; do
             --settings '{"enabledPlugins":{"codex-debate@octanevz":false}}' \
             > out.md 2> err.txt)
         rc=$?
-        slug=$(printf '%s' "$WD" | tr '/.' '--')
+        slug=$(printf '%s' "$WD" | tr -c 'a-zA-Z0-9' '-')
         if [ "$rc" -ne 0 ]; then
             broken=$((broken + 1))
             echo "       $c: claude exited with $rc: $(tail -n 1 "$WD/err.txt" 2> /dev/null)"

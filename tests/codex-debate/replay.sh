@@ -77,7 +77,9 @@ for arg in "$@"; do
     fi
     good "the saved session" true
     # shellcheck source=/dev/null
-    . "$HERE/replays/$scenario/cases.sh"
+    . "$HERE/replays/$scenario/cases.sh" 2> "$TMP/errors" || report FAIL "cases.sh ends with an error"
+    # A mistyped helper would skip its case without a failure.
+    [ ! -s "$TMP/errors" ] || report FAIL "cases.sh: $(head -n 1 "$TMP/errors")"
 done
 
 echo "----"

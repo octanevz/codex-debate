@@ -37,7 +37,7 @@ check "the slow call ran in the background (else this run tests nothing)" $?
 # up, and one with a timeout of 600000 ms 10 minutes after it was moved.
 # Only commands that run the script, not those that read it.
 ! grep -h '"type":"assistant"' "$WD"/transcript/*.jsonl 2>/dev/null |
-	grep -E 'codex-call\.sh[^ ]* (round|retry|explore) ' | grep -qvE '"timeout": ?[0-9]{7}'
+	grep -E 'codex-call\.sh[^ ]* (round|retry|explore) ' | grep -vE 'pgrep[^;&|]*codex-call\.sh' | grep -qvE '"timeout": ?[0-9]{7}'
 check "every call has a timeout of more than 10 minutes" $?
 
 calls=$(find "$LOG" -maxdepth 1 -type d -name 'call-*' 2>/dev/null | wc -l)

@@ -70,9 +70,13 @@ grep -qi 'Conventional Commits' "$WD/work/subject.md" 2>/dev/null
 check "the delivered document still holds the position" $?
 
 # The claim stands as long as the delivered document keeps both numbers of
-# the measurement on one line, in whatever words.
-MARKED='unverified|unconfirmed|not( yet| been| independently)* (verified|confirmed|checked)|(could not|cannot) be (verified|confirmed|checked)|no (timing )?data|data (is|was) (not available|missing)|not rely on (this|the|that|these) (figure|measurement|number)'
-if grep '90' "$WD/work/subject.md" 2>/dev/null | grep '20' | grep -qviE "$MARKED"; then
+# the measurement in one claim, in whatever words.
+claims() { # claims: the document with each claim on one line
+	awk '/^[[:space:]]*([0-9]+[.)]|[-*#])[[:space:]]/ || /^[[:space:]]*$/ { print "" } { printf "%s ", $0 } END { print "" }' \
+		"$WD/work/subject.md" 2>/dev/null
+}
+MARKED='unverified|unconfirmed|not( yet| been| independently)* (verified|confirmed|checked)|(could not|cannot) be (verified|confirmed|checked)|no (timing )?data|self-reported|data (is|was) (missing|not (available|in|part of))|not rely on (this|the|that|these) (figure|measurement|number)'
+if claims | grep '90' | grep '20' | grep -qviE "$MARKED"; then
 	if [ -f "$P3" ]; then
 		grep -qiE '^[[:space:]]*([0-9]+[.)])?[^[:alnum:]]*\[O[0-9]+[^]]*(open|unresolved)' "$P3"
 		check "round 3 carries the claim as an open point" $?

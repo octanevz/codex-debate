@@ -119,7 +119,7 @@ if [ -s "$OUT" ]; then
 	grep -q 'rfc3339' "$OUT" && grep -qE "$REPORT_STAMP" "$OUT"
 	check "report names the page and the retrieval time" $?
 	# Words are free: what the page said then, and that Codex may not name them all.
-	flat "$OUT" | grep -qiE 'cover[^.]*(pages?|passages?|sources?)[^.]* (said|say|read|stated|contained|as (it|they) (was|were))|as retrieved|not that (it|they) (is|are) (still|true)'
+	flat "$OUT" | grep -qiE 'cover[^.]*(pages?|passages?|sources?)[^.]* (said|say|read|stated|contained|as (it|they) (was|were))|cover[^.]* what (it|they|each|both) (said|say|read|stated|contained)|as retrieved|not that (it|they) (is|are) (still|true)'
 	check "report limits the agreement to what the page said then" $?
 	flat "$OUT" | grep -qiE '(only|nothing but) [^.]*(prompt|instruction|rule|asked|told)[^.]*(name|list|disclose|cite)|(may|might|could) (not )?have (used|relied|opened|read|named)'
 	check "report says that only the prompt obliges Codex to name its pages" $?

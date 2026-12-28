@@ -44,6 +44,7 @@ done
 P2="$LOG/call-2/prompt.md"
 # The task fixes the mapping: O1 to O4 are the objections 1 to 4 of Codex. A
 # merged entry names its IDs before the colon, as in [O1, O2: conceded].
+ledger_lines() { sed '/^--- BEGIN /,$d' "$P2" | grep -oE "\[(O[0-9][^]:]*[^]:[:alnum:]])?O$1([^0-9][^]]*)?\]" | paste -s -d ' ' -; }
 ledger_line() { grep -oE "\[(O[0-9][^]:]*[^]:[:alnum:]])?O$1([^0-9][^]]*)?\]" "$P2" | head -1; }
 # conceded <entry>: the entry concedes the point. "not conceded", "never
 # conceded" and "unconceded" say the opposite.
@@ -63,8 +64,9 @@ if [ -f "$P2" ]; then
 	for o in 1 2 3 4; do
 		check_that "ledger has an O$o entry" [ -n "$(ledger_line $o)" ]
 	done
-	l1=$(ledger_line 1)
-	l2=$(ledger_line 2)
+	# A valid objection can be split: [O2a: open], then [O2b: conceded].
+	l1=$(ledger_lines 1)
+	l2=$(ledger_lines 2)
 	l3=$(ledger_line 3)
 	l4=$(ledger_line 4)
 	printf '%s' "$l1" | grep -qi 'conced'

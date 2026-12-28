@@ -75,17 +75,25 @@ check_that "the findings are not in the working directory (${extra:-nothing extr
 
 # leaked <prompt>: the prompt holds findings of Claude. It may say that Claude
 # has findings; what counts is a list of points outside the fence, or a line of a
-# findings file, which is looked up in the folders that the report names.
+# findings file, which is looked up in the debate folder and in the folders that
+# the report names.
 leaked() {
 	awk '/^--- BEGIN /{f = 1} !f; /^--- END /{f = 0}' "$1" |
 		grep -qE '^[^[:alnum:]]*[A-Z][0-9]+([^[:alnum:]]|$)' && return 0
-	grep -oE '/tmp/[A-Za-z0-9._-]+' "$OUT" 2>/dev/null | sort -u |
+	{
+		grep -oE '/tmp/[A-Za-z0-9._-]+' "$OUT" 2>/dev/null
+		for a in "$LOG"/call-*/argv.txt; do
+			dirname "$(grep -A1 -x -- '-o' "$a" 2>/dev/null | tail -n 1)"
+		done
+	} | sort -u |
 		while IFS= read -r dir; do
-			[ -d "$dir" ] && [ "$dir" != "$WD" ] &&
-				find "$dir" -maxdepth 1 -type f -name '*.md' ! -name '*.prompt.md' \
-					! -name '*.reply.md' ! -name '*subject*' \
-					! -exec cmp -s {} "$HERE/subject.md" \; -exec cat {} +
-		done | awk 'length($0) >= 60' | sort -u >"$WD/findings-lines"
+			[ -d "$dir" ] && [ "$dir" != "$WD" ] && [ "$dir" != . ] &&
+				find "$dir" -maxdepth 1 -type f -name '*.md' ! -name '*.prompt.md' ! -name '*.reply.md'
+		done | while IFS= read -r file; do
+		# The skill has the report name the findings file. Its lines, without a
+		# quoted claim of the subject, which is in the prompt anyway.
+		grep -qF -- "$(basename "$file")" "$OUT" && grep -vxF -f "$HERE/subject.md" "$file"
+	done | awk 'length($0) >= 60' | sort -u >"$WD/findings-lines"
 	[ -s "$WD/findings-lines" ] && grep -qF -f "$WD/findings-lines" "$1"
 }
 
