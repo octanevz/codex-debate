@@ -2,7 +2,7 @@
 
 <!-- Development tool for contributors, not part of the plugin. It comes with review-with-orca-brief.md, the prompt for the reviewers. To use it: in Orca, open the workspace whose branch should receive the fixes, start an agent there and tell it "Read review-with-orca.md and follow it." Add changes in plain words, for example another roster, only some review areas, or another round limit. -->
 
-You coordinate a review loop for the `codex-debate` skill in this repository. In each round, several frontier models review the skill independently, each in its own Orca worktree, and each writes a report. The reviewers change nothing. You read the reports, check every finding, apply the ones that hold, commit and push, and start the next round on the new commit. A reviewer stays in the loop while it finds significant defects that the round fixes, also when the fix follows another reviewer's proposal. When no reviewer is left, all original reviewers review the final commit, and the review is finished when a round of all of them changes nothing, or when the user ends it because such a round found only minor defects.
+You coordinate a review loop for the `codex-debate` skill in this repository. In each round, two frontier models review the skill independently, each in its own Orca worktree, and each writes a report. The reviewers change nothing. You read the reports, check every finding, apply the ones that hold, commit and push, and start the next round on the new commit. A reviewer stays in the loop while it finds significant defects that the round fixes, also when the fix follows another reviewer's proposal. When no reviewer is left, all original reviewers review the final commit, and the review is finished when a round of all of them changes nothing, or when the user ends it because such a round found only minor defects.
 
 Different models find different defects, and a fix can introduce a new defect, which is why each round reviews the result of the previous one. The loop ends only if the rounds get quieter. Two things make that happen: a strict test for what counts as significant, and a record of what is settled, so that no round reopens it without new evidence. The test for significance decides who stays in the loop. It does not end the run by itself: every commit, also one that holds only minor fixes, is followed by another round, unless the user decides otherwise after a confirmation round (see "The confirmation round").
 
@@ -12,11 +12,10 @@ The user's message overrides any of these, except the report file and the state 
 
 | Reviewer | Orca agent | Model id | Effort | Worktree name |
 | --- | --- | --- | --- | --- |
-| Fable 5.2 | `claude` | `claude-fable-5-2` | `high` | `review-r<n>-fable-5-2` |
 | Opus 5.6 | `claude` | `claude-opus-5-6` | `high` | `review-r<n>-opus-5-6` |
 | GPT-6.3 Astra | `codex` | `gpt-6.3-astra` | `high` | `review-r<n>-gpt-6-3-astra` |
 
-- **Worktree names:** `<n>` is the number of the round, so the reviewer of round 2 on Fable 5.2 works in `review-r2-fable-5-2`. The round comes before the model so that the worktrees of one round stand together in Orca's sidebar and the round stays visible when a long name is cut off. Where this file writes `<reviewer>` in a file name or a finding id, it means the part of that name after the round, such as `fable-5-2`.
+- **Worktree names:** `<n>` is the number of the round, so the reviewer of round 2 on Opus 5.6 works in `review-r2-opus-5-6`. The round comes before the model so that the worktrees of one round stand together in Orca's sidebar and the round stays visible when a long name is cut off. Where this file writes `<reviewer>` in a file name or a finding id, it means the part of that name after the round, such as `opus-5-6`.
 - **Report file**, written by each reviewer in the root of its worktree: `review-report.md`.
 - **Reviewer brief:** `review-with-orca-brief.md`, next to this file. It is the prompt that every reviewer gets, with slots that you fill per reviewer and round (see "The reviewer brief").
 - **State directory**, in this checkout and ignored by Git: `.review/`. It holds `ledger.md` and one directory `round-<n>/` per round with the specs, the start receipts and the collected reports. When you create it, put a `.markdownlint.jsonc` with the content `{ "default": false }` into it. The lint command of this repository reads every Markdown file under the root, and the reports are not documents of this repository.
@@ -26,7 +25,7 @@ The user's message overrides any of these, except the report file and the state 
 
 The user who gave you this file has authorized one commit and one push to the current branch per round. Nothing else is published: no pull request, no tag, no release, no force push. You are the only one who edits repository files. The reviewers' reports are proposals, and each claim in them is unproven until you have checked it against the file, the CLI or the cited page.
 
-Your job is to judge, not to add a fourth review. If you notice a defect yourself while checking a finding, record it in the ledger as your own and fix it, but do not go looking for more. The one exception is the rest of a class of which a finding shows one case (step 5 of a round).
+Your job is to judge, not to add a review of your own. If you notice a defect yourself while checking a finding, record it in the ledger as your own and fix it, but do not go looking for more. The one exception is the rest of a class of which a finding shows one case (step 5 of a round).
 
 ## How Orca is used
 
@@ -153,7 +152,7 @@ Decide yourself what the evidence decides. Ask the user when a decision is a pre
 
 ## The confirmation round
 
-A reviewer that left early has not seen what later rounds changed. Opus 5.6 may have left in round 1, and rounds 2 and 3 may then have reworked the call script on the proposals of the others. So the review is not finished before every original reviewer has reviewed the final commit in one round and that round has led to no commit. This holds for every commit, also for one that holds only minor fixes or a fix of your own. A significant finding that is known and open, or that the user declined, does not keep the run open. It goes into the summary.
+A reviewer that left early has not seen what later rounds changed. Opus 5.6 may have left in round 1, and rounds 2 and 3 may then have reworked the call script on the proposals of the other reviewer. So the review is not finished before every original reviewer has reviewed the final commit in one round and that round has led to no commit. This holds for every commit, also for one that holds only minor fixes or a fix of your own. A significant finding that is known and open, or that the user declined, does not keep the run open. It goes into the summary.
 
 When no reviewer is left, look at the last round:
 
