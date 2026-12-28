@@ -188,7 +188,7 @@ settings() {
     local folder file line
     codex_folders | while IFS= read -r folder; do
         for file in "$folder"/rules/*.rules; do
-            hits "$file" "[\"'](forbidden|prompt|prompt[-_]user|deny)[\"']" |
+            hits "$file" "[\"'](forbidden|prompt)[\"']" |
                 while IFS= read -r line; do printf 'rule: %s:%s\n' "$file" "$line"; done
         done
     done

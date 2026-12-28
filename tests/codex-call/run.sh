@@ -519,10 +519,6 @@ ok "the rule is shown with file and line" $?
 asks "forbidden in the user rules"
 rules_case codex-home/rules/default.rules "prefix_rule(['x'], 'prompt')\n"
 asks "prompt, positional and in single quotes"
-for decision in prompt-user prompt_user deny; do
-    rules_case codex-home/rules/default.rules "prefix_rule(['x'], '$decision')\n"
-    asks "decision $decision"
-done
 rules_case codex-home/rules/other.rules 'prefix_rule(\n  pattern = ["x"],\n  decision = "prompt",\n)\n'
 asks "rule over several lines in another file"
 rules_case cwd/.codex/rules/team.rules "$FORBID"
