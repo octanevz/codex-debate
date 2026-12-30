@@ -1,5 +1,11 @@
 <!-- No h1 caption: GitHub renders the repository name and description above. -->
-<!-- markdownlint-disable-next-line MD041 -->
+<!-- markdownlint-disable MD033 MD041 -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+  <img src="assets/logo-light.svg" alt="codex-debate" width="420">
+</picture>
+<!-- markdownlint-enable MD033 MD041 -->
+
 [![CI](https://github.com/octanevz/codex-debate/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/octanevz/codex-debate/actions/workflows/ci.yml)
 
 `codex-debate` is a Claude Code skill that lets two AI models check each other's reasoning. Claude leads the debate. OpenAI's Codex CLI attacks a document, a decision or code, and Claude accepts or rebuts each objection on its merits. They continue round by round until they agree or reach a round cap, and you get a report of every point.

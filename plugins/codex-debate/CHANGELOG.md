@@ -1,5 +1,13 @@
 # Release Notes
 
+## v0.2.2 - codex-debate: new icon
+
+### Highlights
+
+- **New icon.** The plugin has a new icon, and the README shows the matching logo. The skill itself is unchanged.
+
+**Full changelog:** <https://github.com/octanevz/codex-debate/compare/codex-debate--v0.2.1...codex-debate--v0.2.2>
+
 ## v0.2.1 - codex-debate: every point gets an answer, length per point
 
 ### Highlights
