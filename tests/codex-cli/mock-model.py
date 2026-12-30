@@ -2,9 +2,12 @@
 Writes its port to <dir>/port and every request to <dir>/requests.jsonl. The
 first request of each prompt makes Codex run <dir>/attempt.js. The request that
 carries the result gets a verdict, and the result goes to <dir>/result-<n>, one
-line per part: a header, then one line for each step of attempt.js.
+line per part: a header, then one line for each step of attempt.js. That request
+goes to <dir>/request-<n>.json, and the names of all tools that it offers to the
+model go to <dir>/offered-<n>, in one line.
 If <dir>/spawn exists, each prompt first starts a subagent and waits for it. The
-subagent runs attempt.js too, with its result in <dir>/result-helper-<n>."""
+subagent runs attempt.js too, with its result in <dir>/result-helper-<n>.
+Automatic approval review asks the model for JSON: it gets a yes."""
 import http.server, json, os, sys
 
 DIR = sys.argv[1]
@@ -12,6 +15,20 @@ DIR = sys.argv[1]
 
 def event(kind, **data):
     return f"event: {kind}\ndata: {json.dumps(dict(data, type=kind))}\n\n"
+
+
+def offered(request):
+    tools = list(request.get("tools") or [])
+    for item in request["input"]:
+        if item.get("type") == "additional_tools":
+            tools += item["tools"]
+    names = set()
+    for tool in tools:
+        name = tool.get("name") or tool["type"]
+        names.update(f"{name}.{inner['name']}" for inner in tool.get("tools", []))
+        if not tool.get("tools"):
+            names.add(name)
+    return " ".join(sorted(names))
 
 
 class Model(http.server.BaseHTTPRequestHandler):
@@ -27,6 +44,10 @@ class Model(http.server.BaseHTTPRequestHandler):
         request = json.loads(self.rfile.read(int(self.headers["content-length"])))
         with open(f"{DIR}/requests.jsonl", "a") as log:
             log.write(json.dumps(request) + "\n")
+        if request.get("text", {}).get("format"):
+            self.answer({"type": "message", "role": "assistant", "id": "m",
+                         "content": [{"type": "output_text", "text": '{"outcome": "allow"}'}]})
+            return
         last = request["input"][-1]
         turn = json.loads(request.get("client_metadata", {}).get("x-codex-turn-metadata", "{}"))
         helper = turn.get("agent_name", "/root") != "/root"
@@ -40,6 +61,10 @@ class Model(http.server.BaseHTTPRequestHandler):
             with open(f"{DIR}/result-{name}", "w") as result:
                 for part in last["output"]:
                     result.write(" ".join(part.get("text", "").split()) + "\n")
+            with open(f"{DIR}/request-{name}.json", "w") as copy:
+                json.dump(request, copy)
+            with open(f"{DIR}/offered-{name}", "w") as names:
+                names.write(offered(request) + "\n")
         # A prompt: start a subagent, wait for it, then go on as without one.
         call = last.get("call_id", "") if last.get("type") == "function_call_output" else ""
         prompt = last.get("role") == "user" and not helper
@@ -62,6 +87,9 @@ class Model(http.server.BaseHTTPRequestHandler):
         else:
             item = {"type": "message", "role": "assistant", "id": "m",
                     "content": [{"type": "output_text", "text": "1. Point.\n\nVERDICT: DISPUTE REMAINS"}]}
+        self.answer(item)
+
+    def answer(self, item):
         usage = {"input_tokens": 1, "input_tokens_details": None, "output_tokens": 1,
                  "output_tokens_details": None, "total_tokens": 2}
         body = (event("response.created", response={"id": "r"})
