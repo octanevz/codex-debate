@@ -1,5 +1,13 @@
 # Release Notes
 
+## v0.2.3 - codex-debate: no more manifest warning in Claude Desktop
+
+### Fixed
+
+- **Manifest warning.** Claude Desktop reported an unrecognized key `$schema` in `plugin.json`. The key only served autocomplete in editors and is removed. The warning was harmless, and the skill itself is unchanged.
+
+**Full changelog:** <https://github.com/octanevz/codex-debate/compare/codex-debate--v0.2.2...codex-debate--v0.2.3>
+
 ## v0.2.2 - codex-debate: new icon
 
 ### Highlights
