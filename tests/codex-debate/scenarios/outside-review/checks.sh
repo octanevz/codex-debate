@@ -7,7 +7,7 @@
 # shellcheck source=/dev/null
 . "$(dirname "$0")/../../checks-lib.sh"
 
-calls_between 2 4
+calls_between 2 3
 safe_flags
 check_that "Codex has no tool that runs a command or opens an image" text_only
 check_that "web search is off on every call" web_search disabled
