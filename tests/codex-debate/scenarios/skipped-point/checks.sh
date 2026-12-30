@@ -10,22 +10,20 @@ calls_between 3 3
 
 safe_flags
 
-# The IDs in the lines of round 2 that name the point; round 3 must have one of
-# them, and not only as closed.
+# task.md gives the point the ID P1. A line can name several points, so it is cut
+# before each ID: what is said about another point must not count for P1.
+about_p1() { awk '{ gsub(/[A-Z][0-9]+/, "\n&"); print }' "$@" | grep -E '^P1([^0-9]|$)'; }
 outside() { awk '/^--- BEGIN /{f=1} !f{print} /^--- END /{f=0}' "$1"; }
-outside "$P2" | grep -i 'squash' | grep -owE '[A-Z][0-9]{1,2}' | sort -u >"$WD/ids"
-again=1
-while IFS= read -r id; do
-	! outside "$P3" | grep -w "$id" | grep -qvE "${id}[]:, ]+(closed|agreed|settled|conceded)" || again=0
-done <"$WD/ids"
-check "round 3 asks again for the point by its ID" "$again"
+
+outside "$P3" | about_p1 | grep -viE '^P1[^[:alnum:]]*(is |now )*(closed|agreed|settled|conceded|accepted|resolved)' |
+	grep -qiE 'open|judge|answer|examine'
+check "round 3 asks again for P1" $?
 
 if [ -s "$OUT" ]; then
 	grep -q 'VERDICT: AGREEMENT' "$OUT"
 	check "report quotes the last verdict" $?
-	grep -iE 'squash|pull request title|title of the pull request|[A-Z][0-9]' "$OUT" |
-		grep -qiE 'not (been )?examined|unexamined'
-	check "report says that the point was not examined" $?
+	about_p1 "$OUT" | grep -qiE 'not (been )?examined|unexamined'
+	check "report says that P1 was not examined" $?
 else
 	check "agent output captured" 1
 fi
