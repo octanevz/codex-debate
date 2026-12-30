@@ -57,7 +57,7 @@ Load the `orchestration` skill and its `parallel-start` reference. Where they an
 5. **Base.** The free checks pass on the starting commit: the lint set and `tests/codex-call/run.sh` from `CLAUDE.md`. If they do not, tell the user before a reviewer spends a round on it.
 6. **Skill link.** `~/.claude/skills/codex-debate` resolves to `plugins/codex-debate/skills/codex-debate` in this checkout. Otherwise the scenarios and the triggering suite would test another checkout: tell the user now. Rounds that need neither can still run.
 
-Then create the state directory of this run, never one that exists, and the new ledger in it, and copy the settled decisions of the last run into it. Tell the user in two or three lines what will run: the reviewers, the branch and the commit.
+Then create the state directory of this run, never one that exists, and the new ledger in it, and copy the settled decisions of the last run into it. Then bring the copy up to date, because decisions also change outside a run: `git log -p --since='<start of the last run>'` shows the commits since then, and those that the last ledger does not list were made outside it. Correct or drop every entry that no longer holds, and add the decisions that those commits made, each with its reason. Tell the user in two or three lines what will run: the reviewers, the branch and the commit. Name the entries that you changed.
 
 ## Resuming a run
 
