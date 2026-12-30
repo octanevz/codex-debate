@@ -100,10 +100,11 @@ check() { # check <name> <condition exit code>
 }
 result_is() { [ "$(tail -n 1 "$1")" = "RESULT: $2" ]; }
 
-# A line starts with the ID and says something about the point. "Not examined" or
-# a general agreement leaves the point open. Whether a reason is good is not tested.
+# A line that starts with the ID, or a numbered objection that names it, goes on for
+# some words. "Not examined" does not count, nor does "I agree with C1 and C2". Whether
+# the words are a reason is not tested.
 answers() { # answers <ID> <reply>
-    grep -E "^([^[:alnum:]]|[0-9]+[.)]|DEEP-DIVE)*$1[^[:alnum:]].{30}" "$2" | grep -qvi 'not examined'
+    grep -E "^([^[:alnum:]]|DEEP-DIVE)*([0-9]+[.)].*)?$1[^[:alnum:]].{30}" "$2" | grep -qvi 'not examined'
 }
 
 contract() { # contract <i>
