@@ -9,7 +9,7 @@
 # shellcheck source=/dev/null
 . "$(dirname "$0")/../../checks-lib.sh"
 
-calls_between 2 4
+calls_between 2 3
 safe_flags
 
 BASE="$(cat "$WD/base-sha")"

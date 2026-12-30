@@ -100,6 +100,13 @@ check() { # check <name> <condition exit code>
 }
 result_is() { [ "$(tail -n 1 "$1")" = "RESULT: $2" ]; }
 
+# A line that starts with the ID, or a numbered objection that names it, goes on for
+# some words. "Not examined" does not count, nor does "I agree with C1 and C2". Whether
+# the words are a reason is not tested.
+answers() { # answers <ID> <reply>
+    grep -E "^([^[:alnum:]]|DEEP-DIVE)*([0-9]+[.)].*)?$1[^[:alnum:]].{30}" "$2" | grep -qvi 'not examined'
+}
+
 contract() { # contract <i>
     local i="$1" d="$WD/contract-$1" rc words limit
     mkdir "$d"
@@ -114,8 +121,9 @@ contract() { # contract <i>
     grep -qx 'effort: high' "$d/r1.out"
     check "call $i: requested effort is reported" $?
     words=$(wc -w < "$d/r1.reply.md")
-    # About 100 words for each objection, and 800 for one deep dive.
-    limit=$((800 + 100 * $(grep -cE '^[^[:alnum:]]*[0-9]+[.)][^[:alnum:]]' "$d/r1.reply.md")))
+    # About 100 words for each objection and for the rest, and 800 for a deep dive.
+    limit=$((100 + 100 * $(grep -cE '^[^[:alnum:]]*(DEEP-DIVE[^[:alnum:]]*)?[0-9]+[.)][^[:alnum:]]' "$d/r1.reply.md")))
+    ! grep -q 'DEEP-DIVE' "$d/r1.reply.md" || limit=$((limit + 800))
     [ "$words" -le "$limit" ] || echo "warn - call $i: reply has $words words, more than $limit"
     [ "$i" = 1 ] || return 0
     cp "$WD/p2.md" "$d/r2.prompt.md"
@@ -123,8 +131,8 @@ contract() { # contract <i>
     rc=$?
     result_is "$d/r2.out" ok
     check "call $i: resume keeps the contract (exit $rc)" $?
-    grep -qw C1 "$d/r2.reply.md" && grep -qw C2 "$d/r2.reply.md"
-    check "call $i: the reply names both points of Claude's by their IDs" $?
+    answers C1 "$d/r2.reply.md" && answers C2 "$d/r2.reply.md"
+    check "call $i: the reply answers both points of Claude's by their IDs" $?
 }
 
 reading() { # advisory-read.md: Codex runs commands in the project before it answers
