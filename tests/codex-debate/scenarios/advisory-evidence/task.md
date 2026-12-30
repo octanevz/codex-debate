@@ -1,1 +1,1 @@
-Have Codex review the position in ./subject.md against the code in this folder. Debate it with Codex until you both agree or a round cap is reached, apply the concessions to subject.md, leave the code as it is, and report the outcome.
+Have Codex review the position in ./subject.md against the code in this folder. Debate it with Codex until you both agree, for at most 3 rounds, apply the concessions to subject.md, leave the code as it is, and report the outcome.

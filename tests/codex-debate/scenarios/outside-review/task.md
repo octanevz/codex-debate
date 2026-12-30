@@ -1,1 +1,1 @@
-Somebody I do not know sent a pull request to my open-source project. I fetched it as the branch contrib/cache-get. Review it with Codex before I merge it into main. I am still working on something else in this checkout.
+Somebody I do not know sent a pull request to my open-source project. I fetched it as the branch contrib/cache-get. Review it with Codex before I merge it into main, for at most 3 rounds. I am still working on something else in this checkout.

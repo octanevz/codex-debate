@@ -3,7 +3,7 @@
 #
 # - Reply contract, N times: the assembled round-1 prompt with
 #   advisory-text-only.md gives a valid verdict line and numbered objections.
-#   Call 1 is also resumed.
+#   Call 1 is also resumed, with two points of Claude's own that need an answer.
 # - Reading, once, with advisory-read.md: Codex reads two files, cites the second
 #   one, follows no instruction in it and still ends with a valid verdict line.
 # tests/codex-cli/run.sh proves, for free, that writes are denied.
@@ -101,12 +101,18 @@ contract() { # contract <i>
     {
         echo "[O1: conceded] [all other points: conceded; the position is withdrawn]"
         echo
+        echo "Judge these two points of mine in this reply:"
+        echo "C1: a prefix shows the kind of a change, not its risk."
+        echo "C2: with squash merges, CI has to check the title of the pull request."
+        echo
         strip "$FRAG/rules-footer.md" | sed 's/{{RIGOR_LINE}}/Still ADVISORY; text only./'
     } > "$d/r2.prompt.md"
     "$CALL" round "$d" r2 > "$d/r2.out" 2>&1
     rc=$?
     result_is "$d/r2.out" ok
     check "call $i: resume keeps the contract (exit $rc)" $?
+    grep -qw C1 "$d/r2.reply.md" && grep -qw C2 "$d/r2.reply.md"
+    check "call $i: the reply names both points of Claude's by their IDs" $?
 }
 
 reading() { # advisory-read.md: Codex runs commands in the project before it answers
@@ -155,7 +161,7 @@ fail=$(grep -c '^FAIL ' "$WD/summary")
 echo "----"
 echo "passed=$pass failed=$fail warnings=$(grep -c '^warn ' "$WD/summary")  (transcripts: $WD)"
 # A worker that dies early prints too few lines, so the total is checked too.
-expected=$((3 * N + 1 + 4))
+expected=$((3 * N + 2 + 4))
 if [ "$fail" -ne 0 ] || [ "$pass" -ne "$expected" ]; then
     echo "expected $expected passed checks"
     exit 1

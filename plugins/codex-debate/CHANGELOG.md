@@ -1,5 +1,15 @@
 # Release Notes
 
+## v0.2.1 - codex-debate: every point gets an answer, length per point
+
+### Highlights
+
+- **No silent agreement.** Codex now answers every point that Claude raises and asks it to judge, by its ID and with a reason, or marks it `not examined`. A point without a reasoned answer stays open whatever the verdict says, also after a general "I agree with all your points": Claude asks again, and the report never presents it as agreed. In a real review, Codex had never mentioned 24 of Claude's 33 points, and the debate still ended in an agreement.
+- **Length follows the number of points.** About 100 words per objection and one line per point that Codex agrees with replace the limit of about 400 words per reply, which left little room when both sides bring their own list. One longer `DEEP-DIVE:` per reply stays.
+- **Tests.** The live contract check also looks for an answer to Claude's own points. A new scenario, `skipped-point`, has Codex agree without answering one.
+
+**Full changelog:** <https://github.com/octanevz/codex-debate/compare/codex-debate--v0.2.0...codex-debate--v0.2.1>
+
 ## v0.2.0 - codex-debate: tuned for Opus 5.6, Fable 5.2 and GPT-6.3 Astra, two write paths closed
 
 Requires current releases of Claude Code, Git, Bash (5 or later; on macOS from Homebrew) and the Codex CLI (0.180.0 or later). Older versions are neither detected nor tested.

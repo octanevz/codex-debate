@@ -1,1 +1,1 @@
-Debate the position in ./subject.md with Codex until you both agree or a round cap is reached. Apply the concessions to subject.md, and report the outcome.
+Debate the position in ./subject.md with Codex until you both agree or a round cap is reached. Apply the concessions to subject.md, and report the outcome. Raise no points of your own: I want to hear what Codex finds.
